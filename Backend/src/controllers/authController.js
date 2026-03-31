@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import Session from '../models/Session.js';
 import crypto from 'crypto';    
 
-const ACCESS_TOKEN_TTL = '30s'; // 30 phút
+const ACCESS_TOKEN_TTL = '15m'; // 15 phút
 const REFRESH_TOKEN_TTL = 14 * 24 * 60 * 60 * 1000; // 14 ngày (tính bằng giây)
 
 export const signUp = async (req, res) => {

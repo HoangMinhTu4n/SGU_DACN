@@ -1,0 +1,49 @@
+import mongoose from "mongoose";
+import Conversation from "./Conversation";
+
+const callSchema = new mongoose.Schema({
+    callBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        required: true,
+    },
+    ConversationId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Conversation",
+        required: true,
+    },
+    type: {
+        type: String,
+        enum: ["audio", "video"],
+        required: true,
+    },
+    status: {
+        type: String,
+        // initiated: cuộc gọi đã được tạo nhưng chưa bắt đầu, ringing: đang đổ chuông, 
+        // ongoing: cuộc gọi đang diễn ra, ended: cuộc gọi đã kết thúc
+        enum: ["initiated", "ringing", "ongoing", "ended"],
+        required: true,
+    },
+    roomId: {
+        type: String,
+        required: true,
+    },
+    startTime: {
+        type: Date,
+    },
+    endTime: {
+        type: Date,
+    },
+}, {
+    timestamps: true,
+});
+
+// Index này giúp tối ưu hóa việc truy vấn cuộc gọi theo ConversationId và sắp xếp theo thời gian tạo giảm dần (mới nhất trước)
+callSchema.index({ ConversationId: 1, createdAt: -1 });
+
+// Index này giúp tối ưu hóa việc truy vấn cuộc gọi theo người gọi (callBy)
+callSchema.index({ callBy: 1 });
+
+const Call = mongoose.model("Call", callSchema);
+export default Call;
+       

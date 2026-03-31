@@ -2,15 +2,22 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import { authService } from "@/services/authService";
 import type { AuthState } from "@/types/store";
+import {persist} from "zustand/middleware";
+import { useChatStore } from "./useChatStore";
 
-export const useAuthStore = create<AuthState>((set, get) => ({
+export const useAuthStore = create<AuthState>()(
+    persist((set, get) => ({
     accessToken: null,
     user: null,
     loading: false,
 
     setAccessToken: (accessToken) => set({ accessToken }),
 
-    clearState: () => set({ accessToken: null, user: null, loading: false }),
+    clearState: () => { 
+        set({ accessToken: null, user: null, loading: false });
+        localStorage.clear(); // xóa toàn bộ localStorage để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
+        useChatStore.getState().reset();
+    },
 
     signUp: async (username, password, email, firstName, lastName) => {
         try {
@@ -30,11 +37,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     signIn: async (username, password) => {
         try {
             set({ loading: true });
+
+            localStorage.clear(); // xóa toàn bộ localStorage trước khi đăng nhập để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
+            useChatStore.getState().reset();
             // gọi api để đăng nhập
             const { accessToken } = await authService.signIn(username, password);
             get().setAccessToken(accessToken);
 
             await get().fetchMe(); // lấy thông tin người dùng sau khi đăng nhập thành công
+            useChatStore.getState().fetchConversations(); // lấy danh sách cuộc trò chuyện sau khi đăng nhập thành công
 
             toast.success("Chào mừng bạn quay lại với JoyChat!");
         } catch (error) {
@@ -91,4 +102,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     },
 
 
-}));
+}),{
+    name: "auth-storage", // tên key trong localStorage
+    partialize: (state) => ({ user: state.user }), // chỉ lưu thông tin user vào localStorage, không lưu accessToken
+})
+);

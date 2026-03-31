@@ -1,13 +1,15 @@
-import Logout from "@/components/auth/Logout";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { AppSidebar } from "@/components/sidebar/app-sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import ChatWindowLayout from "@/components/chat/ChatWindowLayout";
 
 export const ChatPage = () => {
-  const user = useAuthStore((state) => state.user);
-  console.log("User in ChatPage:", user); // Debug: Kiểm tra giá trị của user
   return (
-    <div>
-      <h1>Chat Page {user?.username}</h1>
-      <Logout />
-    </div>
+    <SidebarProvider>
+      <AppSidebar />
+      <div className="flex h-screen w-full p-2">
+        {/* Chat content goes here */}
+        <ChatWindowLayout />
+      </div>
+    </SidebarProvider>
   );
 };

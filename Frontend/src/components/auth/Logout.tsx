@@ -1,9 +1,8 @@
 import { useAuthStore } from "@/stores/useAuthStore";
 import { Button } from "../ui/button";
-import React from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import api from "@/lib/axios";
+import { LogOutIcon } from "lucide-react";
 
 const Logout = () => {
     const { signOut } = useAuthStore();
@@ -19,21 +18,10 @@ const Logout = () => {
         }
     }
 
-    const handleTest = async () => {
-        try {
-            await api.get("/users/test", {withCredentials: true});
-            toast.success("Test request successful!");
-        } catch (error) {
-            console.error("Test request failed", error);
-            toast.error("Test request failed.");
-        }
-    }
-
     return(
-        <>
-        <Button onClick={handleLogout}>Đăng xuất</Button>
-        <Button onClick={handleTest}>Test</Button>
-        </>
+        <Button variant="completeGhost" onClick={handleLogout} className="cursor-pointer">
+            <LogOutIcon className="text-destructive"/>Đăng xuất
+        </Button>
     )
 };
 
