@@ -6,8 +6,10 @@ import { cn } from "@/lib/utils";
 import { UserAvatar } from "./UserAvatar";
 import { StatusBadge } from "./StatusBadge";
 import { UnreadCountBadge } from "./UnreadCountBadge";
+import { useSocketStore } from "@/stores/useSocketStore";
 
 export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
+    const {onlineUsers} = useSocketStore();
     const {user} = useAuthStore();
     const {activeConversationId, setActiveConversation, messages, fetchMessages} = useChatStore();
 
@@ -29,7 +31,7 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         setActiveConversation(id);
         if(!messages[id]){
             //load tin nhắn nếu chưa có trong store
-            await fetchMessages();
+            await fetchMessages(id);
         }
     }
 
@@ -42,7 +44,7 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         leftSection={
             <>
                <UserAvatar type="sidebar" name={otherUser.user.displayName ?? ""} avatarUrl={otherUser.avatarUrl ?? undefined} />
-               <StatusBadge status="offline" />
+               <StatusBadge status={onlineUsers.includes(otherUser?._id ?? "") ? "online" : "offline"} />
                {unreadCount > 0 && <UnreadCountBadge unreadCount={unreadCount} />}
             </>
         }

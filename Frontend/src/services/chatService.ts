@@ -18,5 +18,33 @@ export const chatService = {
         const res = await api.get(`/conversations/${id}/messages?limit=${pageLimit}&cursor=${cursor}`);
             
         return {messages: res.data.messages, cursor: res.data.nextCursor};
+    },
+
+    async sendPrivateMessage(receiverId: string, 
+        content: string = "", 
+        type?: string, 
+        conversationId?: string
+    ){
+        const res = await api.post("/messages/private", {
+            receiverId: receiverId,
+            content,
+            type,
+            conversationId,
+        });
+
+        return res.data.message;
+    },
+
+    async sendGroupMessage(conversationId: string, 
+        content: string = "", 
+        type?: string, 
+    ){
+        const res = await api.post("/messages/group", {
+            conversationId,
+            content,
+            type,
+        });
+
+        return res.data.message;
     }
 };

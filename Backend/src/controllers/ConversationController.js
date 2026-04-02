@@ -172,3 +172,13 @@ export const getMessages = async (req, res) => {
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
+
+export const getUserConversationsForSocketIO = async (userId) => {
+    try {
+        const conversations = await Participant.find({ user: userId },{ conversation: 1});
+        return conversations.map((c) => c.conversation.toString());
+    } catch (error) {
+        console.error("Lỗi khi lấy danh sách cuộc hội thoại cho socket", error);
+        return []; 
+    }
+};

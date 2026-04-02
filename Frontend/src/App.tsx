@@ -6,12 +6,24 @@ import { Toaster } from 'sonner'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import { useThemeStore } from './stores/useThemeStore'
 import { useEffect } from 'react'
+import { useAuthStore } from './stores/useAuthStore'
+import { useSocketStore } from './stores/useSocketStore'
 function App() {
   const {isDarkMode, setTheme} = useThemeStore();
+  const {accessToken} = useAuthStore();
+  const {connectSocket, disconnectSocket} = useSocketStore();
 
   useEffect(() => {
     setTheme(isDarkMode);
   }, [isDarkMode]);
+
+  useEffect(() => {
+    if (accessToken) {
+      connectSocket();
+    }
+
+    return () => disconnectSocket(); // ngắt kết nối socket khi component unmount hoặc accessToken thay đổi
+  }, [accessToken]);
 
   return (
     <>

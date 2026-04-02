@@ -62,20 +62,87 @@ export const useChatStore = create<ChatState>()(
                         const prev = state.messages[convoId]?.items ?? [];
                         const merged = prev.length > 0 ? [...processed, ...prev] : processed; // nếu đã có tin nhắn trước đó thì ghép ngược lại để đúng thứ tự
                         return {
-                            ...state.messages,
-                            [convoId]:{
-                                items: merged,
-                                hasMore: !!cursor,
-                                nextCursor: cursor ?? null,
-                            }
-                        }
-                    })
+                            messages: {
+                                ...state.messages,
+                                [convoId]: {
+                                    items: merged,
+                                    hasMore: !!cursor,
+                                    nextCursor: cursor ?? null,
+                                },
+                            },
+                        };
+                    });
                 } catch (error) {
                     console.error("Lấy tin nhắn thất bại", error);
 
                 } finally {
                     set({ messagesLoading: false });
                 }
+            },
+            sendPrivateMessage: async (receiverId, content, type) => {
+                try {
+                    const {activeConversationId} = get();
+                    await chatService.sendPrivateMessage(receiverId, content, type, activeConversationId || undefined);
+                    set((state)=>({
+                        conversations: state.conversations.map((c) => c._id === activeConversationId ? {...c, seenBy: []} : c),
+
+                    }));
+                } catch (error) {
+                    console.error("Gửi tin nhắn trực tiếp thất bại", error);
+                }
+            },
+            sendGroupMessage: async (conversationId, content, type) => {
+                try {
+                    await chatService.sendGroupMessage(conversationId, content, type);
+                    set((state)=>({
+                        conversations: state.conversations.map((c) => c._id === get().activeConversationId ? {...c, seenBy: []} : c),
+                    }));
+                } catch (error) {
+                    console.error("Gửi tin nhắn nhóm thất bại", error);
+                }
+            },
+            addMessage: async (message) => {
+                try {
+                    const {user} = useAuthStore.getState();
+                    const {fetchMessages} = get();
+                    
+                    message.isOwn = message.senderId === user?._id;
+
+                    const convoId = message.conversationId;
+                    let prevItems = get().messages[convoId]?.items ?? [];
+
+                    if (prevItems.length === 0){
+                        // nếu chưa có tin nhắn nào trong store thì fetch lại toàn bộ để đảm 
+                        // bảo dữ liệu đồng bộ, tránh trường hợp mất tin nhắn do gửi đi nhưng 
+                        // chưa kịp thêm vào store
+                        await fetchMessages(message.conversationId);
+                        prevItems = get().messages[convoId]?.items ?? []; 
+                    }
+
+                    set((state) => {
+                        if(prevItems.some((m) => m._id === message._id)){
+                            return state; // đã có tin nhắn này trong store rồi, không thêm nữa
+                        }
+
+                        return{
+                            messages: {
+                                ...state.messages,
+                                [convoId]:{
+                                    items: [...prevItems, message],
+                                    hasMore: state.messages[convoId].hasMore,
+                                    nextCursor: state.messages[convoId].nextCursor ?? undefined,
+                                },
+                            },
+                        };
+                    });
+                } catch (error) {
+                    console.error("Lỗi xảy ra khi thêm tin nhắn vào store", error);
+                }
+            },
+            updateConversation: (conversation) => {
+                set((state) => ({
+                    conversations: state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c),
+                }));
             },
         }),
         {

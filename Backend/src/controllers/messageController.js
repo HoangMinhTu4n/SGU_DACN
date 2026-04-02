@@ -1,7 +1,8 @@
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import Participant from '../models/Participant.js';
-import { updateConversationAfterCreateMessage } from '../utils/messageHelper.js';
+import { updateConversationAfterCreateMessage, emitNewMessage } from '../utils/messageHelper.js';
+import {io} from "../socket/index.js";
 
 export const sendPrivateMessage = async (req, res) => {
     try {
@@ -58,6 +59,8 @@ export const sendPrivateMessage = async (req, res) => {
         
         await conversation.save();
 
+        emitNewMessage(io, conversation, message);
+
         return res.status(201).json({ message });
         // return res.status(200).json({ message: "Tin nhắn đã được gửi" });
         
@@ -88,6 +91,7 @@ export const sendGroupMessage = async (req, res) => {
         updateConversationAfterCreateMessage(conversation, message, senderId, members);
 
         await conversation.save();
+        emitNewMessage(io, conversation, message);
 
         return res.status(201).json({ message });
     } catch (error) {

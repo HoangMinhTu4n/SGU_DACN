@@ -49,7 +49,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       {/* Đây là phần nội dung chính */}
-      <SidebarContent>
+      <SidebarContent className="beautiful-scrollbar">
         {/* Tạo cuộc hội thoại mới*/}
         <SidebarGroup>
           <SidebarGroupContent>

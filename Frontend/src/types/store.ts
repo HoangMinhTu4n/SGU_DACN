@@ -1,6 +1,7 @@
 import type { User } from "./user";
 import type { Conversation } from "./chat";
-import type { Message } from "react-hook-form";
+import type { Message } from "./chat";
+import type { Socket } from "socket.io-client";
 
 export interface AuthState {
     accessToken: string | null;
@@ -43,4 +44,17 @@ export interface ChatState {
     setActiveConversation: (id: string | null) => void;
     fetchConversations: () => Promise<void>;
     fetchMessages: (conversationId?: string) => Promise<void>;
-    }
+    sendPrivateMessage: (receiverId: string, content: string, type?: string) => Promise<void>;
+    sendGroupMessage: (conversationId: string, content: string, type?: string) => Promise<void>; 
+    // thêm tin nhắn vào store 
+    addMessage: (message: Message) => Promise<void>;
+    // cập nhật convo
+    updateConversation: (conversation: Conversation) => void;
+}
+
+export interface SocketState {
+    socket: Socket | null;
+    onlineUsers: string[]; // danh sách userId đang online
+    connectSocket: () => void;
+    disconnectSocket: () => void;
+}
