@@ -139,7 +139,7 @@ export const getFriendRequests = async (req, res) => {
     try {
         const userId = req.user._id;
 
-        const populateFields = '_id displayName avatarUrl';
+        const populateFields = '_id displayName avatarUrl username';
 
         const [sent, received] = await Promise.all([
             FriendRequest.find({ from: userId }).populate("to", populateFields),

@@ -1,6 +1,7 @@
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import Participant from "../models/Participant.js";
+import {io} from "../socket/index.js";
 
 export const createConversation = async (req, res) => {
     try {
@@ -159,7 +160,7 @@ export const getMessages = async (req, res) => {
         let nextCursor = null;
 
         if (messages.length > Number(limit)) {
-            const nextMessage = messages[messageslength - 1];
+            const nextMessage = messages[messages.length - 1];
             nextCursor = nextMessage.createdAt.toISOString();
             messages.pop();
         }
@@ -180,5 +181,51 @@ export const getUserConversationsForSocketIO = async (userId) => {
     } catch (error) {
         console.error("Lỗi khi lấy danh sách cuộc hội thoại cho socket", error);
         return []; 
+    }
+};
+
+export const markAsSeen = async (req, res) => {
+    try {
+        const {conversationId} = req.params;
+        const userId = req.user._id.toString();
+
+        const conversation = await Conversation.findById(conversationId).lean();
+
+        if(!conversation) {
+            return res.status(404).json({ message: "Cuộc hội thoại không tồn tại" });
+        }
+        
+        const last = conversation.lastMessage;
+        if(!last){
+            return res.status(200).json({ message: "Không có tin nhắn nào để đánh dấu đã xem" });
+        }
+
+        if(last.senderId.toString() === userId) {
+            return res.status(200).json({ message: "Bạn không thể đánh dấu tin nhắn của chính mình là đã xem" });
+        }
+
+        const updated = await Conversation.findByIdAndUpdate(conversationId, {
+            $addToSet: { seenby: userId },
+            $set: { [`unreadCount.${userId}`]: 0 },
+        }, { new: true });
+
+        io.to(conversationId).emit("read-message", {
+            conversation: updated,
+            lastMessage: {
+                _id: updated?.lastMessage._id,
+                content: updated?.lastMessage.content,
+                createdAt: updated?.lastMessage.createdAt,
+                senderId: updated?.lastMessage.senderId,
+            }
+        });
+
+        return res.status(200).json({ message: "Đã đánh dấu tin nhắn là đã xem",
+            seenby: updated?.seenby || [],
+            myUnreadCount: updated?.unreadCount?.[userId] || 0,
+         });
+
+    } catch (error) {
+        console.error("Lỗi khi đánh dấu tin nhắn là đã xem", error);
+        return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };

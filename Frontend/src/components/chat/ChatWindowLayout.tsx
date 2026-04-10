@@ -5,11 +5,28 @@ import { SidebarInset } from "../ui/sidebar";
 import { ChatWindowHeader } from "./ChatWindowHeader";
 import { ChatWindowBody } from "./ChatWindowBody";
 import { MessageInput } from "./MessageInput";
+import { useEffect } from "react";
 
 const ChatWindowLayout = () => {
-    const {activeConversationId, conversations, messagesLoading, messages } = useChatStore();
+    const {activeConversationId, conversations, messagesLoading, messages, markAsSeen } = useChatStore();
 
     const selectedConvo = conversations.find((convo) => convo._id === activeConversationId) ?? null;
+
+    useEffect(() => {
+        if(!selectedConvo){
+            return;
+        }
+
+        const markSeen = async () => {
+            try {
+                await markAsSeen();
+            } catch (error) {
+                console.error("Lỗi xảy ra khi gọi markAsSeen trong ChatWindowLayout", error);
+            }
+        }
+
+        markSeen();
+    }, [markAsSeen, selectedConvo]);
     
     if(!selectedConvo){
         return <ChatWelcomeScreen/>

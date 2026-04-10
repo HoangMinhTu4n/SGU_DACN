@@ -1,0 +1,54 @@
+import { useFriendStore } from "@/stores/useFriendStore";
+import { FriendRequestItem } from "./FriendRequestItem";
+import { Button } from "../ui/button";
+import { toast } from "sonner";
+
+export const ReceivedRequest = () => {
+    const {acceptRequest, rejectRequest, receivedList, loading} = useFriendStore();
+
+    if(!receivedList || receivedList.length === 0) {
+        return (
+            <p className="text-sm text-muted-foreground">
+                Không có yêu cầu kết bạn nào.
+            </p>
+        )
+    }
+
+    const handleAccept = async (requestId: string) => {
+        try {
+            await acceptRequest(requestId);
+            toast.success("Đã chấp nhận yêu cầu kết bạn!");
+        } catch (error) {
+            console.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
+        }
+    }
+
+    const handleReject = async (requestId: string) => {
+        try {
+            await rejectRequest(requestId);
+            toast.info("Đã từ chối yêu cầu kết bạn.");
+        } catch (error) {
+            console.error("Lỗi khi từ chối yêu cầu kết bạn:", error);
+        }
+    }
+
+    return (
+        <div className="space-y-3 mt-4">
+            {
+                receivedList.map((req) => (
+                    <FriendRequestItem 
+                        key={req._id} 
+                        requestInfo={req}   
+                        actions={
+                            <div className="flex gap-2">
+                                <Button size="sm" variant="primary" onClick={() => handleAccept(req._id)} disabled={loading}>Chấp nhận</Button>
+                                <Button size="sm" variant="destructiveOutline" onClick={() => handleReject(req._id)} disabled={loading}>Từ chối</Button>
+                            </div>
+                        }
+                        type="received"
+                    />
+                ))
+            }
+        </div>
+    )
+}

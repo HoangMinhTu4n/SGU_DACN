@@ -1,14 +1,91 @@
 import { useChatStore } from "@/stores/useChatStore";
 import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
 import { MessageItem } from "./MessageItem";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import InfiniteScroll from "react-infinite-scroll-component";
 
 
 export const ChatWindowBody = () => {
-    const {activeConversationId, conversations, messages: allMessages } = useChatStore();
+    const {activeConversationId, conversations, messages: allMessages, fetchMessages } = useChatStore();
+    const [lastMessageStatus, setLastMessageStatus] = useState<"delivered" | "seen">("delivered");
+
+    const key = `chat-scroll-${activeConversationId}`;
 
     const messages = allMessages[activeConversationId!]?.items ?? [];
 
+    const reverseMessages = [...messages].reverse();
+
+    const hasMore = allMessages[activeConversationId!]?.hasMore ?? false;   
+
     const selectedConvo = conversations.find((convo) => convo._id === activeConversationId);
+
+    // ref
+    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const lastMessage = selectedConvo?.lastMessage;
+        if(!lastMessage){
+            return;
+        }
+
+        const seenby = selectedConvo?.seenby ?? [];
+        
+        setLastMessageStatus(seenby.length > 0 ? "seen" : "delivered");
+    },[selectedConvo]);
+
+    // cuộn xuống dưới khi load cuộc hội thoại hoặc tin nhắn mới
+    useLayoutEffect(() => {
+        if(!messagesEndRef.current){
+            return;
+        }
+
+        messagesEndRef.current.scrollIntoView({
+            behavior: "smooth",
+            block: "end",
+        });
+    }, [activeConversationId])
+
+    const fetchMoreMessages = async () => {
+        if(!activeConversationId){
+            return;
+        }
+
+        try {
+            await fetchMessages(activeConversationId);
+        } catch (error) {
+            console.error("Lỗi xảy ra khi fetch thêm tin nhắn", error);
+        }
+    }
+
+    const handleScrollSavePosition = () => {
+        const container = containerRef.current;
+        if(!container || !activeConversationId){
+            return;
+        }
+
+        sessionStorage.setItem(key, JSON.stringify({
+            scrollTop: container.scrollTop,
+            scrollHeight: container.scrollHeight,
+        }));
+        
+    }
+
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        if(!container){
+            return;
+        }
+
+        const item = sessionStorage.getItem(key);
+
+        if(item){
+            const {scrollTop} = JSON.parse(item);
+            requestAnimationFrame(() => {
+                container.scrollTop = scrollTop;
+            })
+        }
+    },[messages.length])
 
     if(!selectedConvo){
         return <ChatWelcomeScreen/>
@@ -22,19 +99,37 @@ export const ChatWindowBody = () => {
 
     return (
         <div className="p-4 bg-primary-foreground h-full flex flex-col overflow-hidden">
-            <div className="flex flex-col overflow-y-auto overflow-x-hidden beautiful-scrollbar">
-                {
-                    messages.map((msg, index) => (
-                        <MessageItem
-                            key={msg._id ?? index}
-                            message={msg}
-                            index={index}
-                            messages={messages}
-                            selectedConvo={selectedConvo}
-                            lastMessageStatus="delivered"
-                        />
-                    ))
-                }
+            <div id="scrollableDiv" ref={containerRef} onScroll={handleScrollSavePosition}
+             className="flex flex-col-reverse overflow-y-auto overflow-x-hidden beautiful-scrollbar">
+                <div ref={messagesEndRef}></div>
+                <InfiniteScroll
+                    dataLength={messages.length}
+                    next={fetchMoreMessages}
+                    hasMore={hasMore}
+                    scrollableTarget="scrollableDiv"
+                    loader={<p>Đang tải...</p>}
+                    inverse={true}
+                    style={
+                        {
+                            display: "flex",
+                            flexDirection: "column-reverse",
+                            overflow: "visible",
+                        }
+                    }
+                >
+                    {
+                        reverseMessages.map((msg, index) => (
+                            <MessageItem
+                                key={msg._id ?? index}
+                                message={msg}
+                                index={index}
+                                messages={reverseMessages}
+                                selectedConvo={selectedConvo}
+                                lastMessageStatus={lastMessageStatus}
+                            />
+                        ))
+                    }
+                </InfiniteScroll>
             </div>
         </div> 
     )

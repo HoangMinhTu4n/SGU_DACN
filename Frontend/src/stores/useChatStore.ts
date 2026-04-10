@@ -84,7 +84,7 @@ export const useChatStore = create<ChatState>()(
                     const {activeConversationId} = get();
                     await chatService.sendPrivateMessage(receiverId, content, type, activeConversationId || undefined);
                     set((state)=>({
-                        conversations: state.conversations.map((c) => c._id === activeConversationId ? {...c, seenBy: []} : c),
+                        conversations: state.conversations.map((c) => c._id === activeConversationId ? {...c, seenby: []} : c),
 
                     }));
                 } catch (error) {
@@ -95,7 +95,7 @@ export const useChatStore = create<ChatState>()(
                 try {
                     await chatService.sendGroupMessage(conversationId, content, type);
                     set((state)=>({
-                        conversations: state.conversations.map((c) => c._id === get().activeConversationId ? {...c, seenBy: []} : c),
+                        conversations: state.conversations.map((c) => c._id === get().activeConversationId ? {...c, seenby: []} : c),
                     }));
                 } catch (error) {
                     console.error("Gửi tin nhắn nhóm thất bại", error);
@@ -143,6 +143,44 @@ export const useChatStore = create<ChatState>()(
                 set((state) => ({
                     conversations: state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c),
                 }));
+            },
+            markAsSeen: async () => {
+                try {
+                   const {user} = useAuthStore.getState();
+                   const {activeConversationId, conversations} = get();
+
+                   if(!activeConversationId || !user){
+                    return;
+                   }
+
+                   const convo = conversations.find((c) => c._id === activeConversationId);
+
+                    if(!convo){
+                        return;
+                    }
+
+                    if((convo.unreadCount?.[user._id] ?? 0) === 0){
+                        return;
+                    }
+
+                    await chatService.markAsSeen(activeConversationId);
+
+                    set((state) => ({
+                        conversations: state.conversations.map((c) => (
+                            c._id === activeConversationId && c.lastMessage ? {
+                                ...c,
+                                unreadCount: {
+                                    ...c.unreadCount,
+                                    [user._id]: 0,
+                                }
+                            }
+                            : c
+                        ))
+                    }));
+                    
+                } catch (error) {
+                    console.error("Lỗi xảy ra khi gọi markAsSeen trong store", error);
+                }
             },
         }),
         {

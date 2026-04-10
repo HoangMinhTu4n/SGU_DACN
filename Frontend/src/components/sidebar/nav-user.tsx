@@ -21,15 +21,20 @@ import {
 import type { User } from "@/types/user"
 import { ChevronsUpDownIcon, BellIcon, UserIcon } from "lucide-react"
 import Logout from "../auth/Logout"
+import { useState } from "react"
+import { FriendRequestDialog } from "../friendRequest/FriendRequestDialog"
 
 export function NavUser({
   user,
 }: {
   user: User
 }) {
-  const { isMobile } = useSidebar()
+  const { isMobile } = useSidebar();
+  const [friendRequestOpen, setFriendRequestOpen] = useState(false);
+
   return (
-    <SidebarMenu>
+    <>
+      <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -74,7 +79,7 @@ export function NavUser({
                 />
                 Tài khoản
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setFriendRequestOpen(true)}>
                 <BellIcon className="text-muted-foreground dark:group-focus:!text-accent-foreground"
                 />
                 Thông báo
@@ -87,6 +92,11 @@ export function NavUser({
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
-    </SidebarMenu>
+      </SidebarMenu>
+
+      <FriendRequestDialog open={friendRequestOpen} setOpen={setFriendRequestOpen} />
+
+    </>
+    
   )
 }

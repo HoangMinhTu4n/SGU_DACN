@@ -1,0 +1,66 @@
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { 
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+} from "@/components/ui/tabs";
+import {useFriendStore} from "@/stores/useFriendStore";
+import { SentRequest } from "./SentRequest";
+import { ReceivedRequest } from "./ReceivedRequest";
+
+interface FriendRequestDialogProps {
+    open: boolean;
+    setOpen: Dispatch<SetStateAction<boolean>>;
+}
+
+
+
+export const FriendRequestDialog = ({ open, setOpen }: FriendRequestDialogProps) => {
+    const [tab, setTab] = useState("received");
+    const { getAllFriendRequest } = useFriendStore();
+    
+    useEffect(() => {
+        const loadRequest = async () => {
+            try {
+                await getAllFriendRequest();
+            } catch (error) {
+                console.error("Lỗi khi tải danh sách yêu cầu kết bạn:", error);
+            }
+        };
+        loadRequest();
+    }, []);
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Lời mời kết bạn</DialogTitle>
+                </DialogHeader>
+                <Tabs value={tab} onValueChange={setTab} className="flex-col">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="received">Đã nhận</TabsTrigger>
+                        <TabsTrigger value="sent">Đã gửi</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="received">
+                        <div>
+                            {/* Hiển thị danh sách yêu cầu kết bạn đã nhận */}
+                            <ReceivedRequest />
+                        </div>
+                    </TabsContent>
+                    <TabsContent value="sent">
+                        <div>
+                            {/* Hiển thị danh sách yêu cầu kết bạn đã gửi */}
+                            <SentRequest />
+                        </div>
+                    </TabsContent>
+                </Tabs>
+            </DialogContent>
+        </Dialog>
+    );
+}

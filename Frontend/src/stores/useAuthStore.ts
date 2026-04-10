@@ -15,8 +15,9 @@ export const useAuthStore = create<AuthState>()(
 
     clearState: () => { 
         set({ accessToken: null, user: null, loading: false });
-        localStorage.clear(); // xóa toàn bộ localStorage để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
         useChatStore.getState().reset();
+        localStorage.clear(); // xóa toàn bộ localStorage để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
+        sessionStorage.clear(); // xóa sessionStorage để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
     },
 
     signUp: async (username, password, email, firstName, lastName) => {
@@ -36,10 +37,10 @@ export const useAuthStore = create<AuthState>()(
 
     signIn: async (username, password) => {
         try {
+            get().clearState(); // xóa state cũ trước khi đăng nhập để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
             set({ loading: true });
 
-            localStorage.clear(); // xóa toàn bộ localStorage trước khi đăng nhập để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
-            useChatStore.getState().reset();
+            
             // gọi api để đăng nhập
             const { accessToken } = await authService.signIn(username, password);
             get().setAccessToken(accessToken);

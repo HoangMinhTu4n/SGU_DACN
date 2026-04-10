@@ -1,4 +1,4 @@
-import type { User } from "./user";
+import type { FriendRequest, User } from "./user";
 import type { Conversation } from "./chat";
 import type { Message } from "./chat";
 import type { Socket } from "socket.io-client";
@@ -50,6 +50,7 @@ export interface ChatState {
     addMessage: (message: Message) => Promise<void>;
     // cập nhật convo
     updateConversation: (conversation: Conversation) => void;
+    markAsSeen: () => Promise<void>;
 }
 
 export interface SocketState {
@@ -57,4 +58,15 @@ export interface SocketState {
     onlineUsers: string[]; // danh sách userId đang online
     connectSocket: () => void;
     disconnectSocket: () => void;
+}
+
+export interface FriendState{
+    loading: boolean;
+    receivedList: FriendRequest[];
+    sentList: FriendRequest[];
+    searchByUsername: (username: string) => Promise<User | null>;
+    addFriend: (to: string, message?: string) => Promise<string>;
+    getAllFriendRequest: () => Promise<void>;
+    acceptRequest: (requestId: string) => Promise<void>;
+    rejectRequest: (requestId: string) => Promise<void>;
 }
