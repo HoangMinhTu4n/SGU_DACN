@@ -75,12 +75,12 @@ export const AddFriendModal = () => {
 
     return (
         <Dialog>
-            <DialogTrigger render={(props) => (
-                <div className="flex justify-center items-center size-5 rounded-full hover:bg-siderbar-accent cursor-pointer z-10" {...props}>
+            <DialogTrigger nativeButton={false} render={
+                <div className="flex justify-center items-center size-5 rounded-full hover:bg-siderbar-accent cursor-pointer z-10">
                     <UserPlus className="size-4"/>
                     <span className="sr-only">Thêm bạn bè</span>
                 </div>
-            )} >
+            } >
             </DialogTrigger>
             <DialogContent className="sm:max-w-106.5 border-none">
                 <DialogHeader>

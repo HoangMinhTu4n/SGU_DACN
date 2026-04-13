@@ -79,8 +79,18 @@ export const createConversation = async (req, res) => {
             }
         ]);
 
-    const conversationData = conversation.toObject({ flattenMaps: true });
+        const conversationData = conversation.toObject({ flattenMaps: true });
         conversationData.participants = participants;
+
+        if(type === "private") {
+
+        }
+
+        if(type === "group") {
+            memberIds.forEach((userId) => {
+                io.to(userId).emit("new-group", conversationData);
+            });
+        }
 
         return res.status(201).json({ conversation: conversationData });
     } catch (error) {

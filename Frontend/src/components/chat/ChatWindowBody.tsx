@@ -93,7 +93,7 @@ export const ChatWindowBody = () => {
 
     if(!messages?.length){
         return(
-            <div className="flex h-full item-center justify-center text-muted-foreground">Chưa có tin nhắn nào trong cuộc hội thoại này.</div>
+            <div className="flex h-full items-center justify-center text-muted-foreground">Chưa có tin nhắn nào trong cuộc hội thoại này.</div>
         )
     }
 

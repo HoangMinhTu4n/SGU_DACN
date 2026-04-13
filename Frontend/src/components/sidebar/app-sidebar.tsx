@@ -13,7 +13,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { Group, Moon, Sun } from "lucide-react"
+import { Moon, Sun } from "lucide-react"
 import { Switch } from "../ui/switch"
 import { CreateNewChat } from "../chat/CreateNewChat"
 import { NewGroupChatModal } from "../chat/NewGroupChatModal"
@@ -63,8 +63,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               Nhóm chat
           </SidebarGroupLabel>
 
-          <SidebarGroupAction title="Tạo nhóm" className="cursor-pointer">
-              <NewGroupChatModal />
+          <SidebarGroupAction title="Tạo nhóm" className="cursor-pointer"  >
+            <NewGroupChatModal />
           </SidebarGroupAction>
 
           <SidebarGroupContent>
