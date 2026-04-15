@@ -21,7 +21,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
     const isGroupBreak = isShowTime || message.senderId !== prev?.senderId;
         
 
-    const participant = selectedConvo.participants.find((p: Participant) => p._id.toString() === message.senderId.toString());
+    const participant = selectedConvo.participants.find((p: Participant) => p.user._id.toString() === message.senderId.toString());
 
 
     
@@ -42,7 +42,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                     {isGroupBreak && (
                         <UserAvatar type="chat" 
                         name={participant?.user.displayName || "JoyChat"} 
-                        avatarUrl={participant?.avatarUrl || undefined} />
+                        avatarUrl={participant?.user.avatarUrl || undefined} />
                     )}
 
                 </div>

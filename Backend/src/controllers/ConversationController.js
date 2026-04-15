@@ -83,7 +83,8 @@ export const createConversation = async (req, res) => {
         conversationData.participants = participants;
 
         if(type === "private") {
-
+            io.to(userId).emit("new-group", conversationData);
+            // io.to(memberIds[0]).emit("new-group", conversationData);
         }
 
         if(type === "group") {

@@ -6,37 +6,26 @@ import {io} from "../socket/index.js";
 
 export const sendPrivateMessage = async (req, res) => {
     try {
-        const { receiverId, content } = req.body;
+        const { receiverId, content, conversationId } = req.body;
         const senderId = req.user._id;
 
         let conversation;
         let senderParticipant;
         let receiverParticipant;    
 
-        // Bước 1: Lấy tất cả ID cuộc hội thoại mà senderId tham gia
-        const senderConversationIds = await Participant.find({ user: senderId }).distinct('conversation');
-
-        // Bước 2: Tìm trong các ID đó, có cái nào mà receiverId cũng tham gia và là private không
-        const match = await Participant.findOne({
-            conversation: { $in: senderConversationIds },
-            user: receiverId
-        }).populate({
-            path: 'conversation',
-            match: { type: 'private' }
-        });
-
-        if(match && match.conversation) {
-            const participants = await Participant.find({ conversation: match.conversation._id, user: { $in: [senderId, receiverId] } });
-            senderParticipant = participants.find((participant) => participant.user.toString() === senderId.toString());
-            receiverParticipant = participants.find((participant) => participant.user.toString() === receiverId.toString());
-            conversation = match.conversation;
-        }
-
         if(!content) {
             return res.status(400).json({ message: "Nội dung tin nhắn không được để trống" });
         }
+
+        if(conversationId) {
+            conversation = await Conversation.findOne({ _id: conversationId, type: "private" });
+            [senderParticipant, receiverParticipant] = await Promise.all([
+                Participant.findOne({ user: senderId, conversation: conversation._id }),
+                Participant.findOne({ user: receiverId, conversation: conversation._id }),
+            ]);
+        }
         
-        if(!match) {
+        if(!conversation) {
             conversation = await Conversation.create({
                 type: "private",
                 lastMessageAt: new Date(),
@@ -48,7 +37,32 @@ export const sendPrivateMessage = async (req, res) => {
                 Participant.create({ user: receiverId, conversation: conversation._id }),
             ]);
         }
-        // console.log(conversation._id);
+        // formated dữ liệu 
+        const participants = await Participant.find({ conversation: conversation._id })
+            .populate({ path: 'user', select: 'displayName avatarUrl' });
+
+        await conversation.populate([
+            {
+                path: 'seenby',
+                select: 'displayName avatarUrl',
+            },
+            {
+                path: 'lastMessage.senderId',
+                select: 'displayName avatarUrl',
+            }
+        ]);
+
+        const conversationData = conversation.toObject({ flattenMaps: true });
+        conversationData.participants = participants;
+
+
+        // Kiểm tra coi có cuộc hội thoại có tin nhắn nào chưa
+        const hasMessages = await Message.exists({ conversationId: conversation._id });
+        if(!hasMessages) {
+            io.to(receiverId.toString()).emit("new-group", conversationData);
+        }
+
+
         const message = await Message.create({
             conversationId: conversation._id,
             senderId,

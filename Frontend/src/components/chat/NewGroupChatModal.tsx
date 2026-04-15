@@ -23,6 +23,8 @@ export const NewGroupChatModal = () => {
         await getFriendList();
     };
 
+    let filteredFriends: Friend[] = [];
+
     // console.log("Danh sách bạn bè:", friends);
 
     const handleSelectFriend = (friend: Friend) => {
@@ -55,9 +57,13 @@ export const NewGroupChatModal = () => {
         }
     };
 
-    const filteredFriends = friends.filter((friend) =>
-        friend.displayName.toLowerCase().includes(search.toLowerCase()) && !invitedUsers.some((user) => user._id === friend._id)
-    );
+
+    if(friends){
+        filteredFriends = friends.filter((friend) =>
+            friend.displayName.toLowerCase().includes(search.toLowerCase()) && !invitedUsers.some((user) => user._id === friend._id)
+        );
+    }
+    
 
     return (
         <Dialog>

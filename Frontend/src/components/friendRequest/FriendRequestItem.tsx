@@ -13,7 +13,7 @@ export const FriendRequestItem = ({ requestInfo, actions, type }: RequestItemPro
     if(!requestInfo) return;
     const info = type === "sent" ? requestInfo.to : requestInfo.from;
 
-    console.log(info);
+    // console.log(info);
 
     if(!info) return;
 

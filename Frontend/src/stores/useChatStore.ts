@@ -190,7 +190,7 @@ export const useChatStore = create<ChatState>()(
 
                     return {
                         conversations: exists ? state.conversations : [convo, ...state.conversations],
-                        activeConversationId: convo._id,
+                        // activeConversationId: convo._id,
                     }
                 });
             },
@@ -208,6 +208,7 @@ export const useChatStore = create<ChatState>()(
                     }
                     const conversation = await chatService.createConversation(type, name, memberIds);
                     get().addConvo(conversation);
+                    get().setActiveConversation(conversation._id);
                     useSocketStore.getState().socket?.emit("join-conversation", conversation._id);
                 } catch (error) {
                     console.error("Lỗi xảy ra khi tạo cuộc trò chuyện mới", error);

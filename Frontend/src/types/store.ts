@@ -10,6 +10,8 @@ export interface AuthState {
 
     setAccessToken: (accessToken: string | null) => void;
 
+    setUser: (user: User) => void;
+
     clearState: () => void;
 
     signUp: (username: string, password: string, email: string, firstName: string, lastName: string) => Promise<void>;
@@ -74,4 +76,8 @@ export interface FriendState{
     acceptRequest: (requestId: string) => Promise<void>;
     rejectRequest: (requestId: string) => Promise<void>;
     getFriendList: () => Promise<void>;
+}
+
+export interface UserState{
+    updateAvatarUrl: (formData: FormData) => Promise<void>;
 }

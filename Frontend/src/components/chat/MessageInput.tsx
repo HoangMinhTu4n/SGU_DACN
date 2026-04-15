@@ -28,7 +28,7 @@ export const MessageInput = ({selectedConvo}: {selectedConvo: Conversation}) => 
         try {
             if(selectedConvo.type === "private"){
                 const participants = selectedConvo.participants;
-                const otherUser =  participants.filter((p) => p._id !== user._id)[0];
+                const otherUser =  participants.filter((p) => p.user._id !== user._id)[0];
                 await sendPrivateMessage(otherUser.user._id, currValue);
             } else {
                 await sendGroupMessage(selectedConvo._id, currValue);

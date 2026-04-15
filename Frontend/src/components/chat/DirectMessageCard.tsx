@@ -17,12 +17,11 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         return null;
     }
 
-    const otherUser = convo.participants.find(p => p._id !== user._id);
+    const otherUser = convo.participants.find(p => p.user._id !== user._id);
     if(!otherUser){
         return null;
     }
 
-    // console.log(otherUser.user.displayName);
 
     const unreadCount = convo.unreadCount[user._id];
     const lastMessage = convo.lastMessage?.content ?? ""; 
@@ -43,8 +42,8 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         unreadCount={unreadCount}
         leftSection={
             <>
-               <UserAvatar type="sidebar" name={otherUser.user.displayName ?? ""} avatarUrl={otherUser.avatarUrl ?? undefined} />
-               <StatusBadge status={onlineUsers.includes(otherUser?._id ?? "") ? "online" : "offline"} />
+               <UserAvatar type="sidebar" name={otherUser.user.displayName ?? ""} avatarUrl={otherUser.user.avatarUrl ?? undefined} />
+               <StatusBadge status={onlineUsers.includes(otherUser?.user._id ?? "") ? "online" : "offline"} />
                {unreadCount > 0 && <UnreadCountBadge unreadCount={unreadCount} />}
             </>
         }

@@ -23,12 +23,14 @@ export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
     }
 
     if(chat.type === "private"){
-        const otherUsers = chat.participants.filter((p) => p._id !== user?._id);
+        const otherUsers = chat.participants.filter((p) => p.user._id !== user?._id);
         otherUser = otherUsers.length > 0 ? otherUsers[0] : null;
         if(!user || !otherUser){
             return;
         }
     }
+
+    // console.log("otherUser", otherUser);
 
     return (
         <header className="sticky top-0 z-10 px-4 py-2 flex items-center bg-background">
@@ -50,7 +52,7 @@ export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
                                 name={otherUser?.user.displayName || "JoyChat"} 
                                 avatarUrl={otherUser?.user.avatarUrl || undefined} 
                                 />
-                                <StatusBadge status={onlineUsers.includes(otherUser?._id ?? "") ? "online" : "offline"} />
+                                <StatusBadge status={onlineUsers.includes(otherUser?.user._id ?? "") ? "online" : "offline"} />
                             </>
                         ) : (
                             <GroupChatAvatar

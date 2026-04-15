@@ -13,7 +13,7 @@ export const GroupChatAvatar = ({ participants, type }: GroupChatAvatarProps) =>
     for (let i = 0; i < limit; i++) {
         const member = participants[i];
         avatars.push(
-            <UserAvatar key={i} type={type} name={member.user.displayName} avatarUrl={member.avatarUrl ?? undefined}/>
+            <UserAvatar key={i} type={type} name={member.user.displayName} avatarUrl={member.user.avatarUrl ?? undefined}/>
         );
     }
     return (
