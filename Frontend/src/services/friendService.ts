@@ -11,7 +11,7 @@ export const friendService = {
             to,
             message
         });
-        return res.data.message;
+        return res.data;
     },
 
     async getAllFriendRequest(){

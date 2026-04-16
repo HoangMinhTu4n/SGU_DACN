@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import Friend from '../models/Friend.js';
 import FriendRequest from '../models/FriendRequest.js';
+import { io } from '../socket/index.js';
 
 export const sendFriendRequest = async (req, res) => {
     try {
@@ -43,7 +44,12 @@ export const sendFriendRequest = async (req, res) => {
         }
 
         const request = await FriendRequest.create({ from, to, message });
-        return res.status(201).json({ message: "Yêu cầu kết bạn đã được gửi", request });
+        const [sent, receiver] = await Promise.all([
+            FriendRequest.findOne({ from }).populate("to", "_id displayName avatarUrl username"),
+            FriendRequest.findOne({ to }).populate("from", "_id displayName avatarUrl username")
+        ]);
+        io.to(to.toString()).emit("new-friend-request", receiver);
+        return res.status(201).json({ message: "Yêu cầu kết bạn đã được gửi", sent });
     } catch (error) {
         console.error("Lỗi khi gửi yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });

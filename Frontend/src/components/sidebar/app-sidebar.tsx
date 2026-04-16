@@ -22,11 +22,15 @@ import { AddFriendModal } from "../chat/AddFriendModal"
 import { DirectMessageList } from "../chat/DirectMessageList"
 import { useThemeStore } from "@/stores/useThemeStore"
 import { useAuthStore } from "@/stores/useAuthStore"
+import { useFriendStore } from "@/stores/useFriendStore"
+import { UnreadCountBadge } from "../chat/UnreadCountBadge"
 
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { isDarkMode, toggleTheme } = useThemeStore();
   const { user } = useAuthStore();
+  const { receivedList } = useFriendStore();
+
 
   return (
     <Sidebar variant="inset" {...props}>
@@ -90,9 +94,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
 
       {/* Đây là phần chân */}
-      <SidebarFooter>
+      <SidebarFooter className="relative">
         {/* <NavUser/> */}
-        {user && <NavUser user={user}/>}
+        {user && <NavUser user={user}  />}
+        {receivedList.length > 0 && (
+          <>
+            <UnreadCountBadge unreadCount={receivedList.length} />
+          </>
+        )}
       </SidebarFooter>
     </Sidebar>
   )

@@ -23,7 +23,12 @@ export const useFriendStore = create<FriendState>()((set,get) => ({
         try {
             set({ loading: true });
             const resultMessage = await friendService.sendFriendRequest(to, message);
-            return resultMessage;
+            set((state) => ({
+                sentList: [resultMessage.sent, ...state.sentList]
+            }));
+            // console.log(resultMessage.sent)
+            // console.log(get().sentList)
+            return resultMessage.message;
         } catch (error) {
             console.error("Lỗi xảy ra khi gửi lời mời kết bạn", error);
             return "Gửi lời mời kết bạn thất bại. Vui lòng thử lại.";

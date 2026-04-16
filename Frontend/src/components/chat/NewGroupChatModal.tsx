@@ -19,7 +19,7 @@ export const NewGroupChatModal = () => {
     const { createConversation, loading } = useChatStore();
 
     const handleGetFriends = async () => {
-        console.log("Đang lấy danh sách bạn bè...");
+        // console.log("Đang lấy danh sách bạn bè...");
         await getFriendList();
     };
 

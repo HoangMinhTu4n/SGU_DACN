@@ -4,6 +4,7 @@ import { authService } from "@/services/authService";
 import type { AuthState } from "@/types/store";
 import {persist} from "zustand/middleware";
 import { useChatStore } from "./useChatStore";
+import { useFriendStore } from "./useFriendStore";
 
 export const useAuthStore = create<AuthState>()(
     persist((set, get) => ({
@@ -51,6 +52,7 @@ export const useAuthStore = create<AuthState>()(
 
             await get().fetchMe(); // lấy thông tin người dùng sau khi đăng nhập thành công
             useChatStore.getState().fetchConversations(); // lấy danh sách cuộc trò chuyện sau khi đăng nhập thành công
+            useFriendStore.getState().getAllFriendRequest(); // lấy danh sách yêu cầu kết bạn sau khi đăng nhập thành công
 
             toast.success("Chào mừng bạn quay lại với JoyChat!");
         } catch (error) {
