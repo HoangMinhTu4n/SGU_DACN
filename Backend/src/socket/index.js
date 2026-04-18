@@ -36,6 +36,49 @@ io.on("connection", async (socket) => {
         socket.join(conversationId);
     });
 
+    socket.on("call:join-room", (roomId) => {
+        if (roomId) {
+            socket.join(roomId);
+        }
+    });
+
+    socket.on("call:leave-room", (roomId) => {
+        if (roomId) {
+            socket.leave(roomId);
+        }
+    });
+
+    socket.on("call:signal", ({ roomId, toUserId, data, type }) => {
+        const payload = {
+            fromUserId: user._id,
+            type,
+            data,
+            roomId,
+        };
+
+        if (toUserId) {
+            io.to(toUserId.toString()).emit("call:signal", payload);
+            return;
+        }
+
+        if (roomId) {
+            io.to(roomId).emit("call:signal", payload);
+        }
+    });
+
+    socket.on("call:media", ({ roomId, micOn, cameraOn }) => {
+        if (!roomId) {
+            return;
+        }
+
+        io.to(roomId).emit("call:media", {
+            roomId,
+            userId: user._id,
+            micOn,
+            cameraOn,
+        });
+    });
+
     socket.join(user._id.toString());
 
     socket.on("disconnect", () => {

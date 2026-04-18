@@ -1,6 +1,7 @@
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import ChatWindowLayout from "@/components/chat/ChatWindowLayout";
+import { IncomingCallDialog } from "@/components/call/IncomingCallDialog";
 
 export const ChatPage = () => {
   return (
@@ -10,6 +11,7 @@ export const ChatPage = () => {
         {/* Chat content goes here */}
         <ChatWindowLayout />
       </div>
+      <IncomingCallDialog />
     </SidebarProvider>
   );
 };

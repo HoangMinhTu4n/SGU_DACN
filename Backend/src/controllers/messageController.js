@@ -6,7 +6,7 @@ import {io} from "../socket/index.js";
 
 export const sendPrivateMessage = async (req, res) => {
     try {
-        const { receiverId, content, conversationId } = req.body;
+        const { receiverId, content, conversationId, type } = req.body;
         const senderId = req.user._id;
 
         let conversation;
@@ -67,6 +67,7 @@ export const sendPrivateMessage = async (req, res) => {
             conversationId: conversation._id,
             senderId,
             content,
+            type: type ?? "text",
         });
 
         await updateConversationAfterCreateMessage(conversation, message, senderId, [senderParticipant, receiverParticipant]);
@@ -86,7 +87,7 @@ export const sendPrivateMessage = async (req, res) => {
 
 export const sendGroupMessage = async (req, res) => {
     try {
-        const {conversationId, content} = req.body;
+        const {conversationId, content, type} = req.body;
         const senderId = req.user._id;
         const conversation = req.conversation;
         //Ép về kiểu mảng để dễ xử lý sau này
@@ -100,6 +101,7 @@ export const sendGroupMessage = async (req, res) => {
             conversationId,
             senderId,
             content,
+            type: type ?? "text",
         });
 
         updateConversationAfterCreateMessage(conversation, message, senderId, members);

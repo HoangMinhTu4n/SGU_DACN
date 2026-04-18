@@ -1,0 +1,88 @@
+import { useMemo, useState } from "react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { PhoneCall, PhoneIncoming } from "lucide-react";
+import { useCallStore } from "@/stores/useCallStore";
+import { UserAvatar } from "@/components/chat/UserAvatar";
+import { callService } from "@/services/callService";
+import { openCallWindow } from "@/lib/callWindow";
+
+export const IncomingCallDialog = () => {
+    const { incomingCall, clearIncomingCall } = useCallStore();
+    const [loading, setLoading] = useState(false);
+
+    const caller = useMemo(() => {
+        if (!incomingCall) {
+            return null;
+        }
+        const match = incomingCall.participants?.find(
+            (participant) => participant.userId?._id === incomingCall.callBy
+        );
+        return match?.userId ?? null;
+    }, [incomingCall]);
+
+    const handleAccept = () => {
+        if (!incomingCall?._id) {
+            return;
+        }
+        const params = new URLSearchParams({
+            callId: incomingCall._id,
+            type: incomingCall.type,
+            direction: "incoming",
+            autoJoin: "1",
+        });
+        openCallWindow(`/call?${params.toString()}`);
+        clearIncomingCall();
+    };
+
+    const handleReject = async () => {
+        if (!incomingCall?._id) {
+            clearIncomingCall();
+            return;
+        }
+        try {
+            setLoading(true);
+            await callService.rejectCall(incomingCall._id);
+        } catch (err) {
+            console.error("Không thể từ chối cuộc gọi", err);
+        } finally {
+            setLoading(false);
+            clearIncomingCall();
+        }
+    };
+
+    return (
+    <Dialog open={Boolean(incomingCall)}>
+            <DialogContent showCloseButton={false}>
+                <DialogHeader>
+                    <DialogTitle>Cuộc gọi đến</DialogTitle>
+                </DialogHeader>
+                <div className="flex items-center gap-3">
+                    <UserAvatar
+                        type="sidebar"
+                        name={caller?.displayName ?? "JoyChat"}
+                        avatarUrl={caller?.avatarUrl ?? undefined}
+                    />
+                    <div>
+                        <p className="text-sm font-medium">
+                            {caller?.displayName ?? "Người dùng"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                            {incomingCall?.type === "video" ? "Cuộc gọi video" : "Cuộc gọi audio"}
+                        </p>
+                    </div>
+                </div>
+                <DialogFooter className="border border-none">
+                    <Button variant="outline" onClick={handleReject} disabled={loading}>
+                        <PhoneIncoming className="size-4" />
+                        Từ chối
+                    </Button>
+                    <Button onClick={handleAccept} disabled={loading}>
+                        <PhoneCall className="size-4" />
+                        Chấp nhận
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+};

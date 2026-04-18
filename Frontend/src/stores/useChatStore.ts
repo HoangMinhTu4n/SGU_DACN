@@ -81,14 +81,16 @@ export const useChatStore = create<ChatState>()(
                     set({ messagesLoading: false });
                 }
             },
-            sendPrivateMessage: async (receiverId, content, type) => {
+            sendPrivateMessage: async (receiverId, content, type, conversationId) => {
                 try {
                     const {activeConversationId} = get();
-                    await chatService.sendPrivateMessage(receiverId, content, type, activeConversationId || undefined);
-                    set((state)=>({
-                        conversations: state.conversations.map((c) => c._id === activeConversationId ? {...c, seenby: []} : c),
-
-                    }));
+                    const targetConversationId = conversationId ?? activeConversationId ?? undefined;
+                    await chatService.sendPrivateMessage(receiverId, content, type, targetConversationId);
+                    set((state)=>(
+                        {
+                            conversations: state.conversations.map((c) => c._id === targetConversationId ? {...c, seenby: []} : c),
+                        }
+                    ));
                 } catch (error) {
                     console.error("Gửi tin nhắn trực tiếp thất bại", error);
                 }
@@ -146,30 +148,37 @@ export const useChatStore = create<ChatState>()(
                     conversations: state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c),
                 }));
             },
-            markAsSeen: async () => {
+            markAsSeen: async (conversationId, force = false) => {
                 try {
-                   const {user} = useAuthStore.getState();
-                   const {activeConversationId, conversations} = get();
+                   const isViewingMainChat = window.location.pathname === "/";
 
-                   if(!activeConversationId || !user){
+                   if(!isViewingMainChat){
                     return;
                    }
 
-                   const convo = conversations.find((c) => c._id === activeConversationId);
+                   const {user} = useAuthStore.getState();
+                   const {activeConversationId, conversations} = get();
+                   const targetConversationId = conversationId ?? activeConversationId;
+
+                   if(!targetConversationId || !user){
+                    return;
+                   }
+
+                   const convo = conversations.find((c) => c._id === targetConversationId);
 
                     if(!convo){
                         return;
                     }
 
-                    if((convo.unreadCount?.[user._id] ?? 0) === 0){
+                    if(!force && (convo.unreadCount?.[user._id] ?? 0) === 0){
                         return;
                     }
 
-                    await chatService.markAsSeen(activeConversationId);
+                    await chatService.markAsSeen(targetConversationId);
 
                     set((state) => ({
                         conversations: state.conversations.map((c) => (
-                            c._id === activeConversationId && c.lastMessage ? {
+                            c._id === targetConversationId && c.lastMessage ? {
                                 ...c,
                                 unreadCount: {
                                     ...c.unreadCount,

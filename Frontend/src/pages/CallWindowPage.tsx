@@ -1,0 +1,884 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { callService } from "@/services/callService";
+import type { Call } from "@/types/call";
+import { Button } from "@/components/ui/button";
+import { PhoneOff, Video, Phone, PhoneIncoming, PhoneCall, Mic, MicOff, VideoOff } from "lucide-react";
+import { useSocketStore } from "@/stores/useSocketStore";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useChatStore } from "@/stores/useChatStore";
+import { UserAvatar } from "@/components/chat/UserAvatar";
+
+const defaultStatusText: Record<Call["status"], string> = {
+    initiated: "Đang khởi tạo",
+    ringing: "Đang đổ chuông",
+    ongoing: "Đang diễn ra",
+    ended: "Đã kết thúc",
+};
+
+export const CallWindowPage = () => {
+    const [searchParams] = useSearchParams();
+    const [call, setCall] = useState<Call | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [infoMessage, setInfoMessage] = useState<string | null>(null);
+    const [isMicOn, setIsMicOn] = useState(true);
+    const [isCameraOn, setIsCameraOn] = useState(true);
+    const [remoteMediaState, setRemoteMediaState] = useState<{ micOn: boolean; cameraOn: boolean } | null>(null);
+    const [isLocalSpeaking, setIsLocalSpeaking] = useState(false);
+    const [isRemoteSpeaking, setIsRemoteSpeaking] = useState(false);
+    const { socket } = useSocketStore();
+    const { user } = useAuthStore();
+    const { sendPrivateMessage, sendGroupMessage, conversations } = useChatStore();
+    const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+    const localStreamRef = useRef<MediaStream | null>(null);
+    const remoteStreamRef = useRef<MediaStream | null>(null);
+    const localVideoRef = useRef<HTMLVideoElement | null>(null);
+    const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+    const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+    const localAudioContextRef = useRef<AudioContext | null>(null);
+    const remoteAudioContextRef = useRef<AudioContext | null>(null);
+    const localRafRef = useRef<number | null>(null);
+    const remoteRafRef = useRef<number | null>(null);
+    const sentCallMessageRef = useRef<Set<string>>(new Set());
+
+    const conversationId = searchParams.get("conversationId") ?? undefined;
+    const type = (searchParams.get("type") as "audio" | "video" | null) ?? undefined;
+    const direction = searchParams.get("direction") ?? "outgoing";
+    const callIdParam = searchParams.get("callId") ?? undefined;
+    const autoJoin = searchParams.get("autoJoin") === "1";
+
+    const title = useMemo(() => {
+        if (type === "video") {
+            return "Cuộc gọi video";
+        }
+        return "Cuộc gọi audio";
+    }, [type]);
+
+    const localAvatar = useMemo(() => {
+        return {
+            name: user?.displayName ?? "JoyChat",
+            avatarUrl: user?.avatarUrl ?? undefined,
+        };
+    }, [user]);
+
+    const startAudioLevelMonitor = (
+        stream: MediaStream | null,
+        setSpeaking: (speaking: boolean) => void,
+        audioContextRef: React.MutableRefObject<AudioContext | null>,
+        rafRef: React.MutableRefObject<number | null>
+    ) => {
+        if (!stream) {
+            setSpeaking(false);
+            return;
+        }
+
+        audioContextRef.current?.close();
+        if (rafRef.current) {
+            cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+        }
+
+        const audioContext = new AudioContext();
+        audioContextRef.current = audioContext;
+
+        const analyser = audioContext.createAnalyser();
+        analyser.fftSize = 512;
+
+        const source = audioContext.createMediaStreamSource(stream);
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        const tick = () => {
+            analyser.getByteTimeDomainData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i += 1) {
+                const val = (dataArray[i] - 128) / 128;
+                sum += val * val;
+            }
+            const rms = Math.sqrt(sum / dataArray.length);
+            setSpeaking(rms > 0.03);
+            rafRef.current = requestAnimationFrame(tick);
+        };
+
+        tick();
+    };
+
+    const remoteParticipant = useMemo(() => {
+        if (!call || !user?._id) {
+            return null;
+        }
+        return call.participants?.find(
+            (participant) => participant.status === "joined" && participant.userId?._id !== user._id
+        );
+    }, [call, user]);
+
+    const resolveConversationType = (conversationId: string) => {
+        const convo = conversations.find((c) => c._id === conversationId);
+        if (convo?.type) {
+            return convo.type;
+        }
+
+        if ((call?.participants?.length ?? 0) > 2) {
+            return "group";
+        }
+
+        return "private";
+    };
+
+    const sendCallSummaryMessage = async (currentCall: Call) => {
+        if (!user?._id || currentCall.callBy?.toString() !== user._id.toString()) {
+            return;
+        }
+
+        if (sentCallMessageRef.current.has(currentCall._id)) {
+            return;
+        }
+
+        const hasJoinedOther = (currentCall.participants ?? []).some((participant) => {
+            if (participant.userId?._id === currentCall.callBy) {
+                return false;
+            }
+
+            return Boolean(participant.joinedAt)
+                || participant.status === "joined"
+                || participant.status === "left";
+        });
+
+        const statusLabel = hasJoinedOther ? "đã kết thúc" : "bị lỡ";
+        const messageContent = currentCall.type === "video"
+            ? `Cuộc gọi video ${statusLabel}`
+            : `Cuộc gọi audio ${statusLabel}`;
+
+        const conversationType = resolveConversationType(currentCall.ConversationId);
+
+        try {
+            if (conversationType === "group") {
+                await sendGroupMessage(currentCall.ConversationId, messageContent, currentCall.type);
+            } else {
+                const receiver = currentCall.participants?.find(
+                    (participant) => participant.userId?._id !== currentCall.callBy
+                );
+                if (receiver?.userId?._id) {
+                    await sendPrivateMessage(
+                        receiver.userId._id,
+                        messageContent,
+                        currentCall.type,
+                        currentCall.ConversationId,
+                    );
+                }
+            }
+            sentCallMessageRef.current.add(currentCall._id);
+        } catch (error) {
+            console.error("Không thể gửi tin nhắn cuộc gọi", error);
+        }
+    };
+
+    const sendMediaState = (nextMic: boolean, nextCamera: boolean) => {
+        if (!socket || !call?.roomId) {
+            return;
+        }
+        socket.emit("call:media", {
+            roomId: call.roomId,
+            micOn: nextMic,
+            cameraOn: nextCamera,
+        });
+    };
+
+    const setupPeerConnection = () => {
+        if (peerConnectionRef.current) {
+            return peerConnectionRef.current;
+        }
+
+        const pc = new RTCPeerConnection({
+            iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+        });
+
+        pc.ontrack = (event) => {
+            const [stream] = event.streams;
+            if (stream) {
+                remoteStreamRef.current = stream;
+                if (remoteVideoRef.current) {
+                    remoteVideoRef.current.srcObject = stream;
+                }
+                if (remoteAudioRef.current) {
+                    remoteAudioRef.current.srcObject = stream;
+                }
+                startAudioLevelMonitor(stream, setIsRemoteSpeaking, remoteAudioContextRef, remoteRafRef);
+            }
+        };
+
+        pc.onicecandidate = (event) => {
+            if (event.candidate && call?.roomId) {
+                socket?.emit("call:signal", {
+                    roomId: call.roomId,
+                    type: "ice",
+                    data: event.candidate,
+                });
+            }
+        };
+
+        peerConnectionRef.current = pc;
+        return pc;
+    };
+
+    const attachLocalStream = async () => {
+        if (localStreamRef.current) {
+            return localStreamRef.current;
+        }
+
+        const constraints: MediaStreamConstraints =
+            type === "video"
+                ? { audio: true, video: true }
+                : { audio: true, video: false };
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        localStreamRef.current = stream;
+
+    startAudioLevelMonitor(stream, setIsLocalSpeaking, localAudioContextRef, localRafRef);
+
+        if (localVideoRef.current) {
+            localVideoRef.current.srcObject = stream;
+        }
+
+        const pc = setupPeerConnection();
+        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+
+        return stream;
+    };
+
+    const cleanupMedia = () => {
+        peerConnectionRef.current?.close();
+        peerConnectionRef.current = null;
+
+        localStreamRef.current?.getTracks().forEach((track) => track.stop());
+        localStreamRef.current = null;
+
+        remoteStreamRef.current?.getTracks().forEach((track) => track.stop());
+        remoteStreamRef.current = null;
+
+        if (localRafRef.current) {
+            cancelAnimationFrame(localRafRef.current);
+            localRafRef.current = null;
+        }
+        if (remoteRafRef.current) {
+            cancelAnimationFrame(remoteRafRef.current);
+            remoteRafRef.current = null;
+        }
+        localAudioContextRef.current?.close();
+        localAudioContextRef.current = null;
+        remoteAudioContextRef.current?.close();
+        remoteAudioContextRef.current = null;
+    };
+
+    const setTrackEnabled = (kind: "audio" | "video", enabled: boolean) => {
+        const stream = localStreamRef.current;
+        if (!stream) {
+            return;
+        }
+        stream.getTracks().forEach((track) => {
+            if (track.kind === kind) {
+                track.enabled = enabled;
+            }
+        });
+    };
+
+    const updateLocalVideoElement = () => {
+        if (!localVideoRef.current) {
+            return;
+        }
+        const stream = localStreamRef.current;
+        if (!stream) {
+            localVideoRef.current.srcObject = null;
+            return;
+        }
+        const activeVideoTracks = stream
+            .getVideoTracks()
+            .filter((track) => track.readyState !== "ended");
+
+        if (activeVideoTracks.length === 0) {
+            localVideoRef.current.srcObject = null;
+            return;
+        }
+
+        localVideoRef.current.srcObject = new MediaStream(activeVideoTracks);
+    };
+
+    const getSenderByKind = (kind: "audio" | "video") => {
+        const pc = peerConnectionRef.current;
+        if (!pc) {
+            return null;
+        }
+        return pc.getSenders().find((sender) => sender.track?.kind === kind) ?? null;
+    };
+
+    const ensureTrack = async (kind: "audio" | "video") => {
+        const sender = getSenderByKind(kind);
+        const existingTrack = sender?.track;
+
+        if (existingTrack && existingTrack.readyState !== "ended") {
+            return existingTrack;
+        }
+
+        const constraints: MediaStreamConstraints = {
+            audio: kind === "audio",
+            video: kind === "video",
+        };
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        const track = kind === "audio" ? stream.getAudioTracks()[0] : stream.getVideoTracks()[0];
+
+        if (!track) {
+            return null;
+        }
+
+        if (sender) {
+            await sender.replaceTrack(track);
+        } else {
+            setupPeerConnection().addTrack(track, stream);
+        }
+
+        if (!localStreamRef.current) {
+            localStreamRef.current = new MediaStream();
+        }
+
+        localStreamRef.current
+            .getTracks()
+            .filter((existing) => existing.kind === kind)
+            .forEach((existing) => localStreamRef.current?.removeTrack(existing));
+
+        localStreamRef.current.addTrack(track);
+
+        if (kind === "video") {
+            updateLocalVideoElement();
+        }
+
+        return track;
+    };
+
+    const toggleMic = async () => {
+        const next = !isMicOn;
+        setIsMicOn(next);
+        if (next) {
+            await ensureTrack("audio");
+        }
+        setTrackEnabled("audio", next);
+        sendMediaState(next, isCameraOn);
+    };
+
+    const toggleCamera = async () => {
+        const next = !isCameraOn;
+        setIsCameraOn(next);
+        if (next) {
+            await ensureTrack("video");
+        }
+        setTrackEnabled("video", next);
+        updateLocalVideoElement();
+        sendMediaState(isMicOn, next);
+    };
+
+    useEffect(() => {
+        if (call?.status === "ended") {
+            cleanupMedia();
+        }
+    }, [call?.status]);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const initCall = async () => {
+            try {
+                setLoading(true);
+                setError(null);
+
+                if (callIdParam) {
+                    if (direction === "incoming" && autoJoin) {
+                        const joined = await callService.joinCall(callIdParam);
+                        if (isMounted) {
+                            setCall(joined.call);
+                        }
+                    } else {
+                        const res = await callService.getCallDetail(callIdParam);
+                        if (isMounted) {
+                            setCall(res.call);
+                        }
+                    }
+                    return;
+                }
+
+                if (!conversationId || !type) {
+                    throw new Error("Thiếu conversationId hoặc type");
+                }
+
+                if (direction === "incoming") {
+                    return;
+                }
+
+                const res = await callService.startCall(conversationId, type);
+                if (isMounted) {
+                    setCall(res.call);
+                }
+            } catch (err) {
+                console.error("Không thể khởi tạo cuộc gọi", err);
+                if (isMounted) {
+                    setError("Không thể khởi tạo cuộc gọi. Vui lòng thử lại.");
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        initCall();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [callIdParam, conversationId, direction, type]);
+
+    useEffect(() => {
+        if (!call?.roomId || !socket) {
+            return;
+        }
+
+        let isActive = true;
+
+        const initMedia = async () => {
+            try {
+                await attachLocalStream();
+                if (!isActive) {
+                    return;
+                }
+                socket.emit("call:join-room", call.roomId);
+                socket.emit("call:signal", {
+                    roomId: call.roomId,
+                    type: "ready",
+                });
+                sendMediaState(isMicOn, isCameraOn);
+            } catch (err) {
+                console.error("Không thể truy cập thiết bị media", err);
+                setError("Không thể truy cập micro/camera.");
+            }
+        };
+
+        initMedia();
+
+        const handleSignal = async (payload: {
+            roomId?: string;
+            type: string;
+            data?: any;
+            fromUserId?: string;
+        }) => {
+            if (!payload || payload.roomId !== call.roomId) {
+                return;
+            }
+
+            if (payload.fromUserId && payload.fromUserId === user?._id) {
+                return;
+            }
+
+            const pc = setupPeerConnection();
+
+            if (payload.type === "ready") {
+                if (direction === "outgoing") {
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    socket.emit("call:signal", {
+                        roomId: call.roomId,
+                        type: "offer",
+                        data: offer,
+                    });
+                }
+                return;
+            }
+
+            if (payload.type === "offer") {
+                await pc.setRemoteDescription(new RTCSessionDescription(payload.data));
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                socket.emit("call:signal", {
+                    roomId: call.roomId,
+                    type: "answer",
+                    data: answer,
+                });
+                return;
+            }
+
+            if (payload.type === "answer") {
+                await pc.setRemoteDescription(new RTCSessionDescription(payload.data));
+                return;
+            }
+
+            if (payload.type === "ice" && payload.data) {
+                await pc.addIceCandidate(new RTCIceCandidate(payload.data));
+            }
+        };
+
+        socket.on("call:signal", handleSignal);
+
+        const handleMedia = (payload: {
+            roomId?: string;
+            userId?: string;
+            micOn?: boolean;
+            cameraOn?: boolean;
+        }) => {
+            if (!payload || payload.roomId !== call.roomId) {
+                return;
+            }
+            if (payload.userId === user?._id) {
+                return;
+            }
+            setRemoteMediaState({
+                micOn: payload.micOn ?? true,
+                cameraOn: payload.cameraOn ?? true,
+            });
+        };
+
+        const handleJoined = async ({ callId }: { callId: string }) => {
+            if (callId !== call._id) {
+                return;
+            }
+            try {
+                const res = await callService.getCallDetail(callId);
+                setCall(res.call);
+                setInfoMessage(null);
+            } catch (err) {
+                console.error("Không thể cập nhật trạng thái cuộc gọi", err);
+            }
+        };
+
+        const handleRejected = async ({ callId }: { callId: string }) => {
+            if (callId !== call._id) {
+                return;
+            }
+            try {
+                const res = await callService.getCallDetail(callId);
+                setCall(res.call);
+            } catch (err) {
+                console.error("Không thể cập nhật trạng thái từ chối", err);
+            } finally {
+                setInfoMessage("Cuộc gọi đã bị từ chối.");
+            }
+        };
+
+        const handleEnded = async (payload: { _id?: string }) => {
+            if (payload?._id !== call._id) {
+                return;
+            }
+            try {
+                const res = await callService.getCallDetail(call._id);
+                setCall(res.call);
+                await sendCallSummaryMessage(res.call);
+            } catch (err) {
+                console.error("Không thể cập nhật trạng thái kết thúc", err);
+            } finally {
+                setInfoMessage("Cuộc gọi đã kết thúc.");
+            }
+        };
+
+        const handleLeft = async ({ callId }: { callId: string }) => {
+            if (callId !== call._id) {
+                return;
+            }
+            try {
+                const res = await callService.getCallDetail(callId);
+                setCall(res.call);
+            } catch (err) {
+                console.error("Không thể cập nhật trạng thái rời cuộc gọi", err);
+            }
+        };
+
+    socket.on("call:joined", handleJoined);
+        socket.on("call:rejected", handleRejected);
+    socket.on("call:ended", handleEnded);
+    socket.on("call:left", handleLeft);
+    socket.on("call:media", handleMedia);
+
+        return () => {
+            isActive = false;
+            socket.emit("call:leave-room", call.roomId);
+            socket.off("call:signal", handleSignal);
+            socket.off("call:joined", handleJoined);
+            socket.off("call:rejected", handleRejected);
+            socket.off("call:ended", handleEnded);
+            socket.off("call:left", handleLeft);
+            socket.off("call:media", handleMedia);
+            cleanupMedia();
+        };
+    }, [call?.roomId, direction, socket, type]);
+
+    const handleEndCall = async () => {
+        if (!call?._id) {
+            window.close();
+            return;
+        }
+
+        try {
+            await callService.endCall(call._id);
+            await sendCallSummaryMessage(call);
+        } catch (err) {
+            console.error("Không thể kết thúc cuộc gọi", err);
+        } finally {
+            window.close();
+        }
+    };
+
+    const handleAcceptCall = async () => {
+        if (!callIdParam) {
+            return;
+        }
+
+        try {
+            const res = await callService.joinCall(callIdParam);
+            setCall(res.call);
+        } catch (err) {
+            console.error("Không thể tham gia cuộc gọi", err);
+            setError("Không thể tham gia cuộc gọi. Vui lòng thử lại.");
+        }
+    };
+
+    const handleRejectCall = async () => {
+        if (!callIdParam) {
+            window.close();
+            return;
+        }
+
+        try {
+            await callService.rejectCall(callIdParam);
+        } catch (err) {
+            console.error("Không thể từ chối cuộc gọi", err);
+        } finally {
+            window.close();
+        }
+    };
+
+    return (
+        <div className="min-h-screen bg-background text-foreground flex flex-col">
+            <header className="px-6 py-4 border-b border-border flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    {type === "video" ? (
+                        <Video className="size-5 text-primary" />
+                    ) : (
+                        <Phone className="size-5 text-primary" />
+                    )}
+                    <div>
+                        <h1 className="text-lg font-semibold">{title}</h1>
+                        <p className="text-xs text-muted-foreground">Cửa sổ cuộc gọi riêng</p>
+                    </div>
+                </div>
+                {direction === "incoming" && !call?._id ? (
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={handleRejectCall}>
+                            <PhoneIncoming className="size-4" />
+                            Từ chối
+                        </Button>
+                        <Button variant="default" size="sm" onClick={handleAcceptCall}>
+                            <PhoneCall className="size-4" />
+                            Nhận cuộc gọi
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="flex items-center gap-2">
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Toggle microphone"
+                            onClick={toggleMic}
+                        >
+                            {isMicOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
+                        </Button>
+                        {type === "video" ? (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Toggle camera"
+                                onClick={toggleCamera}
+                            >
+                                {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
+                            </Button>
+                        ) : null}
+                        <Button variant="destructive" size="sm" onClick={handleEndCall}>
+                            <PhoneOff className="size-4" />
+                            Kết thúc
+                        </Button>
+                    </div>
+                )}
+            </header>
+
+            <main className="flex-1 flex items-center justify-center">
+                <audio ref={remoteAudioRef} autoPlay />
+                {loading ? (
+                    <div className="text-sm text-muted-foreground">
+                        {direction === "incoming" ? "Đang chuẩn bị cuộc gọi..." : "Đang tạo cuộc gọi..."}
+                    </div>
+                ) : error ? (
+                    <div className="text-sm text-destructive">{error}</div>
+                ) : call ? (
+                    <div className="w-full h-full flex flex-col gap-4 p-6">
+                        {call.type === "video" ? (
+                            <div
+                                className={
+                                    call.participants?.filter((participant) => participant.status === "joined").length &&
+                                    call.participants.filter((participant) => participant.status === "joined").length > 1
+                                        ? "grid flex-1 grid-cols-2 gap-4"
+                                        : "flex flex-1"
+                                }
+                            >
+                                <div className="relative flex-1 rounded-xl border border-border bg-muted/20 flex items-center justify-center overflow-hidden">
+                                    {isCameraOn ? (
+                                        <video
+                                            ref={localVideoRef}
+                                            autoPlay
+                                            muted
+                                            playsInline
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <>
+                                            <div
+                                                className="absolute inset-0 bg-center bg-cover blur-2xl scale-110"
+                                                style={{
+                                                    backgroundImage: localAvatar.avatarUrl
+                                                        ? `url(${localAvatar.avatarUrl})`
+                                                        : undefined,
+                                                }}
+                                            />
+                                            <div className="relative z-10">
+                                                <div className="relative">
+                                                    {isLocalSpeaking && isMicOn ? (
+                                                        <span className="absolute inset-0 rounded-full animate-ping bg-primary/30" />
+                                                    ) : null}
+                                                    <UserAvatar
+                                                        type="profile"
+                                                        name={localAvatar.name}
+                                                        avatarUrl={localAvatar.avatarUrl}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </>
+                                    )}
+                                    {!isMicOn ? (
+                                        <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-xs text-muted-foreground">
+                                            <MicOff className="size-4" />
+                                            <span>Mic tắt</span>
+                                        </div>
+                                    ) : null}
+                                </div>
+                                {call.participants?.filter((participant) => participant.status === "joined").length &&
+                                call.participants.filter((participant) => participant.status === "joined").length > 1 ? (
+                                    <div className="relative flex-1 rounded-xl border border-border bg-muted/20 flex items-center justify-center overflow-hidden">
+                                        {remoteMediaState?.cameraOn === false ? (
+                                            <>
+                                                <div
+                                                    className="absolute inset-0 bg-center bg-cover blur-2xl scale-110"
+                                                    style={{
+                                                        backgroundImage: remoteParticipant?.userId?.avatarUrl
+                                                            ? `url(${remoteParticipant.userId.avatarUrl})`
+                                                            : undefined,
+                                                    }}
+                                                />
+                                                <div className="relative z-10 flex flex-col items-center gap-2">
+                                                    <div className="relative">
+                                                        {isRemoteSpeaking && remoteMediaState?.micOn !== false ? (
+                                                            <span className="absolute inset-0 rounded-full animate-ping bg-primary/30" />
+                                                        ) : null}
+                                                        <UserAvatar
+                                                            type="profile"
+                                                            name={remoteParticipant?.userId?.displayName ?? "JoyChat"}
+                                                            avatarUrl={remoteParticipant?.userId?.avatarUrl ?? undefined}
+                                                        />
+                                                    </div>
+                                                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                        <VideoOff className="size-4" />
+                                                        <span>Camera tắt</span>
+                                                    </div>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <video
+                                                ref={remoteVideoRef}
+                                                autoPlay
+                                                playsInline
+                                                className="h-full w-full object-cover"
+                                            />
+                                        )}
+                                        {remoteMediaState?.micOn === false ? (
+                                            <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-xs text-muted-foreground">
+                                                <MicOff className="size-4" />
+                                                <span>Mic tắt</span>
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                            </div>
+                        ) : (
+                            <div className="flex flex-1 items-center justify-center">
+                                <div className="flex items-center gap-6">
+                                    {(call.participants ?? [])
+                                        .filter((participant) => participant.status === "joined")
+                                        .slice(0, 2)
+                                        .map((participant) => (
+                                            <div key={participant._id} className="relative">
+                                                {participant.userId?._id === user?._id
+                                                    ? isLocalSpeaking && isMicOn
+                                                        ? (
+                                                            <span className="absolute inset-0 rounded-full animate-ping bg-primary/30" />
+                                                        )
+                                                        : null
+                                                    : isRemoteSpeaking && remoteMediaState?.micOn !== false
+                                                        ? (
+                                                            <span className="absolute inset-0 rounded-full animate-ping bg-primary/30" />
+                                                        )
+                                                        : null}
+                                                <UserAvatar
+                                                    type="profile"
+                                                    name={participant.userId?.displayName ?? "JoyChat"}
+                                                    avatarUrl={participant.userId?.avatarUrl ?? undefined}
+                                                />
+                                                {(participant.userId?._id === user?._id ? !isMicOn : remoteMediaState?.micOn === false) ? (
+                                                    <div className="absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-xs text-muted-foreground">
+                                                        <MicOff className="size-3" />
+                                                        <span>Mic tắt</span>
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                        ))}
+                                    {call.participants?.filter((participant) => participant.status === "joined").length === 0 ? (
+                                        <UserAvatar
+                                            type="profile"
+                                            name={
+                                                call.participants?.find((participant) => participant.userId?._id === call.callBy)?.userId
+                                                    ?.displayName ?? "JoyChat"
+                                            }
+                                            avatarUrl={
+                                                call.participants?.find((participant) => participant.userId?._id === call.callBy)?.userId
+                                                    ?.avatarUrl ?? undefined
+                                            }
+                                        />
+                                    ) : null}
+                                </div>
+                            </div>
+                        )}
+                        <div className="text-center space-y-1">
+                            <p className="text-sm text-muted-foreground">
+                                Trạng thái: {defaultStatusText[call.status]}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                Phòng: {call.roomId}
+                            </p>
+                            {infoMessage ? (
+                                <p className="text-xs text-primary">{infoMessage}</p>
+                            ) : null}
+                        </div>
+                    </div>
+                ) : direction === "incoming" ? (
+                    <div className="text-sm text-muted-foreground">Cuộc gọi đang đến...</div>
+                ) : (
+                    <div className="text-sm text-muted-foreground">Chưa có dữ liệu cuộc gọi.</div>
+                )}
+            </main>
+        </div>
+    );
+};

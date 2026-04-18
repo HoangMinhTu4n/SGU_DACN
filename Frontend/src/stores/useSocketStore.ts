@@ -4,6 +4,7 @@ import { useAuthStore } from './useAuthStore';
 import type { SocketState } from '@/types/store';
 import { useChatStore } from './useChatStore';
 import { useFriendStore } from './useFriendStore';
+import { useCallStore } from './useCallStore';
 
 const baseURL = import.meta.env.VITE_SOCKET_URL;
 
@@ -53,11 +54,18 @@ export const useSocketStore = create<SocketState>((set,get) => ({
             const updatedConversation = {
                 ...conversation,
                 lastMessage,
-                unreadCount
+                unreadCount,
+                seenby: [],
             }
 
-            if(useChatStore.getState().activeConversationId === message.conversationId){
-                useChatStore.getState().markAsSeen();
+            const isViewingMainChat = window.location.pathname === "/";
+
+                // console.log(isViewingMainChat);
+            if(
+                isViewingMainChat &&
+                useChatStore.getState().activeConversationId === message.conversationId
+            ){
+                useChatStore.getState().markAsSeen(message.conversationId, true);
             }
 
             useChatStore.getState().updateConversation(updatedConversation);
@@ -77,6 +85,26 @@ export const useSocketStore = create<SocketState>((set,get) => ({
         socket.on("new-group", (conversation) => {
             useChatStore.getState().addConvo(conversation);
             socket.emit("join-conversation", conversation._id);
+        });
+
+        socket.on("call:incoming", (call) => {
+            if (!call?._id) {
+                return;
+            }
+
+            const currentUserId = useAuthStore.getState().user?._id;
+            if (currentUserId && call.callBy?.toString() === currentUserId.toString()) {
+                return;
+            }
+
+            useCallStore.getState().setIncomingCall(call);
+        });
+
+        socket.on("call:ended", (call) => {
+            const incoming = useCallStore.getState().incomingCall;
+            if (incoming?._id && call?._id === incoming._id) {
+                useCallStore.getState().clearIncomingCall();
+            }
         });
 
         socket.on("new-friend-request", (request) => {

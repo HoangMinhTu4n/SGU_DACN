@@ -8,6 +8,7 @@ import userRoute from './routes/userRoute.js';
 import friendRoute from './routes/friendRoute.js';
 import messageRoute from './routes/messageRoute.js';
 import conversationRoute from './routes/conversationRoute.js';
+import callRoute from './routes/callRoute.js';
 import cors from 'cors';
 import {app, server} from './socket/index.js';
 import { v2 as cloudinary } from 'cloudinary';
@@ -41,6 +42,7 @@ app.use('/api/users', userRoute);
 app.use('/api/friends', friendRoute);
 app.use('/api/messages', messageRoute);
 app.use('/api/conversations', conversationRoute);
+app.use('/api/calls', callRoute);
 
 connectDB().then(() => {
   server.listen(PORT, () => {

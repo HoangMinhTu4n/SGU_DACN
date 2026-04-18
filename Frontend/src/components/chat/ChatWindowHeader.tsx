@@ -7,12 +7,29 @@ import { UserAvatar } from "./UserAvatar";
 import { StatusBadge } from "./StatusBadge";
 import { GroupChatAvatar } from "./GroupChatAvatar";
 import { useSocketStore } from "@/stores/useSocketStore";
+import { Button } from "../ui/button";
+import { Phone, Video } from "lucide-react";
+import { openCallWindow } from "@/lib/callWindow";
 
 export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
     const {onlineUsers} = useSocketStore();
     const {conversations, activeConversationId} = useChatStore();
     const {user} = useAuthStore();
     let otherUser = null;
+
+    const handleOpenCallWindow = (type: "audio" | "video") => {
+        if (!chat?._id) {
+            return;
+        }
+
+        const params = new URLSearchParams({
+            conversationId: chat._id,
+            type,
+            direction: "outgoing",
+        });
+
+        openCallWindow(`/call?${params.toString()}`);
+    };
 
     chat = chat ?? conversations.find((convo) => convo._id === activeConversationId);
 
@@ -66,6 +83,27 @@ export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
                 <h2 className="font-semibold text-foreground">
                     {chat.type === "private" ? otherUser?.user.displayName : chat.group?.name}
                 </h2>
+
+                <div className="ml-auto flex items-center gap-2">
+                    <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="Call audio"
+                        onClick={() => handleOpenCallWindow("audio")}
+                    >
+                        <Phone className="size-4" />
+                    </Button>
+                    <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="Call video"
+                        onClick={() => handleOpenCallWindow("video")}
+                    >
+                        <Video className="size-4" />
+                    </Button>
+                </div>
 
             </div>
 

@@ -51,7 +51,7 @@ export interface Message {
   conversationId: string;
   senderId: string;
   content: string | null;
-  type?: "text" | "image" | "file" | "video";
+  type?: "text" | "image" | "file" | "video" | "audio";
   updatedAt?: string | null;
   createdAt: string;
   isOwn?: boolean;

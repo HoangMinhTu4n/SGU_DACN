@@ -47,13 +47,13 @@ export interface ChatState {
     setActiveConversation: (id: string | null) => void;
     fetchConversations: () => Promise<void>;
     fetchMessages: (conversationId?: string) => Promise<void>;
-    sendPrivateMessage: (receiverId: string, content: string, type?: string) => Promise<void>;
+    sendPrivateMessage: (receiverId: string, content: string, type?: string, conversationId?: string) => Promise<void>;
     sendGroupMessage: (conversationId: string, content: string, type?: string) => Promise<void>; 
     // thêm tin nhắn vào store 
     addMessage: (message: Message) => Promise<void>;
     // cập nhật convo
     updateConversation: (conversation: Conversation) => void;
-    markAsSeen: () => Promise<void>;
+    markAsSeen: (conversationId?: string, force?: boolean) => Promise<void>;
     addConvo: (convo: Conversation) => void;
     createConversation: (type: "private" | "group", name?: string, memberIds?: string[]) => Promise<void>;
 }
