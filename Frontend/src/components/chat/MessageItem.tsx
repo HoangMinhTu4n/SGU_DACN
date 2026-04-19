@@ -3,7 +3,7 @@ import type { Conversation, Message, Participant } from "@/types/chat";
 import { UserAvatar } from "./UserAvatar";
 import { Card } from "../ui/card";
 import { Badge } from "../ui/badge";
-import { Phone, Video } from "lucide-react";
+import { FileText, Phone, Video } from "lucide-react";
 
 interface MessageItemProps {
     message: Message;
@@ -26,8 +26,15 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
 
 
     
+    const hasAttachment = Boolean(message.fileUrl);
+    const isVideoAttachment = hasAttachment && message.type === "video";
+    const isImageAttachment = hasAttachment && message.type === "image";
+    const isGenericFileAttachment = hasAttachment && message.type === "file";
+    const isVisualAttachment = isImageAttachment || isVideoAttachment;
+    const shouldShowContent = !hasAttachment && Boolean(message.content);
+
     let callIcon = null;
-    if (message.type === "audio" || message.type === "video") {
+    if (!hasAttachment && (message.type === "audio" || message.type === "video")) {
         callIcon = message.type === "video" ? (
             <div className="flex items-center bg-blue-500 w-8 h-8 rounded-full justify-center">
                 <Video className="size-4 text-white" />
@@ -66,10 +73,55 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
             )}
             {/* tin nhắn */}
             <div className={cn("max-w-xs lg:max-w-md space-y-1 flex flex-col", message.isOwn ? "items-end mr-1" : "items-start")}>
-                <Card className={cn("p-3", message.isOwn ? "border-0 bg-chat-bubble-sent text-white" : "chat-bubble-received")}>
-                    <div className="flex items-center gap-2">
+                <Card className={cn(
+                    isVisualAttachment
+                        ? "p-0 border-0 bg-transparent shadow-none"
+                        : "p-3",
+                    !isVisualAttachment && (message.isOwn ? "border-0 bg-chat-bubble-sent text-white" : "chat-bubble-received")
+                )}>
+                    <div className="flex flex-col">
+                        {isImageAttachment && message.fileUrl && (
+                            <div className="overflow-hidden rounded-xl border border-border/80 bg-transparent">
+                                <img
+                                    src={message.fileUrl}
+                                    alt="Ảnh đính kèm"
+                                    className="h-auto max-h-80 w-full max-w-[320px] object-cover md:max-w-105"
+                                    loading="lazy"
+                                />
+                            </div>
+                        )}
+
+                        {isVideoAttachment && message.fileUrl && (
+                            <div className="overflow-hidden rounded-xl border border-border/80 bg-transparent">
+                                <video
+                                    src={message.fileUrl}
+                                    controls
+                                    className="h-auto max-h-80 w-full max-w-[320px] md:max-w-105"
+                                />
+                            </div>
+                        )}
+
+                        {isGenericFileAttachment && message.fileUrl && (
+                            <a
+                                href={message.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={cn(
+                                    "inline-flex items-center gap-2 rounded-md px-2 py-1 text-sm underline underline-offset-2",
+                                    message.isOwn ? "bg-white/20" : "bg-primary/10"
+                                )}
+                            >
+                                <FileText className="size-4" />
+                                <span className="truncate max-w-48">Tệp đính kèm</span>
+                            </a>
+                        )}
+
+                        <div className="flex items-center gap-2">
                         {callIcon}
-                        <p className="text-sm leading-relaxed wrap-break-word">{message.content}</p>
+                        {shouldShowContent && (
+                            <p className="text-sm leading-relaxed wrap-break-word">{message.content}</p>
+                        )}
+                        </div>
                     </div>
                 </Card>
                 

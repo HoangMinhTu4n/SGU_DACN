@@ -21,6 +21,16 @@ const messageSchema = new mongoose.Schema({
         enum: ["text", "image", "file", "video", "audio"],
         default: "text",
     },
+    fileUrl: {
+        type: String,
+        default: null,
+        trim: true,
+    },
+        mimeType: {
+        type: String,
+        default: null,
+        trim: true,
+    },
 }, {
     timestamps: true,
 });

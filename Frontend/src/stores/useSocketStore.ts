@@ -113,6 +113,14 @@ export const useSocketStore = create<SocketState>((set,get) => ({
             }));
         });
 
+        socket.on("conversation:user-profile-updated", ({ conversationId, user }) => {
+            if (!conversationId || !user?._id) {
+                return;
+            }
+
+            useChatStore.getState().applyRealtimeUserProfile(conversationId, user);
+        });
+
         
     },
 

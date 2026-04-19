@@ -52,6 +52,8 @@ export interface Message {
   senderId: string;
   content: string | null;
   type?: "text" | "image" | "file" | "video" | "audio";
+  fileUrl?: string | null;
+  mimeType?: string | null;
   updatedAt?: string | null;
   createdAt: string;
   isOwn?: boolean;

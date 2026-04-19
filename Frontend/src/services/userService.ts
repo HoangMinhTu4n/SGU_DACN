@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import type { UpdateUserProfilePayload } from "@/types/user";
 
 export const userService = {
     uploadAvatar: async (formData: FormData) => {
@@ -11,5 +12,10 @@ export const userService = {
         }
 
         return res.data;
-    }
+    },
+
+    updateProfile: async (payload: UpdateUserProfilePayload) => {
+        const res = await api.patch("/users/profile", payload);
+        return res.data;
+    },
 };

@@ -105,6 +105,34 @@ export const useChatStore = create<ChatState>()(
                     console.error("Gửi tin nhắn nhóm thất bại", error);
                 }
             },
+            sendPrivateFile: async (receiverId, file, conversationId, content) => {
+                try {
+                    const {activeConversationId} = get();
+                    const targetConversationId = conversationId ?? activeConversationId ?? undefined;
+                    await chatService.sendPrivateFile(receiverId, file, targetConversationId, content);
+                    set((state)=>(
+                        {
+                            conversations: state.conversations.map((c) => c._id === targetConversationId ? {...c, seenby: []} : c),
+                        }
+                    ));
+                } catch (error) {
+                    console.error("Gửi file tin nhắn trực tiếp thất bại", error);
+                    throw error;
+                }
+            },
+            sendGroupFile: async (conversationId, file, content) => {
+                try {
+                    await chatService.sendGroupFile(conversationId, file, content);
+                    set((state)=>(
+                        {
+                            conversations: state.conversations.map((c) => c._id === conversationId ? {...c, seenby: []} : c),
+                        }
+                    ));
+                } catch (error) {
+                    console.error("Gửi file tin nhắn nhóm thất bại", error);
+                    throw error;
+                }
+            },
             addMessage: async (message) => {
                 try {
                     const {user} = useAuthStore.getState();
@@ -146,6 +174,63 @@ export const useChatStore = create<ChatState>()(
             updateConversation: (conversation) => {
                 set((state) => ({
                     conversations: state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c),
+                }));
+            },
+            applyRealtimeUserProfile: (conversationId, user) => {
+                set((state) => ({
+                    conversations: state.conversations.map((conversation) => {
+                        if (conversation._id !== conversationId) {
+                            return conversation;
+                        }
+
+                        const updatedParticipants = conversation.participants?.map((participant) => {
+                            if (participant.user._id !== user._id) {
+                                return participant;
+                            }
+
+                            return {
+                                ...participant,
+                                user: {
+                                    ...participant.user,
+                                    ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
+                                    ...(user.username !== undefined ? { username: user.username } : {}),
+                                    ...(user.avatarUrl !== undefined ? { avatarUrl: user.avatarUrl ?? undefined } : {}),
+                                },
+                            };
+                        });
+
+                        const updatedSeenBy = conversation.seenby?.map((seenUser) => {
+                            if (seenUser._id !== user._id) {
+                                return seenUser;
+                            }
+
+                            return {
+                                ...seenUser,
+                                ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
+                                ...(user.avatarUrl !== undefined ? { avatarUrl: user.avatarUrl } : {}),
+                            };
+                        });
+
+                        const senderId = conversation.lastMessage?.sender?._id;
+                        const shouldUpdateLastMessageSender = Boolean(senderId && senderId === user._id);
+                        const updatedLastMessage = shouldUpdateLastMessageSender && conversation.lastMessage
+                            ? {
+                                ...conversation.lastMessage,
+                                sender: {
+                                    ...conversation.lastMessage.sender,
+                                    ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
+                                    ...(user.avatarUrl !== undefined ? { avatarUrl: user.avatarUrl } : {}),
+                                },
+                            }
+                            : conversation.lastMessage;
+
+                        return {
+                            ...conversation,
+                            participants: updatedParticipants,
+                            seenby: updatedSeenBy,
+                            lastMessage: updatedLastMessage,
+                        };
+                    }),
                 }));
             },
             markAsSeen: async (conversationId, force = false) => {

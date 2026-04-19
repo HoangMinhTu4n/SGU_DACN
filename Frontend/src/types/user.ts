@@ -35,3 +35,11 @@ export interface FriendRequest {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface UpdateUserProfilePayload {
+  displayName: string;
+  username: string;
+  email: string;
+  phone?: string;
+  bio?: string;
+}

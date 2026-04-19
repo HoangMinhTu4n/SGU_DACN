@@ -24,12 +24,15 @@ import { useThemeStore } from "@/stores/useThemeStore"
 import { useAuthStore } from "@/stores/useAuthStore"
 import { useFriendStore } from "@/stores/useFriendStore"
 import { UnreadCountBadge } from "../chat/UnreadCountBadge"
+import { useChatStore } from "@/stores/useChatStore"
+import { ConversationSkeleton } from "../skeleton/ConversationSkeleton"
 
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { isDarkMode, toggleTheme } = useThemeStore();
   const { user } = useAuthStore();
   const { receivedList } = useFriendStore();
+  const { convoLoading } = useChatStore();
 
 
   return (
@@ -72,7 +75,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           </SidebarGroupAction>
 
           <SidebarGroupContent>
-            <GroupChatList />
+            {convoLoading ? <ConversationSkeleton /> : <GroupChatList />}
           </SidebarGroupContent>
         </SidebarGroup>
 
@@ -87,7 +90,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           </SidebarGroupAction>
 
           <SidebarGroupContent>
-            <DirectMessageList />
+            {convoLoading ? <ConversationSkeleton /> : <DirectMessageList />}
           </SidebarGroupContent>
         </SidebarGroup>
 

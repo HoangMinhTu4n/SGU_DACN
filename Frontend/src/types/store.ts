@@ -1,4 +1,4 @@
-import type { Friend, FriendRequest, User } from "./user";
+import type { Friend, FriendRequest, UpdateUserProfilePayload, User } from "./user";
 import type { Conversation } from "./chat";
 import type { Message } from "./chat";
 import type { Socket } from "socket.io-client";
@@ -49,10 +49,13 @@ export interface ChatState {
     fetchMessages: (conversationId?: string) => Promise<void>;
     sendPrivateMessage: (receiverId: string, content: string, type?: string, conversationId?: string) => Promise<void>;
     sendGroupMessage: (conversationId: string, content: string, type?: string) => Promise<void>; 
+    sendPrivateFile: (receiverId: string, file: File, conversationId?: string, content?: string) => Promise<void>;
+    sendGroupFile: (conversationId: string, file: File, content?: string) => Promise<void>;
     // thêm tin nhắn vào store 
     addMessage: (message: Message) => Promise<void>;
     // cập nhật convo
     updateConversation: (conversation: Conversation) => void;
+    applyRealtimeUserProfile: (conversationId: string, user: { _id: string; displayName?: string; username?: string; avatarUrl?: string | null }) => void;
     markAsSeen: (conversationId?: string, force?: boolean) => Promise<void>;
     addConvo: (convo: Conversation) => void;
     createConversation: (type: "private" | "group", name?: string, memberIds?: string[]) => Promise<void>;
@@ -80,4 +83,5 @@ export interface FriendState{
 
 export interface UserState{
     updateAvatarUrl: (formData: FormData) => Promise<void>;
+    updateUserProfile: (payload: UpdateUserProfilePayload) => Promise<void>;
 }

@@ -3,18 +3,33 @@ import Message from '../models/Message.js';
 import Participant from '../models/Participant.js';
 import { updateConversationAfterCreateMessage, emitNewMessage } from '../utils/messageHelper.js';
 import {io} from "../socket/index.js";
+import { uploadMessageFileFromBuffer } from '../middlewares/uploadMiddleware.js';
+
+const resolveMessageTypeFromMime = (mimeType = '') => {
+    if (mimeType.startsWith('image/')) {
+        return 'image';
+    }
+
+    if (mimeType.startsWith('video/')) {
+        return 'video';
+    }
+
+    return 'file';
+};
 
 export const sendPrivateMessage = async (req, res) => {
     try {
         const { receiverId, content, conversationId, type } = req.body;
+        const file = req.file;
         const senderId = req.user._id;
+        const trimmedContent = typeof content === 'string' ? content.trim() : '';
 
         let conversation;
         let senderParticipant;
         let receiverParticipant;    
 
-        if(!content) {
-            return res.status(400).json({ message: "Nội dung tin nhắn không được để trống" });
+        if(!trimmedContent && !file) {
+            return res.status(400).json({ message: "Nội dung tin nhắn hoặc file không được để trống" });
         }
 
         if(conversationId) {
@@ -63,11 +78,24 @@ export const sendPrivateMessage = async (req, res) => {
         }
 
 
+        let fileUrl = null;
+        let mimeType = null;
+        let messageType = type ?? 'text';
+
+        if (file) {
+            const uploadedFile = await uploadMessageFileFromBuffer(file.buffer);
+            fileUrl = uploadedFile?.secure_url ?? null;
+            mimeType = file.mimetype;
+            messageType = resolveMessageTypeFromMime(file.mimetype);
+        }
+
         const message = await Message.create({
             conversationId: conversation._id,
             senderId,
-            content,
-            type: type ?? "text",
+            content: trimmedContent || (file ? file.originalname : null),
+            type: messageType,
+            fileUrl,
+            mimeType,
         });
 
         await updateConversationAfterCreateMessage(conversation, message, senderId, [senderParticipant, receiverParticipant]);
@@ -88,20 +116,35 @@ export const sendPrivateMessage = async (req, res) => {
 export const sendGroupMessage = async (req, res) => {
     try {
         const {conversationId, content, type} = req.body;
+        const file = req.file;
         const senderId = req.user._id;
         const conversation = req.conversation;
+        const trimmedContent = typeof content === 'string' ? content.trim() : '';
         //Ép về kiểu mảng để dễ xử lý sau này
         const members = req.members.map((member) => ({ user: member.user._id, displayName: member.user.displayName, avatarUrl: member.user.avatarUrl }));
 
-        if(!content){
-            return res.status(400).json({ message: "Nội dung tin nhắn không được để trống" });
+        if(!trimmedContent && !file){
+            return res.status(400).json({ message: "Nội dung tin nhắn hoặc file không được để trống" });
+        }
+
+        let fileUrl = null;
+        let mimeType = null;
+        let messageType = type ?? 'text';
+
+        if (file) {
+            const uploadedFile = await uploadMessageFileFromBuffer(file.buffer);
+            fileUrl = uploadedFile?.secure_url ?? null;
+            mimeType = file.mimetype;
+            messageType = resolveMessageTypeFromMime(file.mimetype);
         }
 
         const message = await Message.create({
             conversationId,
             senderId,
-            content,
-            type: type ?? "text",
+            content: trimmedContent || (file ? file.originalname : null),
+            type: messageType,
+            fileUrl,
+            mimeType,
         });
 
         updateConversationAfterCreateMessage(conversation, message, senderId, members);

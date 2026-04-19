@@ -48,6 +48,38 @@ export const chatService = {
         return res.data.message;
     }, 
 
+    async sendPrivateFile(receiverId: string, file: File, conversationId?: string, content?: string) {
+        const formData = new FormData();
+        formData.append('receiverId', receiverId);
+        formData.append('file', file);
+
+        if (conversationId) {
+            formData.append('conversationId', conversationId);
+        }
+
+        if (content && content.trim()) {
+            formData.append('content', content.trim());
+        }
+
+        const res = await api.post('/messages/private', formData);
+
+        return res.data.message;
+    },
+
+    async sendGroupFile(conversationId: string, file: File, content?: string) {
+        const formData = new FormData();
+        formData.append('conversationId', conversationId);
+        formData.append('file', file);
+
+        if (content && content.trim()) {
+            formData.append('content', content.trim());
+        }
+
+        const res = await api.post('/messages/group', formData);
+
+        return res.data.message;
+    },
+
     async markAsSeen(conversationId: string){
         const res = await api.patch(`/conversations/${conversationId}/seen`);
         return res.data;
