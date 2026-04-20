@@ -59,6 +59,7 @@ export const CallWindowPage = () => {
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
     const [isMicOn, setIsMicOn] = useState(true);
     const [isCameraOn, setIsCameraOn] = useState(true);
+    const [isRemoteVideoAvailable, setIsRemoteVideoAvailable] = useState(false);
     const [remoteMediaStateMap, setRemoteMediaStateMap] = useState<Record<string, { micOn: boolean; cameraOn: boolean }>>({});
     const [isLocalSpeaking, setIsLocalSpeaking] = useState(false);
     const [isRemoteSpeaking, setIsRemoteSpeaking] = useState(false);
@@ -150,6 +151,19 @@ export const CallWindowPage = () => {
         tick();
     };
 
+    const updateRemoteVideoAvailability = (stream: MediaStream | null) => {
+        if (!stream) {
+            setIsRemoteVideoAvailable(false);
+            return;
+        }
+
+        const hasVisibleVideo = stream.getVideoTracks().some(
+            (track) => track.readyState !== "ended" && !track.muted
+        );
+
+        setIsRemoteVideoAvailable(hasVisibleVideo);
+    };
+
     const remoteParticipant = useMemo(() => {
         if (!call || !user?._id) {
             return null;
@@ -162,7 +176,7 @@ export const CallWindowPage = () => {
     const getRemoteMediaState = (participantUserId?: string) => {
         const defaultState = {
             micOn: true,
-            cameraOn: call?.type === "video" ? false : true,
+            cameraOn: call?.type === "video" ? isRemoteVideoAvailable : true,
         };
 
         if (!participantUserId) {
@@ -278,6 +292,14 @@ export const CallWindowPage = () => {
             const [stream] = event.streams;
             if (stream) {
                 remoteStreamRef.current = stream;
+                updateRemoteVideoAvailability(stream);
+
+                stream.getVideoTracks().forEach((track) => {
+                    track.onmute = () => updateRemoteVideoAvailability(stream);
+                    track.onunmute = () => updateRemoteVideoAvailability(stream);
+                    track.onended = () => updateRemoteVideoAvailability(stream);
+                });
+
                 if (remoteVideoRef.current) {
                     remoteVideoRef.current.srcObject = stream;
                 }
@@ -366,6 +388,7 @@ export const CallWindowPage = () => {
         peerConnectionRef.current?.close();
         peerConnectionRef.current = null;
         pendingIceCandidatesRef.current = [];
+        setIsRemoteVideoAvailable(false);
 
         localStreamRef.current?.getTracks().forEach((track) => track.stop());
         localStreamRef.current = null;
@@ -515,6 +538,7 @@ export const CallWindowPage = () => {
 
     useEffect(() => {
         setRemoteMediaStateMap({});
+        setIsRemoteVideoAvailable(false);
         isMakingOfferRef.current = false;
     }, [call?._id]);
 
