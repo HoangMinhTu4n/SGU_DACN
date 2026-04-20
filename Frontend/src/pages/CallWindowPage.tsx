@@ -113,7 +113,7 @@ export const CallWindowPage = () => {
         audioContextRef: React.MutableRefObject<AudioContext | null>,
         rafRef: React.MutableRefObject<number | null>
     ) => {
-        if (!stream) {
+        if (!stream || stream.getAudioTracks().length === 0) {
             setSpeaking(false);
             return;
         }
@@ -160,10 +160,32 @@ export const CallWindowPage = () => {
     }, [call, user]);
 
     const getRemoteMediaState = (participantUserId?: string) => {
+        const defaultState = {
+            micOn: true,
+            cameraOn: call?.type === "video" ? false : true,
+        };
+
         if (!participantUserId) {
-            return { micOn: true, cameraOn: true };
+            return defaultState;
         }
-        return remoteMediaStateMap[participantUserId] ?? { micOn: true, cameraOn: true };
+        return remoteMediaStateMap[participantUserId] ?? defaultState;
+    };
+
+    const syncLocalMediaState = (stream: MediaStream | null) => {
+        const hasEnabledAudio = Boolean(
+            stream?.getAudioTracks().some((track) => track.readyState !== "ended" && track.enabled)
+        );
+        const hasEnabledVideo = Boolean(
+            stream?.getVideoTracks().some((track) => track.readyState !== "ended" && track.enabled)
+        );
+
+        setIsMicOn(hasEnabledAudio);
+        setIsCameraOn(hasEnabledVideo);
+
+        return {
+            micOn: hasEnabledAudio,
+            cameraOn: hasEnabledVideo,
+        };
     };
 
     const resolveConversationType = (conversationId: string) => {
@@ -305,15 +327,30 @@ export const CallWindowPage = () => {
             return localStreamRef.current;
         }
 
-        const constraints: MediaStreamConstraints =
-            type === "video"
-                ? { audio: true, video: true }
-                : { audio: true, video: false };
+        let stream: MediaStream | null = null;
 
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (type === "video") {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+            } catch (err) {
+                console.warn("Không thể truy cập camera, fallback sang audio-only", err);
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    setInfoMessage("Không thể truy cập camera. Đã tham gia với camera đang tắt.");
+                } catch (fallbackErr) {
+                    console.warn("Không thể truy cập audio sau khi fallback", fallbackErr);
+                    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+                    setInfoMessage("Không thể truy cập micro. Đã tham gia với micro đang tắt.");
+                }
+            }
+        } else {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        }
+
         localStreamRef.current = stream;
+        syncLocalMediaState(stream);
 
-    startAudioLevelMonitor(stream, setIsLocalSpeaking, localAudioContextRef, localRafRef);
+        startAudioLevelMonitor(stream, setIsLocalSpeaking, localAudioContextRef, localRafRef);
 
         if (localVideoRef.current) {
             localVideoRef.current.srcObject = stream;
@@ -437,23 +474,37 @@ export const CallWindowPage = () => {
 
     const toggleMic = async () => {
         const next = !isMicOn;
-        setIsMicOn(next);
-        if (next) {
-            await ensureTrack("audio");
+        try {
+            if (next) {
+                await ensureTrack("audio");
+            }
+            setIsMicOn(next);
+            setTrackEnabled("audio", next);
+            sendMediaState(next, isCameraOn);
+        } catch (err) {
+            console.error("Không thể bật micro", err);
+            setInfoMessage("Không thể bật micro. Vui lòng kiểm tra quyền thiết bị.");
         }
-        setTrackEnabled("audio", next);
-        sendMediaState(next, isCameraOn);
     };
 
     const toggleCamera = async () => {
         const next = !isCameraOn;
-        setIsCameraOn(next);
-        if (next) {
-            await ensureTrack("video");
+        try {
+            if (next) {
+                await ensureTrack("video");
+            }
+            setIsCameraOn(next);
+            setTrackEnabled("video", next);
+            updateLocalVideoElement();
+            sendMediaState(isMicOn, next);
+        } catch (err) {
+            console.error("Không thể bật camera", err);
+            setIsCameraOn(false);
+            setTrackEnabled("video", false);
+            updateLocalVideoElement();
+            sendMediaState(isMicOn, false);
+            setInfoMessage("Không thể bật camera. Đang ở chế độ camera tắt.");
         }
-        setTrackEnabled("video", next);
-        updateLocalVideoElement();
-        sendMediaState(isMicOn, next);
     };
 
     useEffect(() => {
@@ -530,7 +581,7 @@ export const CallWindowPage = () => {
 
         const initMedia = async () => {
             try {
-                await attachLocalStream();
+                const stream = await attachLocalStream();
                 if (!isActive) {
                     return;
                 }
@@ -539,7 +590,8 @@ export const CallWindowPage = () => {
                     roomId: call.roomId,
                     type: "ready",
                 });
-                sendMediaState(isMicOn, isCameraOn);
+                const localState = syncLocalMediaState(stream);
+                sendMediaState(localState.micOn, localState.cameraOn);
             } catch (err) {
                 console.error("Không thể truy cập thiết bị media", err);
                 setError("Không thể truy cập micro/camera.");
@@ -671,7 +723,7 @@ export const CallWindowPage = () => {
                 ...prev,
                 [payload.userId!]: {
                     micOn: payload.micOn ?? true,
-                    cameraOn: payload.cameraOn ?? true,
+                    cameraOn: payload.cameraOn ?? (call.type === "video" ? false : true),
                 },
             }));
         };
