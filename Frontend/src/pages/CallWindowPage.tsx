@@ -158,7 +158,7 @@ export const CallWindowPage = () => {
         }
 
         const hasVisibleVideo = stream.getVideoTracks().some(
-            (track) => track.readyState !== "ended" && !track.muted && track.enabled
+            (track) => track.readyState !== "ended" && track.enabled
         );
 
         setIsRemoteVideoAvailable(hasVisibleVideo);
@@ -177,7 +177,7 @@ export const CallWindowPage = () => {
 
         const activeVideoTracks = stream
             .getVideoTracks()
-            .filter((track) => track.readyState !== "ended" && !track.muted && track.enabled);
+            .filter((track) => track.readyState !== "ended" && track.enabled);
 
         if (activeVideoTracks.length === 0) {
             remoteVideoRef.current.srcObject = null;
@@ -185,11 +185,20 @@ export const CallWindowPage = () => {
             return;
         }
 
-        remoteVideoRef.current.srcObject = new MediaStream(activeVideoTracks);
+        remoteVideoRef.current.srcObject = stream;
         void remoteVideoRef.current.play().catch(() => {
             // Một số trình duyệt có thể trì hoãn autoplay video.
         });
         setIsRemoteVideoAvailable(true);
+    };
+
+    const handleRemoteVideoLoaded = () => {
+        if (!remoteVideoRef.current) {
+            return;
+        }
+        void remoteVideoRef.current.play().catch(() => {
+            // Autoplay có thể cần user gesture trên một số trình duyệt.
+        });
     };
 
     const remoteParticipant = useMemo(() => {
@@ -1075,6 +1084,8 @@ export const CallWindowPage = () => {
                                                 ref={remoteVideoRef}
                                                 autoPlay
                                                 playsInline
+                                                muted
+                                                onLoadedMetadata={handleRemoteVideoLoaded}
                                                 className="h-full w-full object-cover"
                                             />
                                         )}
