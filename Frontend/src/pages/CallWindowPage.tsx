@@ -788,8 +788,11 @@ export const CallWindowPage = () => {
             setRemoteMediaStateMap((prev) => ({
                 ...prev,
                 [payload.userId!]: {
-                    micOn: payload.micOn ?? true,
-                    cameraOn: payload.cameraOn ?? (call.type === "video" ? false : true),
+                    micOn: payload.micOn ?? prev[payload.userId!]?.micOn ?? true,
+                    cameraOn:
+                        payload.cameraOn
+                        ?? prev[payload.userId!]?.cameraOn
+                        ?? (call.type === "video" ? true : true),
                 },
             }));
         };
