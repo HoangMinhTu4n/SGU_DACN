@@ -28,7 +28,7 @@ export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
             direction: "outgoing",
         });
 
-        openCallWindow(`/call?${params.toString()}`);
+        openCallWindow(`call?${params.toString()}`);
     };
 
     chat = chat ?? conversations.find((convo) => convo._id === activeConversationId);

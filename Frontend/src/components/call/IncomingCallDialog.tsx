@@ -31,7 +31,7 @@ export const IncomingCallDialog = () => {
             direction: "incoming",
             autoJoin: "1",
         });
-        openCallWindow(`/call?${params.toString()}`);
+        openCallWindow(`call?${params.toString()}`);
         clearIncomingCall();
     };
 
