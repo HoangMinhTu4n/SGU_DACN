@@ -317,35 +317,43 @@ export const CallWindowPage = () => {
         });
 
         pc.ontrack = (event) => {
-            const [stream] = event.streams;
-            if (stream) {
-                remoteStreamRef.current = stream;
-                updateRemoteVideoAvailability(stream);
-                updateRemoteVideoElement(stream);
+            const streamFromEvent = event.streams[0];
+            let stream = streamFromEvent ?? remoteStreamRef.current;
 
-                stream.getVideoTracks().forEach((track) => {
-                    track.onmute = () => {
-                        updateRemoteVideoAvailability(stream);
-                        updateRemoteVideoElement(stream);
-                    };
-                    track.onunmute = () => {
-                        updateRemoteVideoAvailability(stream);
-                        updateRemoteVideoElement(stream);
-                    };
-                    track.onended = () => {
-                        updateRemoteVideoAvailability(stream);
-                        updateRemoteVideoElement(stream);
-                    };
-                });
-
-                if (remoteAudioRef.current) {
-                    remoteAudioRef.current.srcObject = stream;
-                    void remoteAudioRef.current.play().catch(() => {
-                        // Một số trình duyệt có thể chặn autoplay audio tạm thời.
-                    });
-                }
-                startAudioLevelMonitor(stream, setIsRemoteSpeaking, remoteAudioContextRef, remoteRafRef);
+            if (!stream) {
+                stream = new MediaStream();
             }
+
+            if (!streamFromEvent && event.track) {
+                stream.addTrack(event.track);
+            }
+
+            remoteStreamRef.current = stream;
+            updateRemoteVideoAvailability(stream);
+            updateRemoteVideoElement(stream);
+
+            stream.getVideoTracks().forEach((track) => {
+                track.onmute = () => {
+                    updateRemoteVideoAvailability(stream);
+                    updateRemoteVideoElement(stream);
+                };
+                track.onunmute = () => {
+                    updateRemoteVideoAvailability(stream);
+                    updateRemoteVideoElement(stream);
+                };
+                track.onended = () => {
+                    updateRemoteVideoAvailability(stream);
+                    updateRemoteVideoElement(stream);
+                };
+            });
+
+            if (remoteAudioRef.current) {
+                remoteAudioRef.current.srcObject = stream;
+                void remoteAudioRef.current.play().catch(() => {
+                    // Một số trình duyệt có thể chặn autoplay audio tạm thời.
+                });
+            }
+            startAudioLevelMonitor(stream, setIsRemoteSpeaking, remoteAudioContextRef, remoteRafRef);
         };
 
         pc.onicecandidate = (event) => {
