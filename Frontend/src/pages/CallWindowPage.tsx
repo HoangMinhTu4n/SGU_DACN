@@ -158,10 +158,38 @@ export const CallWindowPage = () => {
         }
 
         const hasVisibleVideo = stream.getVideoTracks().some(
-            (track) => track.readyState !== "ended" && !track.muted
+            (track) => track.readyState !== "ended" && !track.muted && track.enabled
         );
 
         setIsRemoteVideoAvailable(hasVisibleVideo);
+    };
+
+    const updateRemoteVideoElement = (stream: MediaStream | null) => {
+        if (!remoteVideoRef.current) {
+            return;
+        }
+
+        if (!stream) {
+            remoteVideoRef.current.srcObject = null;
+            setIsRemoteVideoAvailable(false);
+            return;
+        }
+
+        const activeVideoTracks = stream
+            .getVideoTracks()
+            .filter((track) => track.readyState !== "ended" && !track.muted && track.enabled);
+
+        if (activeVideoTracks.length === 0) {
+            remoteVideoRef.current.srcObject = null;
+            setIsRemoteVideoAvailable(false);
+            return;
+        }
+
+        remoteVideoRef.current.srcObject = new MediaStream(activeVideoTracks);
+        void remoteVideoRef.current.play().catch(() => {
+            // Một số trình duyệt có thể trì hoãn autoplay video.
+        });
+        setIsRemoteVideoAvailable(true);
     };
 
     const remoteParticipant = useMemo(() => {
@@ -293,16 +321,23 @@ export const CallWindowPage = () => {
             if (stream) {
                 remoteStreamRef.current = stream;
                 updateRemoteVideoAvailability(stream);
+                updateRemoteVideoElement(stream);
 
                 stream.getVideoTracks().forEach((track) => {
-                    track.onmute = () => updateRemoteVideoAvailability(stream);
-                    track.onunmute = () => updateRemoteVideoAvailability(stream);
-                    track.onended = () => updateRemoteVideoAvailability(stream);
+                    track.onmute = () => {
+                        updateRemoteVideoAvailability(stream);
+                        updateRemoteVideoElement(stream);
+                    };
+                    track.onunmute = () => {
+                        updateRemoteVideoAvailability(stream);
+                        updateRemoteVideoElement(stream);
+                    };
+                    track.onended = () => {
+                        updateRemoteVideoAvailability(stream);
+                        updateRemoteVideoElement(stream);
+                    };
                 });
 
-                if (remoteVideoRef.current) {
-                    remoteVideoRef.current.srcObject = stream;
-                }
                 if (remoteAudioRef.current) {
                     remoteAudioRef.current.srcObject = stream;
                     void remoteAudioRef.current.play().catch(() => {
@@ -433,7 +468,7 @@ export const CallWindowPage = () => {
         }
         const activeVideoTracks = stream
             .getVideoTracks()
-            .filter((track) => track.readyState !== "ended");
+            .filter((track) => track.readyState !== "ended" && track.enabled);
 
         if (activeVideoTracks.length === 0) {
             localVideoRef.current.srcObject = null;
@@ -441,6 +476,9 @@ export const CallWindowPage = () => {
         }
 
         localVideoRef.current.srcObject = new MediaStream(activeVideoTracks);
+        void localVideoRef.current.play().catch(() => {
+            // Một số trình duyệt có thể trì hoãn autoplay video local.
+        });
     };
 
     const getSenderByKind = (kind: "audio" | "video") => {
@@ -541,6 +579,10 @@ export const CallWindowPage = () => {
         setIsRemoteVideoAvailable(false);
         isMakingOfferRef.current = false;
     }, [call?._id]);
+
+    useEffect(() => {
+        updateLocalVideoElement();
+    }, [isCameraOn]);
 
     useEffect(() => {
         let isMounted = true;
