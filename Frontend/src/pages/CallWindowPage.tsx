@@ -24,7 +24,7 @@ export const CallWindowPage = () => {
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
     const [isMicOn, setIsMicOn] = useState(true);
     const [isCameraOn, setIsCameraOn] = useState(true);
-    const [remoteMediaState, setRemoteMediaState] = useState<{ micOn: boolean; cameraOn: boolean } | null>(null);
+    const [remoteMediaStateMap, setRemoteMediaStateMap] = useState<Record<string, { micOn: boolean; cameraOn: boolean }>>({});
     const [isLocalSpeaking, setIsLocalSpeaking] = useState(false);
     const [isRemoteSpeaking, setIsRemoteSpeaking] = useState(false);
     const { socket } = useSocketStore();
@@ -41,6 +41,7 @@ export const CallWindowPage = () => {
     const localRafRef = useRef<number | null>(null);
     const remoteRafRef = useRef<number | null>(null);
     const sentCallMessageRef = useRef<Set<string>>(new Set());
+    const callMessageSendStateRef = useRef<Record<string, "sending" | "sent">>({});
 
     const conversationId = searchParams.get("conversationId") ?? undefined;
     const type = (searchParams.get("type") as "audio" | "video" | null) ?? undefined;
@@ -61,6 +62,13 @@ export const CallWindowPage = () => {
             avatarUrl: user?.avatarUrl ?? undefined,
         };
     }, [user]);
+
+    const isCallOwner = useMemo(() => {
+        if (!call?.callBy || !user?._id) {
+            return false;
+        }
+        return call.callBy.toString() === user._id.toString();
+    }, [call?.callBy, user?._id]);
 
     const startAudioLevelMonitor = (
         stream: MediaStream | null,
@@ -114,6 +122,13 @@ export const CallWindowPage = () => {
         );
     }, [call, user]);
 
+    const getRemoteMediaState = (participantUserId?: string) => {
+        if (!participantUserId) {
+            return { micOn: true, cameraOn: true };
+        }
+        return remoteMediaStateMap[participantUserId] ?? { micOn: true, cameraOn: true };
+    };
+
     const resolveConversationType = (conversationId: string) => {
         const convo = conversations.find((c) => c._id === conversationId);
         if (convo?.type) {
@@ -132,9 +147,12 @@ export const CallWindowPage = () => {
             return;
         }
 
-        if (sentCallMessageRef.current.has(currentCall._id)) {
+        const currentSendState = callMessageSendStateRef.current[currentCall._id];
+        if (currentSendState === "sending" || currentSendState === "sent" || sentCallMessageRef.current.has(currentCall._id)) {
             return;
         }
+
+        callMessageSendStateRef.current[currentCall._id] = "sending";
 
         const hasJoinedOther = (currentCall.participants ?? []).some((participant) => {
             if (participant.userId?._id === currentCall.callBy) {
@@ -170,8 +188,10 @@ export const CallWindowPage = () => {
                 }
             }
             sentCallMessageRef.current.add(currentCall._id);
+            callMessageSendStateRef.current[currentCall._id] = "sent";
         } catch (error) {
             console.error("Không thể gửi tin nhắn cuộc gọi", error);
+            delete callMessageSendStateRef.current[currentCall._id];
         }
     };
 
@@ -385,6 +405,10 @@ export const CallWindowPage = () => {
     }, [call?.status]);
 
     useEffect(() => {
+        setRemoteMediaStateMap({});
+    }, [call?._id]);
+
+    useEffect(() => {
         let isMounted = true;
 
         const initCall = async () => {
@@ -530,10 +554,18 @@ export const CallWindowPage = () => {
             if (payload.userId === user?._id) {
                 return;
             }
-            setRemoteMediaState({
-                micOn: payload.micOn ?? true,
-                cameraOn: payload.cameraOn ?? true,
-            });
+
+            if (!payload.userId) {
+                return;
+            }
+
+            setRemoteMediaStateMap((prev) => ({
+                ...prev,
+                [payload.userId!]: {
+                    micOn: payload.micOn ?? true,
+                    cameraOn: payload.cameraOn ?? true,
+                },
+            }));
         };
 
         const handleJoined = async ({ callId }: { callId: string }) => {
@@ -616,10 +648,14 @@ export const CallWindowPage = () => {
         }
 
         try {
-            await callService.endCall(call._id);
-            await sendCallSummaryMessage(call);
+            if (isCallOwner) {
+                await callService.endCall(call._id);
+                await sendCallSummaryMessage(call);
+            } else {
+                await callService.leaveCall(call._id);
+            }
         } catch (err) {
-            console.error("Không thể kết thúc cuộc gọi", err);
+            console.error("Không thể rời/kết thúc cuộc gọi", err);
         } finally {
             window.close();
         }
@@ -701,7 +737,7 @@ export const CallWindowPage = () => {
                         ) : null}
                         <Button variant="destructive" size="sm" onClick={handleEndCall}>
                             <PhoneOff className="size-4" />
-                            Kết thúc
+                            {isCallOwner ? "Kết thúc" : "Rời cuộc gọi"}
                         </Button>
                     </div>
                 )}
@@ -769,7 +805,7 @@ export const CallWindowPage = () => {
                                 {call.participants?.filter((participant) => participant.status === "joined").length &&
                                 call.participants.filter((participant) => participant.status === "joined").length > 1 ? (
                                     <div className="relative flex-1 rounded-xl border border-border bg-muted/20 flex items-center justify-center overflow-hidden">
-                                        {remoteMediaState?.cameraOn === false ? (
+                                        {getRemoteMediaState(remoteParticipant?.userId?._id).cameraOn === false ? (
                                             <>
                                                 <div
                                                     className="absolute inset-0 bg-center bg-cover blur-2xl scale-110"
@@ -781,7 +817,7 @@ export const CallWindowPage = () => {
                                                 />
                                                 <div className="relative z-10 flex flex-col items-center gap-2">
                                                     <div className="relative">
-                                                        {isRemoteSpeaking && remoteMediaState?.micOn !== false ? (
+                                                        {isRemoteSpeaking && getRemoteMediaState(remoteParticipant?.userId?._id).micOn !== false ? (
                                                             <span className="absolute inset-0 rounded-full animate-ping bg-primary/30" />
                                                         ) : null}
                                                         <UserAvatar
@@ -804,7 +840,7 @@ export const CallWindowPage = () => {
                                                 className="h-full w-full object-cover"
                                             />
                                         )}
-                                        {remoteMediaState?.micOn === false ? (
+                                        {getRemoteMediaState(remoteParticipant?.userId?._id).micOn === false ? (
                                             <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-xs text-muted-foreground">
                                                 <MicOff className="size-4" />
                                                 <span>Mic tắt</span>
@@ -827,7 +863,7 @@ export const CallWindowPage = () => {
                                                             <span className="absolute inset-0 rounded-full animate-ping bg-primary/30" />
                                                         )
                                                         : null
-                                                    : isRemoteSpeaking && remoteMediaState?.micOn !== false
+                                                    : isRemoteSpeaking && getRemoteMediaState(participant.userId?._id).micOn !== false
                                                         ? (
                                                             <span className="absolute inset-0 rounded-full animate-ping bg-primary/30" />
                                                         )
@@ -837,7 +873,7 @@ export const CallWindowPage = () => {
                                                     name={participant.userId?.displayName ?? "JoyChat"}
                                                     avatarUrl={participant.userId?.avatarUrl ?? undefined}
                                                 />
-                                                {(participant.userId?._id === user?._id ? !isMicOn : remoteMediaState?.micOn === false) ? (
+                                                {(participant.userId?._id === user?._id ? !isMicOn : getRemoteMediaState(participant.userId?._id).micOn === false) ? (
                                                     <div className="absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-xs text-muted-foreground">
                                                         <MicOff className="size-3" />
                                                         <span>Mic tắt</span>

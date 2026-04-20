@@ -54,7 +54,7 @@ const PreferencesForm = () => {
         </div>
 
         {/* Online Status */}
-        <div className="flex items-center justify-between">
+        {/* <div className="flex items-center justify-between">
           <div>
             <Label
               htmlFor="online-status"
@@ -72,7 +72,7 @@ const PreferencesForm = () => {
             onCheckedChange={setOnlineStatus}
             className="data-[state=checked]:bg-primary-glow"
           />
-        </div>
+        </div> */}
       </CardContent>
     </Card>
   );

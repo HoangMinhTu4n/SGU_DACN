@@ -45,12 +45,12 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                             >
                             Cấu Hình
                             </TabsTrigger>
-                            <TabsTrigger
+                            {/* <TabsTrigger
                             value="privacy"
                             className="data-[state=active]:glass-strong"
                             >
                             Bảo Mật
-                            </TabsTrigger>
+                            </TabsTrigger> */}
                         </TabsList>
 
                         <TabsContent value="personal">
@@ -61,9 +61,9 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                             <PreferencesForm />
                         </TabsContent>
 
-                        <TabsContent value="privacy">
+                        {/* <TabsContent value="privacy">
                             <PrivacySettings />
-                        </TabsContent>
+                        </TabsContent> */}
                         </Tabs>
                     </div>
                 </div>

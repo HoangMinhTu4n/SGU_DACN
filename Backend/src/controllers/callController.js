@@ -358,6 +358,10 @@ export const endCall = async (req, res) => {
             return res.status(404).json({ message: "Cuộc gọi không tồn tại" });
         }
 
+        if (call.callBy.toString() !== userId.toString()) {
+            return res.status(403).json({ message: "Chỉ người bắt đầu cuộc gọi mới có thể kết thúc cuộc gọi." });
+        }
+
         if (call.status === "ended") {
             const payload = await buildCallPayload(call);
             return res.status(200).json({ call: payload });
