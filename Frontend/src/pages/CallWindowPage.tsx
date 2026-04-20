@@ -602,6 +602,20 @@ export const CallWindowPage = () => {
     }, [isCameraOn]);
 
     useEffect(() => {
+        const remoteId = remoteParticipant?.userId?._id;
+        if (!remoteId) {
+            return;
+        }
+
+        const remoteState = getRemoteMediaState(remoteId);
+        if (remoteState.cameraOn === false) {
+            return;
+        }
+
+        updateRemoteVideoElement(remoteStreamRef.current);
+    }, [remoteParticipant?.userId?._id, remoteMediaStateMap]);
+
+    useEffect(() => {
         let isMounted = true;
 
         const initCall = async () => {
