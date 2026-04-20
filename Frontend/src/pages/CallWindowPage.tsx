@@ -16,6 +16,38 @@ const defaultStatusText: Record<Call["status"], string> = {
     ended: "Đã kết thúc",
 };
 
+const getIceServers = (): RTCIceServer[] => {
+    const servers: RTCIceServer[] = [
+        {
+            urls: [
+                "stun:stun.l.google.com:19302",
+                "stun:stun1.l.google.com:19302",
+            ],
+        },
+    ];
+
+    const turnUrlsRaw = import.meta.env.VITE_TURN_URL as string | undefined;
+    const turnUsername = import.meta.env.VITE_TURN_USERNAME as string | undefined;
+    const turnCredential = import.meta.env.VITE_TURN_CREDENTIAL as string | undefined;
+
+    if (turnUrlsRaw && turnUsername && turnCredential) {
+        const turnUrls = turnUrlsRaw
+            .split(",")
+            .map((url) => url.trim())
+            .filter(Boolean);
+
+        if (turnUrls.length > 0) {
+            servers.push({
+                urls: turnUrls,
+                username: turnUsername,
+                credential: turnCredential,
+            });
+        }
+    }
+
+    return servers;
+};
+
 export const CallWindowPage = () => {
     const [searchParams] = useSearchParams();
     const [call, setCall] = useState<Call | null>(null);
@@ -40,6 +72,7 @@ export const CallWindowPage = () => {
     const remoteAudioContextRef = useRef<AudioContext | null>(null);
     const localRafRef = useRef<number | null>(null);
     const remoteRafRef = useRef<number | null>(null);
+    const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
     const sentCallMessageRef = useRef<Set<string>>(new Set());
     const callMessageSendStateRef = useRef<Record<string, "sending" | "sent">>({});
 
@@ -212,7 +245,7 @@ export const CallWindowPage = () => {
         }
 
         const pc = new RTCPeerConnection({
-            iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+            iceServers: getIceServers(),
         });
 
         pc.ontrack = (event) => {
@@ -224,6 +257,9 @@ export const CallWindowPage = () => {
                 }
                 if (remoteAudioRef.current) {
                     remoteAudioRef.current.srcObject = stream;
+                    void remoteAudioRef.current.play().catch(() => {
+                        // Một số trình duyệt có thể chặn autoplay audio tạm thời.
+                    });
                 }
                 startAudioLevelMonitor(stream, setIsRemoteSpeaking, remoteAudioContextRef, remoteRafRef);
             }
@@ -241,6 +277,23 @@ export const CallWindowPage = () => {
 
         peerConnectionRef.current = pc;
         return pc;
+    };
+
+    const flushPendingIceCandidates = async (pc: RTCPeerConnection) => {
+        if (pendingIceCandidatesRef.current.length === 0) {
+            return;
+        }
+
+        const queued = [...pendingIceCandidatesRef.current];
+        pendingIceCandidatesRef.current = [];
+
+        for (const candidate of queued) {
+            try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch (err) {
+                console.error("Không thể áp dụng queued ICE candidate", err);
+            }
+        }
     };
 
     const attachLocalStream = async () => {
@@ -271,6 +324,7 @@ export const CallWindowPage = () => {
     const cleanupMedia = () => {
         peerConnectionRef.current?.close();
         peerConnectionRef.current = null;
+        pendingIceCandidatesRef.current = [];
 
         localStreamRef.current?.getTracks().forEach((track) => track.stop());
         localStreamRef.current = null;
@@ -499,7 +553,8 @@ export const CallWindowPage = () => {
                 return;
             }
 
-            if (payload.fromUserId && payload.fromUserId === user?._id) {
+            const currentUserId = useAuthStore.getState().user?._id;
+            if (payload.fromUserId && currentUserId && payload.fromUserId === currentUserId) {
                 return;
             }
 
@@ -520,6 +575,7 @@ export const CallWindowPage = () => {
 
             if (payload.type === "offer") {
                 await pc.setRemoteDescription(new RTCSessionDescription(payload.data));
+                await flushPendingIceCandidates(pc);
                 const answer = await pc.createAnswer();
                 await pc.setLocalDescription(answer);
                 socket.emit("call:signal", {
@@ -532,11 +588,16 @@ export const CallWindowPage = () => {
 
             if (payload.type === "answer") {
                 await pc.setRemoteDescription(new RTCSessionDescription(payload.data));
+                await flushPendingIceCandidates(pc);
                 return;
             }
 
             if (payload.type === "ice" && payload.data) {
-                await pc.addIceCandidate(new RTCIceCandidate(payload.data));
+                if (pc.remoteDescription) {
+                    await pc.addIceCandidate(new RTCIceCandidate(payload.data));
+                } else {
+                    pendingIceCandidatesRef.current.push(payload.data);
+                }
             }
         };
 
