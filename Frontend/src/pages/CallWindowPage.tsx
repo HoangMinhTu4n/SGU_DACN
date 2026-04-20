@@ -27,8 +27,8 @@ const getIceServers = (): RTCIceServer[] => {
     ];
 
     const turnUrlsRaw = import.meta.env.VITE_TURN_URL as string | undefined;
-    const turnUsername = (import.meta.env.VITE_TURN_USERNAME as string | undefined) ?? "openrelayproject";
-    const turnCredential = (import.meta.env.VITE_TURN_CREDENTIAL as string | undefined) ?? "openrelayproject";
+    const turnUsername = import.meta.env.VITE_TURN_USERNAME as string | undefined;
+    const turnCredential = import.meta.env.VITE_TURN_CREDENTIAL as string | undefined;
 
     if (turnUrlsRaw && turnUsername && turnCredential) {
         const turnUrls = turnUrlsRaw
@@ -37,10 +37,13 @@ const getIceServers = (): RTCIceServer[] => {
             .filter(Boolean);
 
         if (turnUrls.length > 0) {
-            servers.push({
-                urls: turnUrls,
-                username: turnUsername,
-                credential: turnCredential,
+            // 🔥 QUAN TRỌNG: push từng URL riêng (ổn định hơn)
+            turnUrls.forEach((url) => {
+                servers.push({
+                    urls: url,
+                    username: turnUsername,
+                    credential: turnCredential,
+                });
             });
         }
     }
