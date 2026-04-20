@@ -21,18 +21,31 @@ export const IncomingCallDialog = () => {
         return match?.userId ?? null;
     }, [incomingCall]);
 
-    const handleAccept = () => {
+    const handleAccept = async () => {
         if (!incomingCall?._id) {
             return;
         }
-        const params = new URLSearchParams({
-            callId: incomingCall._id,
-            type: incomingCall.type,
-            direction: "incoming",
-            autoJoin: "1",
-        });
-        openCallWindow(`call?${params.toString()}`);
-        clearIncomingCall();
+
+        try {
+            setLoading(true);
+
+            // Join ngay ở cửa sổ hiện tại để đảm bảo sender nhận được "call:joined"
+            // trước khi popup call khởi tạo media/signaling.
+            await callService.joinCall(incomingCall._id);
+
+            const params = new URLSearchParams({
+                callId: incomingCall._id,
+                type: incomingCall.type,
+                direction: "incoming",
+            });
+
+            openCallWindow(`call?${params.toString()}`);
+            clearIncomingCall();
+        } catch (err) {
+            console.error("Không thể tham gia cuộc gọi", err);
+        } finally {
+            setLoading(false);
+        }
     };
 
     const handleReject = async () => {

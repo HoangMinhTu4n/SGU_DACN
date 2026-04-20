@@ -27,8 +27,8 @@ const getIceServers = (): RTCIceServer[] => {
     ];
 
     const turnUrlsRaw = import.meta.env.VITE_TURN_URL as string | undefined;
-    const turnUsername = import.meta.env.VITE_TURN_USERNAME as string | undefined;
-    const turnCredential = import.meta.env.VITE_TURN_CREDENTIAL as string | undefined;
+    const turnUsername = (import.meta.env.VITE_TURN_USERNAME as string | undefined) ?? "openrelayproject";
+    const turnCredential = (import.meta.env.VITE_TURN_CREDENTIAL as string | undefined) ?? "openrelayproject";
 
     if (turnUrlsRaw && turnUsername && turnCredential) {
         const turnUrls = turnUrlsRaw
@@ -75,6 +75,7 @@ export const CallWindowPage = () => {
     const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
     const sentCallMessageRef = useRef<Set<string>>(new Set());
     const callMessageSendStateRef = useRef<Record<string, "sending" | "sent">>({});
+    const isMakingOfferRef = useRef(false);
 
     const conversationId = searchParams.get("conversationId") ?? undefined;
     const type = (searchParams.get("type") as "audio" | "video" | null) ?? undefined;
@@ -460,6 +461,7 @@ export const CallWindowPage = () => {
 
     useEffect(() => {
         setRemoteMediaStateMap({});
+        isMakingOfferRef.current = false;
     }, [call?._id]);
 
     useEffect(() => {
@@ -541,6 +543,56 @@ export const CallWindowPage = () => {
             }
         };
 
+        const maybeCreateOffer = async (forceResendCurrentOffer = false) => {
+            if (!socket || !call?.roomId || direction !== "outgoing") {
+                return;
+            }
+
+            const pc = setupPeerConnection();
+
+            if (pc.localDescription?.type === "offer") {
+                if (forceResendCurrentOffer || pc.signalingState === "have-local-offer") {
+                    socket.emit("call:signal", {
+                        roomId: call.roomId,
+                        type: "offer",
+                        data: pc.localDescription,
+                    });
+                }
+                return;
+            }
+
+            if (isMakingOfferRef.current) {
+                return;
+            }
+
+            if (pc.signalingState !== "stable") {
+                return;
+            }
+
+            if (pc.remoteDescription) {
+                return;
+            }
+
+            try {
+                isMakingOfferRef.current = true;
+                await attachLocalStream();
+                const offer = await pc.createOffer();
+                if (pc.signalingState !== "stable") {
+                    return;
+                }
+                await pc.setLocalDescription(offer);
+                socket.emit("call:signal", {
+                    roomId: call.roomId,
+                    type: "offer",
+                    data: offer,
+                });
+            } catch (err) {
+                console.error("Không thể tạo/sent offer", err);
+                    await maybeCreateOffer(true);
+                isMakingOfferRef.current = false;
+            }
+        };
+
         initMedia();
 
         const handleSignal = async (payload: {
@@ -561,15 +613,7 @@ export const CallWindowPage = () => {
             const pc = setupPeerConnection();
 
             if (payload.type === "ready") {
-                if (direction === "outgoing") {
-                    const offer = await pc.createOffer();
-                    await pc.setLocalDescription(offer);
-                    socket.emit("call:signal", {
-                        roomId: call.roomId,
-                        type: "offer",
-                        data: offer,
-                    });
-                }
+                await maybeCreateOffer();
                 return;
             }
 
@@ -637,6 +681,7 @@ export const CallWindowPage = () => {
                 const res = await callService.getCallDetail(callId);
                 setCall(res.call);
                 setInfoMessage(null);
+                await maybeCreateOffer();
             } catch (err) {
                 console.error("Không thể cập nhật trạng thái cuộc gọi", err);
             }
