@@ -54,6 +54,8 @@ export interface Message {
   type?: "text" | "image" | "file" | "video" | "audio";
   fileUrl?: string | null;
   mimeType?: string | null;
+  isRecalled?: boolean;
+  recalledAt?: string | null;
   updatedAt?: string | null;
   createdAt: string;
   isOwn?: boolean;

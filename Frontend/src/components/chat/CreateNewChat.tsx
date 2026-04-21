@@ -19,8 +19,8 @@ export const CreateNewChat = () => {
                 onClick={handleGetFriends}
             >
                 <Dialog open={open} onOpenChange={setOpen}>
-                    <DialogTrigger>
-                        <div className="flex items-center gap-4">
+                    <DialogTrigger className="focus:outline-none cursor-pointer">
+                        <div className="flex items-center gap-4 ">
                             <div className="size-8 bg-gradient-chat rounded-full flex items-center justify-center group-hover/card:scale-110 transition-bounce">
                                 <MessageCircle className="size-4 text-white"/>
                             </div>

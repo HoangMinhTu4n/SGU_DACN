@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useChatStore } from "@/stores/useChatStore";
 
 export const NewGroupChatModal = () => {
+    const [open, setOpen] = useState(false);
     const [groupName, setGroupName] = useState("");
     const [search, setSearch] = useState("");
     const { friends, getFriendList } = useFriendStore();
@@ -49,9 +50,10 @@ export const NewGroupChatModal = () => {
                 groupName,
                 invitedUsers.map((user) => user._id)
             );
-
+            setGroupName("");
             setSearch("");
             setInvitedUsers([]);
+            setOpen(false);
         } catch (error) {
             console.error("Lỗi khi tạo nhóm chat trong newgroupchatModal", error);
         }
@@ -60,13 +62,13 @@ export const NewGroupChatModal = () => {
 
     if(friends){
         filteredFriends = friends.filter((friend) =>
-            friend.displayName.toLowerCase().includes(search.toLowerCase()) && !invitedUsers.some((user) => user._id === friend._id)
+            (friend.displayName ?? "").toLowerCase().includes(search.toLowerCase()) && !invitedUsers.some((user) => user._id === friend._id)
         );
     }
     
 
     return (
-        <Dialog>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger nativeButton={false}  render={
                 <div 
                     onClick={handleGetFriends} 

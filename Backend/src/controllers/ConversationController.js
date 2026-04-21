@@ -66,7 +66,7 @@ export const createConversation = async (req, res) => {
         }
 
         const participants = await Participant.find({ conversation: conversation._id })
-            .populate({ path: 'user', select: 'displayName avatarUrl' });
+            .populate({ path: 'user', select: 'displayName avatarUrl bio username email phone' });
 
         await conversation.populate([
             {
@@ -121,7 +121,7 @@ export const getConversations = async (req, res) => {
         const participantsByConversation = new Map();
         if (conversationIds.length > 0) {
             const participants = await Participant.find({ conversation: { $in: conversationIds } })
-                .populate({ path: 'user', select: 'displayName avatarUrl' });
+                .populate({ path: 'user', select: 'displayName avatarUrl bio username email phone' });
 
             participants.forEach((participant) => {
                 const key = participant.conversation.toString();

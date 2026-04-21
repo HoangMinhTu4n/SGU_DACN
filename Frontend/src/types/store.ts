@@ -53,6 +53,8 @@ export interface ChatState {
     sendGroupFile: (conversationId: string, file: File, content?: string) => Promise<void>;
     // thêm tin nhắn vào store 
     addMessage: (message: Message) => Promise<void>;
+    recallMessage: (messageId: string, conversationId: string) => Promise<void>;
+    applyMessageUpdate: (message: Message, conversation?: Partial<Conversation> | null) => void;
     // cập nhật convo
     updateConversation: (conversation: Conversation) => void;
     applyRealtimeUserProfile: (conversationId: string, user: { _id: string; displayName?: string; username?: string; avatarUrl?: string | null }) => void;
@@ -73,12 +75,19 @@ export interface FriendState{
     loading: boolean;
     receivedList: FriendRequest[];
     sentList: FriendRequest[];
+    blockedUsers: string[];
+    blockedByUsers: string[];
     searchByUsername: (username: string) => Promise<User | null>;
     addFriend: (to: string, message?: string) => Promise<string>;
     getAllFriendRequest: () => Promise<void>;
-    acceptRequest: (requestId: string) => Promise<void>;
+    acceptRequest: (requestId: string) => Promise<boolean | undefined>;
     rejectRequest: (requestId: string) => Promise<void>;
+    cancelSentRequest: (requestId: string) => Promise<void>;
     getFriendList: () => Promise<void>;
+    removeFriend: (friendId: string) => Promise<void>;
+    getBlockedList: () => Promise<void>;
+    blockUser: (friendId: string) => Promise<void>;
+    unblockUser: (friendId: string) => Promise<void>;
 }
 
 export interface UserState{

@@ -158,3 +158,76 @@ export const sendGroupMessage = async (req, res) => {
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
+
+const isCallSummaryMessage = (message) => {
+    if (!message) {
+        return false;
+    }
+
+    if (message.fileUrl) {
+        return false;
+    }
+
+    if (!['audio', 'video'].includes(message.type)) {
+        return false;
+    }
+
+    const content = (message.content ?? '').toLowerCase();
+    return content.includes('cuộc gọi');
+};
+
+export const recallMessage = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const userId = req.user._id;
+
+        const message = await Message.findById(messageId);
+
+        if (!message) {
+            return res.status(404).json({ message: "Tin nhắn không tồn tại" });
+        }
+
+        if (message.senderId.toString() !== userId.toString()) {
+            return res.status(403).json({ message: "Bạn chỉ có thể thu hồi tin nhắn của chính mình" });
+        }
+
+        if (message.isRecalled) {
+            return res.status(400).json({ message: "Tin nhắn đã được thu hồi trước đó" });
+        }
+
+        if (isCallSummaryMessage(message)) {
+            return res.status(400).json({ message: "Không thể thu hồi tin nhắn thông tin cuộc gọi" });
+        }
+
+        message.content = "Tin nhắn đã bị thu hồi";
+        message.isRecalled = true;
+        message.recalledAt = new Date();
+        message.fileUrl = null;
+        message.mimeType = null;
+        message.type = "text";
+
+        await message.save();
+
+        let conversationPayload = null;
+        const conversation = await Conversation.findById(message.conversationId);
+        if (conversation?.lastMessage?._id?.toString() === message._id.toString()) {
+            conversation.lastMessage.content = message.content;
+            await conversation.save();
+
+            conversationPayload = {
+                _id: conversation._id,
+                lastMessageAt: conversation.lastMessageAt,
+            };
+        }
+
+        io.to(message.conversationId.toString()).emit("message-recalled", {
+            message,
+            conversation: conversationPayload,
+        });
+
+        return res.status(200).json({ message, conversation: conversationPayload });
+    } catch (error) {
+        console.error("Lỗi xảy ra khi thu hồi tin nhắn", error);
+        return res.status(500).json({ message: "Đã xảy ra lỗi" });
+    }
+};

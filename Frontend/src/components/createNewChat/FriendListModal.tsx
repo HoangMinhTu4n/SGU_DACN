@@ -4,6 +4,8 @@ import { MessageCircleMore, Users } from "lucide-react";
 import { Card } from "../ui/card";
 import { UserAvatar } from "../chat/UserAvatar";
 import { useChatStore } from "@/stores/useChatStore";
+import { Input } from "../ui/input";
+import { useMemo, useState } from "react";
 
 
 interface FriendListModalProps {
@@ -13,6 +15,7 @@ interface FriendListModalProps {
 export const FriendListModal = ({ onClose }: FriendListModalProps) => {
     const {friends} = useFriendStore();
     const {createConversation} = useChatStore();
+    const [searchTerm, setSearchTerm] = useState("");
 
 
     const handleAddConversation = async (friendId: string) => {
@@ -21,7 +24,22 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
         onClose?.();
     };
 
-    // console.log(friends);
+    const filteredFriends = useMemo(() => {
+        if (!friends) {
+            return [];
+        }
+
+        const normalizedTerm = searchTerm.trim().toLowerCase();
+        if (!normalizedTerm) {
+            return friends;
+        }
+
+        return friends.filter((friend) => {
+            const displayName = friend.displayName?.toLowerCase() ?? "";
+            const username = friend.username?.toLowerCase() ?? "";
+            return displayName.includes(normalizedTerm) || username.includes(normalizedTerm);
+        });
+    }, [friends, searchTerm]);
 
     return (
         <DialogContent className="glass max-w-md">
@@ -35,9 +53,16 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
             {/* friends list */}
             <div className="space-y-4">
                 <h1 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">Danh sách bạn bè</h1>
-                <div className="space-y-2 max-h-60 overflow-y-auto">
+                <Input
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Tìm bạn theo tên hoặc username"
+                    className="h-10"
+                />
+                <div className="space-y-2 max-h-60 overflow-y-auto beautiful-scrollbar">
                     {!!friends ? (
-                        friends.map((friend) => (
+                        filteredFriends.length > 0 ? (
+                        filteredFriends.map((friend) => (
                         <Card key={friend._id}
                             onClick={() => handleAddConversation(friend._id)}
                             className="p-3 cursor-pointer transition-smooth hover:shadow-soft glass hover:bg-muted/30 group/friendCard"
@@ -60,7 +85,13 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
                                 </div>
                             </div>
                         </Card>
-                    ))) : (
+                    ))
+                    ) : (
+                        <div className="text-center py-8 text-muted-foreground">
+                            <Users className="size-12 mx-auto mb-3 opacity-50"/>
+                            Không tìm thấy bạn nào phù hợp.
+                        </div>
+                    )) : (
                         <div className="text-center py-8 text-muted-foreground">
                             <Users className="size-12 mx-auto mb-3 opacity-50"/>
                             Chưa có bạn bè nào. Hãy kết bạn để bắt đầu trò chuyện!

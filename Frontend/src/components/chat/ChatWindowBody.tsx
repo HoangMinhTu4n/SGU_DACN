@@ -3,11 +3,15 @@ import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
 import { MessageItem } from "./MessageItem";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import InfiniteScroll from "react-infinite-scroll-component";
+import type { User } from "@/types/user";
+import { OtherUserProfile } from "../profile/OtherUserProfile";
 
 
 export const ChatWindowBody = () => {
     const {activeConversationId, conversations, messages: allMessages, fetchMessages } = useChatStore();
     const [lastMessageStatus, setLastMessageStatus] = useState<"delivered" | "seen">("delivered");
+    const [profileOpen, setProfileOpen] = useState(false);
+    const [profileUser, setProfileUser] = useState<User | null>(null);
 
     const key = `chat-scroll-${activeConversationId}`;
 
@@ -87,6 +91,11 @@ export const ChatWindowBody = () => {
         }
     },[messages.length])
 
+    const handleAvatarClick = (user: User) => {
+        setProfileUser(user);
+        setProfileOpen(true);
+    };
+
     if(!selectedConvo){
         return <ChatWelcomeScreen/>
     }
@@ -126,11 +135,13 @@ export const ChatWindowBody = () => {
                                 messages={reverseMessages}
                                 selectedConvo={selectedConvo}
                                 lastMessageStatus={lastMessageStatus}
+                                onAvatarClick={handleAvatarClick}
                             />
                         ))
                     }
                 </InfiniteScroll>
             </div>
+            <OtherUserProfile open={profileOpen} setOpen={setProfileOpen} user={profileUser} />
         </div> 
     )
 }

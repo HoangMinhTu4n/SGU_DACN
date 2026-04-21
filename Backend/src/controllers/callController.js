@@ -3,7 +3,11 @@ import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
 import Conversation from "../models/Conversation.js";
 import Participant from "../models/Participant.js";
+import Friend from "../models/Friend.js";
+import Block from "../models/Block.js";
 import { io } from "../socket/index.js";
+
+const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 
 const getConversationParticipants = async (conversationId) => {
     const participants = await Participant.find({ conversation: conversationId })
@@ -27,6 +31,38 @@ const buildCallPayload = async (call) => {
 const ensureUserInConversation = async (conversationId, userId) => {
     const participant = await Participant.findOne({ conversation: conversationId, user: userId });
     return Boolean(participant);
+};
+
+const ensurePrivateCallPermission = async (conversationId, userId) => {
+    const participants = await Participant.find({ conversation: conversationId }).select("user");
+    const otherUser = participants.find((participant) =>
+        participant.user.toString() !== userId.toString()
+    )?.user;
+
+    if (!otherUser) {
+        return { allowed: false, status: 400, message: "Không tìm thấy người nhận" };
+    }
+
+    const [userA, userB] = pair(userId.toString(), otherUser.toString());
+    const [isFriend, isBlocked] = await Promise.all([
+        Friend.findOne({ userA, userB }),
+        Block.findOne({
+            $or: [
+                { blocker: userId, blocked: otherUser },
+                { blocker: otherUser, blocked: userId },
+            ],
+        }),
+    ]);
+
+    if (isBlocked) {
+        return { allowed: false, status: 403, message: "Không thể gọi người đã chặn hoặc bị chặn" };
+    }
+
+    if (!isFriend) {
+        return { allowed: false, status: 403, message: "Bạn chỉ có thể gọi cho bạn bè" };
+    }
+
+    return { allowed: true, otherUserId: otherUser.toString() };
 };
 
 const updateCallStatusIfNeeded = async (callId) => {
@@ -98,6 +134,13 @@ export const startCall = async (req, res) => {
         const isMember = await ensureUserInConversation(conversationId, userId);
         if (!isMember) {
             return res.status(403).json({ message: "Bạn không phải thành viên cuộc hội thoại này" });
+        }
+
+        if (conversation.type === "private") {
+            const permission = await ensurePrivateCallPermission(conversationId, userId);
+            if (!permission.allowed) {
+                return res.status(permission.status).json({ message: permission.message });
+            }
         }
 
         const existingCall = await Call.findOne({
@@ -225,6 +268,14 @@ export const joinCall = async (req, res) => {
         }
         if (call.status === "ended") {
             return res.status(400).json({ message: "Cuộc gọi đã kết thúc" });
+        }
+
+        const conversation = await Conversation.findById(call.ConversationId);
+        if (conversation?.type === "private") {
+            const permission = await ensurePrivateCallPermission(call.ConversationId, userId);
+            if (!permission.allowed) {
+                return res.status(permission.status).json({ message: permission.message });
+            }
         }
 
         const callParticipant = await CallParticipant.findOne({ callId, userId });

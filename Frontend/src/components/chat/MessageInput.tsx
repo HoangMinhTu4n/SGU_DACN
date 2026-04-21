@@ -22,7 +22,7 @@ const ALLOWED_FILE_TYPES = new Set([
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
 
-export const MessageInput = ({selectedConvo}: {selectedConvo: Conversation}) => {
+export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo: Conversation; canMessage?: boolean}) => {
     const {user} = useAuthStore();
     const {sendPrivateMessage, sendGroupMessage, sendPrivateFile, sendGroupFile} = useChatStore();
     const [value, setValue] = useState("");
@@ -113,6 +113,14 @@ export const MessageInput = ({selectedConvo}: {selectedConvo: Conversation}) => 
     };
 
 
+
+    if (!canMessage) {
+        return (
+            <div className="flex items-center justify-center p-3 min-h-14 bg-gradient-chat text-white text-sm font-semibold">
+                Không thể nhắn tin cho người không phải bạn bè
+            </div>
+        );
+    }
 
     return (
         <div className="flex items-center gap-2 p-3 min-h-14 bg-background">

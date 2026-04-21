@@ -31,6 +31,14 @@ const messageSchema = new mongoose.Schema({
         default: null,
         trim: true,
     },
+        isRecalled: {
+            type: Boolean,
+            default: false,
+        },
+        recalledAt: {
+            type: Date,
+            default: null,
+        },
 }, {
     timestamps: true,
 });

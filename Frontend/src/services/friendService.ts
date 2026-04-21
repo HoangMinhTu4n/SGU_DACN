@@ -41,9 +41,37 @@ export const friendService = {
         }
     },
 
+    async cancelRequest(requestId: string) {
+        try {
+            await api.post(`/friends/requests/${requestId}/cancel`);
+        } catch (error) {
+            console.error("Lỗi khi hủy yêu cầu kết bạn:", error);
+        }
+    },
+
     async getFriendList() {
         const res = await api.get("/friends");
         return res.data.friends;
+    },
+
+    async removeFriend(friendId: string) {
+        const res = await api.delete(`/friends/${friendId}`);
+        return res.data;
+    },
+
+    async blockUser(friendId: string) {
+        const res = await api.post(`/friends/${friendId}/block`);
+        return res.data;
+    },
+
+    async unblockUser(friendId: string) {
+        const res = await api.delete(`/friends/${friendId}/block`);
+        return res.data;
+    },
+
+    async getBlockedList() {
+        const res = await api.get("/friends/blocks/list");
+        return res.data as { blocked: string[]; blockedBy: string[] };
     },
     
 }

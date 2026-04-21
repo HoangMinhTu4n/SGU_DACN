@@ -16,8 +16,13 @@ export const ReceivedRequest = () => {
 
     const handleAccept = async (requestId: string) => {
         try {
-            await acceptRequest(requestId);
-            toast.success("Đã chấp nhận yêu cầu kết bạn!");
+            const result = await acceptRequest(requestId);
+            if(result){
+                toast.success("Đã chấp nhận yêu cầu kết bạn!");
+            } else {
+                toast.warning("Yêu cầu kết bạn không tồn tại hoặc đã được xử lý.");
+                useFriendStore.getState().getAllFriendRequest(); // làm mới lại danh sách yêu cầu kết bạn
+            }
         } catch (error) {
             console.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
         }

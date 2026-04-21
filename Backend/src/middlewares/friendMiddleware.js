@@ -1,5 +1,6 @@
 import Conversation from "../models/Conversation.js";
 import Friend from "../models/Friend.js";
+import Block from "../models/Block.js";
 import Participant from "../models/Participant.js";
 
 const pair = (a, b) => (a < b ? [a, b] : [b, a])
@@ -17,6 +18,17 @@ export const checkFriendship = async (req, res, next) => {
         if(receiverId){
             const [userA, userB] = pair(me, receiverId);
             const isFriend = await Friend.findOne({ userA, userB });
+
+            const isBlocked = await Block.findOne({
+                $or: [
+                    { blocker: me, blocked: receiverId },
+                    { blocker: receiverId, blocked: me },
+                ],
+            });
+
+            if (isBlocked) {
+                return res.status(403).json({ message: "Không thể nhắn tin cho người không phải bạn bè" });
+            }
 
             if (!isFriend) {
                 return res.status(403).json({ message: "Bạn chỉ có thể gửi tin nhắn cho bạn bè" });

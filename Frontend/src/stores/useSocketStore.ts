@@ -26,6 +26,8 @@ export const useSocketStore = create<SocketState>((set,get) => ({
 
         set({ socket });
 
+        useFriendStore.getState().getBlockedList();
+
         socket.on("connect", () => {
 
             console.log("Đã kết nối với socket");
@@ -81,6 +83,14 @@ export const useSocketStore = create<SocketState>((set,get) => ({
             useChatStore.getState().updateConversation(updated);
         })
 
+        socket.on("message-recalled", ({ message, conversation }) => {
+            if (!message?._id) {
+                return;
+            }
+
+            useChatStore.getState().applyMessageUpdate(message, conversation);
+        });
+
         // new group chat
         socket.on("new-group", (conversation) => {
             useChatStore.getState().addConvo(conversation);
@@ -94,6 +104,11 @@ export const useSocketStore = create<SocketState>((set,get) => ({
 
             const currentUserId = useAuthStore.getState().user?._id;
             if (currentUserId && call.callBy?.toString() === currentUserId.toString()) {
+                return;
+            }
+
+            const { blockedUsers, blockedByUsers } = useFriendStore.getState();
+            if (call.callBy && (blockedUsers.includes(call.callBy) || blockedByUsers.includes(call.callBy))) {
                 return;
             }
 
@@ -113,6 +128,20 @@ export const useSocketStore = create<SocketState>((set,get) => ({
             }));
         });
 
+        socket.on("cancel-friend-request", ({requestId}) => {
+            useFriendStore.setState((state) => ({
+                receivedList: state.receivedList.filter((req) => req._id !== requestId)
+            }));
+        });
+
+        socket.on("friend:accepted", ({ friend }) => {
+            useFriendStore.setState((state) => ({
+                friends: [friend, ...state.friends]
+            }));
+            // useChatStore.getState().fetchConversations();
+            set({onlineUsers: [...get().onlineUsers, friend._id]});
+        });
+
         socket.on("conversation:user-profile-updated", ({ conversationId, user }) => {
             if (!conversationId || !user?._id) {
                 return;
@@ -121,6 +150,63 @@ export const useSocketStore = create<SocketState>((set,get) => ({
             useChatStore.getState().applyRealtimeUserProfile(conversationId, user);
         });
 
+        socket.on("friend:removed", ({ friendId }) => {
+            useFriendStore.setState((state) => ({
+                friends: state.friends.filter((f) => f._id !== friendId)
+            }));
+            set({onlineUsers: get().onlineUsers.filter((id) => id !== friendId)});
+            // useChatStore.getState().fetchConversations();
+        });
+
+        socket.on("friend:blocked", ({ blockerId, blockedId }) => {
+            const currentUserId = useAuthStore.getState().user?._id;
+            if (!currentUserId) {
+                return;
+            }
+
+            useFriendStore.setState((state) => {
+                if (currentUserId === blockerId) {
+                    return {
+                        blockedUsers: state.blockedUsers.includes(blockedId)
+                            ? state.blockedUsers
+                            : [blockedId, ...state.blockedUsers],
+                    };
+                }
+
+                if (currentUserId === blockedId) {
+                    return {
+                        blockedByUsers: state.blockedByUsers.includes(blockerId)
+                            ? state.blockedByUsers
+                            : [blockerId, ...state.blockedByUsers],
+                    };
+                }
+
+                return state;
+            });
+        });
+
+        socket.on("friend:unblocked", ({ blockerId, blockedId }) => {
+            const currentUserId = useAuthStore.getState().user?._id;
+            if (!currentUserId) {
+                return;
+            }
+
+            useFriendStore.setState((state) => {
+                if (currentUserId === blockerId) {
+                    return {
+                        blockedUsers: state.blockedUsers.filter((id) => id !== blockedId),
+                    };
+                }
+
+                if (currentUserId === blockedId) {
+                    return {
+                        blockedByUsers: state.blockedByUsers.filter((id) => id !== blockerId),
+                    };
+                }
+
+                return state;
+            });
+        });
         
     },
 

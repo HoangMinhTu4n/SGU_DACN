@@ -11,14 +11,14 @@ import { Button } from "../ui/button";
 import { Phone, Video } from "lucide-react";
 import { openCallWindow } from "@/lib/callWindow";
 
-export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
+export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; canCall?: boolean}) => {
     const {onlineUsers} = useSocketStore();
     const {conversations, activeConversationId} = useChatStore();
     const {user} = useAuthStore();
     let otherUser = null;
 
     const handleOpenCallWindow = (type: "audio" | "video") => {
-        if (!chat?._id) {
+        if (!chat?._id || !canCall) {
             return;
         }
 
@@ -91,6 +91,7 @@ export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
                         variant="ghost"
                         aria-label="Call audio"
                         onClick={() => handleOpenCallWindow("audio")}
+                        disabled={!canCall}
                     >
                         <Phone className="size-4" />
                     </Button>
@@ -100,6 +101,7 @@ export const ChatWindowHeader = ({chat}: {chat?: Conversation}) => {
                         variant="ghost"
                         aria-label="Call video"
                         onClick={() => handleOpenCallWindow("video")}
+                        disabled={!canCall}
                     >
                         <Video className="size-4" />
                     </Button>

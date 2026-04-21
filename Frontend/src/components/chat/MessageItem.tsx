@@ -3,7 +3,9 @@ import type { Conversation, Message, Participant } from "@/types/chat";
 import { UserAvatar } from "./UserAvatar";
 import { Card } from "../ui/card";
 import { Badge } from "../ui/badge";
-import { FileText, Phone, Video } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { FileText, MoreVertical, Phone, Video } from "lucide-react";
+import { useChatStore } from "@/stores/useChatStore";
 
 interface MessageItemProps {
     message: Message;
@@ -11,9 +13,10 @@ interface MessageItemProps {
     messages: Message[];
     selectedConvo: Conversation;
     lastMessageStatus: "delivered" | "seen";
+    onAvatarClick?: (user: Participant["user"]) => void;
 }
 
-export const MessageItem = ({ message, index, messages, selectedConvo, lastMessageStatus }: MessageItemProps) => {
+export const MessageItem = ({ message, index, messages, selectedConvo, lastMessageStatus, onAvatarClick }: MessageItemProps) => {
     const prev = index + 1 < messages.length ? messages[index + 1] : undefined;
 
     const isShowTime = index === 0 ||  
@@ -26,15 +29,22 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
 
 
     
-    const hasAttachment = Boolean(message.fileUrl);
+    const isRecalled = Boolean(message.isRecalled);
+    const hasAttachment = Boolean(message.fileUrl) && !isRecalled;
     const isVideoAttachment = hasAttachment && message.type === "video";
     const isImageAttachment = hasAttachment && message.type === "image";
     const isGenericFileAttachment = hasAttachment && message.type === "file";
     const isVisualAttachment = isImageAttachment || isVideoAttachment;
     const shouldShowContent = !hasAttachment && Boolean(message.content);
 
+    const isCallSummary = !message.fileUrl
+        && (message.type === "audio" || message.type === "video")
+        && (message.content ?? "").toLowerCase().includes("cuộc gọi");
+    const canRecall = message.isOwn && !isRecalled && !isCallSummary;
+    const recallMessage = useChatStore((state) => state.recallMessage);
+
     let callIcon = null;
-    if (!hasAttachment && (message.type === "audio" || message.type === "video")) {
+    if (!hasAttachment && !isRecalled && (message.type === "audio" || message.type === "video")) {
         callIcon = message.type === "video" ? (
             <div className="flex items-center bg-blue-500 w-8 h-8 rounded-full justify-center">
                 <Video className="size-4 text-white" />
@@ -59,27 +69,53 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
             )}
 
             <div 
-            className={cn("flex gap-2 message-bounce mt-1", message.isOwn ? "justify-end" : "justify-start")}>
+            className={cn("flex gap-2 message-bounce mt-1 group", message.isOwn ? "justify-end" : "justify-start")}>
             {/* avatar */}
             {!message.isOwn && (
                 <div className="w-8">
                     {isGroupBreak && (
-                        <UserAvatar type="chat" 
-                        name={participant?.user.displayName || "JoyChat"} 
-                        avatarUrl={participant?.user.avatarUrl || undefined} />
+                        <button
+                            type="button"
+                            onClick={() => participant?.user && onAvatarClick?.(participant.user)}
+                            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                            <UserAvatar type="chat" 
+                            name={participant?.user.displayName || "JoyChat"} 
+                            avatarUrl={participant?.user.avatarUrl || undefined} />
+                        </button>
                     )}
 
                 </div>
             )}
             {/* tin nhắn */}
             <div className={cn("max-w-xs lg:max-w-md space-y-1 flex flex-col", message.isOwn ? "items-end mr-1" : "items-start")}>
-                <Card className={cn(
-                    isVisualAttachment
-                        ? "p-0 border-0 bg-transparent shadow-none"
-                        : "p-3",
-                    !isVisualAttachment && (message.isOwn ? "border-0 bg-chat-bubble-sent text-white" : "chat-bubble-received")
-                )}>
-                    <div className="flex flex-col">
+                <div className={cn("flex items-center gap-1", message.isOwn ? "justify-end" : "justify-start")}>
+                    {canRecall && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                aria-label="Tùy chọn tin nhắn"
+                            >
+                                <MoreVertical className="size-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" side="bottom">
+                                <DropdownMenuItem
+                                    onClick={() => recallMessage(message._id, message.conversationId)}
+                                >
+                                    Thu hồi tin nhắn
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
+                    <Card className={cn(
+                        isRecalled
+                            ? "border border-dashed border-border/80 bg-muted/50 text-muted-foreground italic p-3"
+                            : isVisualAttachment
+                                ? "p-0 border-0 bg-transparent shadow-none"
+                                : "p-3",
+                        !isRecalled && !isVisualAttachment && (message.isOwn ? "border-0 bg-chat-bubble-sent text-white" : "chat-bubble-received")
+                    )}>
+                        <div className="flex flex-col">
                         {isImageAttachment && message.fileUrl && (
                             <div className="overflow-hidden rounded-xl border border-border/80 bg-transparent">
                                 <img
@@ -119,11 +155,12 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                         <div className="flex items-center gap-2">
                         {callIcon}
                         {shouldShowContent && (
-                            <p className="text-sm leading-relaxed wrap-break-word">{message.content}</p>
+                            <p className={cn("text-sm leading-relaxed wrap-break-word", isRecalled && "italic")}>{message.content}</p>
                         )}
                         </div>
                     </div>
                 </Card>
+                </div>
                 
                 {/* status */}
                 {message.isOwn && message._id === selectedConvo.lastMessage?._id && (

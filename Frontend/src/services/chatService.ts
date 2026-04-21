@@ -85,6 +85,11 @@ export const chatService = {
         return res.data;
     },
 
+    async recallMessage(messageId: string) {
+        const res = await api.patch(`/messages/${messageId}/recall`);
+        return res.data;
+    },
+
     async createConversation (type: "private" | "group", name?: string, memberIds?: string[]) {
         const res =  await api.post("/conversations", {
             type,

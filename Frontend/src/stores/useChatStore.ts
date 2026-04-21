@@ -171,6 +171,76 @@ export const useChatStore = create<ChatState>()(
                     console.error("Lỗi xảy ra khi thêm tin nhắn vào store", error);
                 }
             },
+            applyMessageUpdate: (message, conversation) => {
+                if (!message?._id || !message.conversationId) {
+                    return;
+                }
+
+                const convoId = message.conversationId;
+
+                set((state) => {
+                    const prevBucket = state.messages[convoId];
+                    const updatedItems = prevBucket
+                        ? prevBucket.items.map((item) =>
+                            item._id === message._id ? { ...item, ...message } : item
+                        )
+                        : null;
+
+                    const updatedConversations = state.conversations.map((c) => {
+                        if (c._id !== convoId) {
+                            return c;
+                        }
+
+                        const shouldUpdateLastMessage = c.lastMessage?._id === message._id;
+
+                        return {
+                            ...c,
+                            ...(conversation ? { ...conversation } : {}),
+                            lastMessage: shouldUpdateLastMessage && c.lastMessage
+                                ? {
+                                    ...c.lastMessage,
+                                    content: message.content ?? c.lastMessage.content,
+                                }
+                                : c.lastMessage,
+                        };
+                    });
+
+                    return {
+                        messages: prevBucket
+                            ? {
+                                ...state.messages,
+                                [convoId]: {
+                                    ...prevBucket,
+                                    items: updatedItems ?? prevBucket.items,
+                                },
+                            }
+                            : state.messages,
+                        conversations: updatedConversations,
+                    };
+                });
+            },
+            recallMessage: async (messageId, conversationId) => {
+                try {
+                    const { message, conversation } = await chatService.recallMessage(messageId);
+                    if (message) {
+                        get().applyMessageUpdate(message, conversation);
+                    }
+
+                    if (!message && conversationId) {
+                        get().applyMessageUpdate({
+                            _id: messageId,
+                            conversationId,
+                            senderId: useAuthStore.getState().user?._id ?? "",
+                            content: "Tin nhắn đã bị thu hồi",
+                            isRecalled: true,
+                            createdAt: new Date().toISOString(),
+                        });
+                    }
+                } catch (error) {
+                    console.error("Không thể thu hồi tin nhắn", error);
+                    throw error;
+                }
+            },
             updateConversation: (conversation) => {
                 set((state) => ({
                     conversations: state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c),
