@@ -136,7 +136,8 @@ export const useSocketStore = create<SocketState>((set,get) => ({
 
         socket.on("friend:accepted", ({ friend }) => {
             useFriendStore.setState((state) => ({
-                friends: [friend, ...state.friends]
+                friends: [friend, ...state.friends],
+                sentList: state.sentList.filter((req) => req.to?._id !== friend._id),
             }));
             // useChatStore.getState().fetchConversations();
             set({onlineUsers: [...get().onlineUsers, friend._id]});
