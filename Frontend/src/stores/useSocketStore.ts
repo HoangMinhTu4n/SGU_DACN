@@ -97,6 +97,13 @@ export const useSocketStore = create<SocketState>((set,get) => ({
             socket.emit("join-conversation", conversation._id);
         });
 
+        socket.on("group-members-updated", (conversation) => {
+            if (!conversation?._id) {
+                return;
+            }
+            useChatStore.getState().updateConversation(conversation);
+        });
+
         socket.on("call:incoming", (call) => {
             if (!call?._id) {
                 return;

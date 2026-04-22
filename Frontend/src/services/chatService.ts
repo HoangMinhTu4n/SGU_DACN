@@ -97,5 +97,12 @@ export const chatService = {
             memberIds,
         });
         return res.data.conversation;
+    },
+
+    async addGroupMembers(conversationId: string, memberIds: string[]) {
+        const res = await api.patch(`/conversations/${conversationId}/members`, {
+            memberIds,
+        });
+        return res.data.conversation;
     }
 };

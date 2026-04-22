@@ -61,6 +61,7 @@ export interface ChatState {
     markAsSeen: (conversationId?: string, force?: boolean) => Promise<void>;
     addConvo: (convo: Conversation) => void;
     createConversation: (type: "private" | "group", name?: string, memberIds?: string[]) => Promise<void>;
+    addGroupMembers: (conversationId: string, memberIds: string[]) => Promise<Conversation | undefined>;
 }
 
 export interface SocketState {

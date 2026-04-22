@@ -240,3 +240,78 @@ export const markAsSeen = async (req, res) => {
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
+
+export const addGroupMembers = async (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const { memberIds } = req.body;
+        const userId = req.user._id;
+
+        if (!Array.isArray(memberIds) || memberIds.length === 0) {
+            return res.status(400).json({ message: "Danh sách thành viên là bắt buộc" });
+        }
+
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation || conversation.type !== "group") {
+            return res.status(404).json({ message: "Cuộc hội thoại nhóm không tồn tại" });
+        }
+
+        const requester = await Participant.findOne({ conversation: conversationId, user: userId });
+        if (!requester) {
+            return res.status(403).json({ message: "Bạn không phải là thành viên của nhóm" });
+        }
+
+        const uniqueMemberIds = Array.from(new Set(memberIds.map((id) => id.toString())));
+        const existingParticipants = await Participant.find({
+            conversation: conversationId,
+            user: { $in: uniqueMemberIds },
+        }).select("user");
+
+        const existingIds = new Set(existingParticipants.map((p) => p.user.toString()));
+        const newMemberIds = uniqueMemberIds.filter(
+            (id) => !existingIds.has(id) && id.toString() !== userId.toString()
+        );
+
+        if (newMemberIds.length > 0) {
+            await Promise.all(
+                newMemberIds.map((memberId) =>
+                    Participant.create({ user: memberId, conversation: conversationId })
+                )
+            );
+        }
+
+        const participants = await Participant.find({ conversation: conversationId })
+            .populate({ path: "user", select: "displayName avatarUrl bio username email phone" });
+
+        await conversation.populate([
+            {
+                path: "seenby",
+                select: "displayName avatarUrl",
+            },
+            {
+                path: "lastMessage.senderId",
+                select: "displayName avatarUrl",
+            }
+        ]);
+
+        const conversationData = conversation.toObject({ flattenMaps: true });
+        conversationData.participants = participants;
+
+        if (newMemberIds.length > 0) {
+            newMemberIds.forEach((id) => {
+                io.to(id).emit("new-group", conversationData);
+            });
+        }
+
+        io.to(conversationId).emit("group-members-updated", conversationData);
+
+        return res.status(200).json({
+            message: newMemberIds.length > 0 ? "Đã thêm thành viên vào nhóm" : "Không có thành viên mới",
+            conversation: conversationData,
+            addedMemberIds: newMemberIds,
+        });
+    } catch (error) {
+        console.error("Lỗi khi thêm thành viên vào nhóm", error);
+        return res.status(500).json({ message: "Đã xảy ra lỗi" });
+    }
+};

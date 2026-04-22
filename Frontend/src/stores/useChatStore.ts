@@ -380,6 +380,21 @@ export const useChatStore = create<ChatState>()(
                     set({ loading: false });
                 }
             },
+            addGroupMembers: async (conversationId, memberIds) => {
+                try {
+                    set({ loading: true });
+                    const conversation = await chatService.addGroupMembers(conversationId, memberIds);
+                    if (conversation) {
+                        get().updateConversation(conversation);
+                    }
+                    return conversation;
+                } catch (error) {
+                    console.error("Lỗi xảy ra khi thêm thành viên vào nhóm", error);
+                    return undefined;
+                } finally {
+                    set({ loading: false });
+                }
+            },
         }),
         {
             name: "chat-storage",

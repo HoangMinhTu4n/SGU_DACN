@@ -8,14 +8,18 @@ import { StatusBadge } from "./StatusBadge";
 import { GroupChatAvatar } from "./GroupChatAvatar";
 import { useSocketStore } from "@/stores/useSocketStore";
 import { Button } from "../ui/button";
-import { Phone, Video } from "lucide-react";
+import { MoreHorizontal, Phone, UserPlus, Video } from "lucide-react";
 import { openCallWindow } from "@/lib/callWindow";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { useState } from "react";
+import { AddGroupMemberModal } from "./AddGroupMemberModal";
 
 export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; canCall?: boolean}) => {
     const {onlineUsers} = useSocketStore();
     const {conversations, activeConversationId} = useChatStore();
     const {user} = useAuthStore();
     let otherUser = null;
+    const [openAddMember, setOpenAddMember] = useState(false);
 
     const handleOpenCallWindow = (type: "audio" | "video") => {
         if (!chat?._id || !canCall) {
@@ -105,9 +109,37 @@ export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; c
                     >
                         <Video className="size-4" />
                     </Button>
+                    {chat.type === "group" && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                type="button"
+                                aria-label="Tùy chọn nhóm"
+                                className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted/60 transition-smooth"
+                            >
+                                <MoreHorizontal className="size-4 rotate-90" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-fit min-w-40">
+                                <DropdownMenuItem
+                                    onClick={() => setOpenAddMember(true)}
+                                    className="whitespace-nowrap"
+                                >
+                                    <UserPlus className="size-4 mr-2" />
+                                    Thêm thành viên
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
                 </div>
 
             </div>
+
+            {chat.type === "group" && (
+                <AddGroupMemberModal
+                    chat={chat}
+                    open={openAddMember}
+                    onOpenChange={setOpenAddMember}
+                />
+            )}
 
         </header>
     )
