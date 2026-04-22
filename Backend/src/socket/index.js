@@ -36,6 +36,12 @@ io.on("connection", async (socket) => {
         socket.join(conversationId);
     });
 
+    socket.on("leave-conversation", (conversationId) => {
+        if (conversationId) {
+            socket.leave(conversationId);
+        }
+    });
+
     socket.on("call:join-room", (roomId) => {
         if (roomId) {
             socket.join(roomId);

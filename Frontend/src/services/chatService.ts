@@ -104,5 +104,10 @@ export const chatService = {
             memberIds,
         });
         return res.data.conversation;
+    },
+
+    async leaveGroup(conversationId: string) {
+        const res = await api.patch(`/conversations/${conversationId}/leave`);
+        return res.data as { conversationId: string; deleted: boolean };
     }
 };

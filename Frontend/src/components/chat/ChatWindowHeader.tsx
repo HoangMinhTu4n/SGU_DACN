@@ -8,7 +8,7 @@ import { StatusBadge } from "./StatusBadge";
 import { GroupChatAvatar } from "./GroupChatAvatar";
 import { useSocketStore } from "@/stores/useSocketStore";
 import { Button } from "../ui/button";
-import { MoreHorizontal, Phone, UserPlus, Video } from "lucide-react";
+import { MoreHorizontal, Phone, UserMinus, UserPlus, Video } from "lucide-react";
 import { openCallWindow } from "@/lib/callWindow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { useState } from "react";
@@ -16,7 +16,7 @@ import { AddGroupMemberModal } from "./AddGroupMemberModal";
 
 export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; canCall?: boolean}) => {
     const {onlineUsers} = useSocketStore();
-    const {conversations, activeConversationId} = useChatStore();
+    const {conversations, activeConversationId, leaveGroup} = useChatStore();
     const {user} = useAuthStore();
     let otherUser = null;
     const [openAddMember, setOpenAddMember] = useState(false);
@@ -125,6 +125,23 @@ export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; c
                                 >
                                     <UserPlus className="size-4 mr-2" />
                                     Thêm thành viên
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    variant="destructive"
+                                    onClick={async () => {
+                                        if (!chat?._id) {
+                                            return;
+                                        }
+                                        const shouldLeave = window.confirm("Bạn có chắc muốn rời nhóm này không?");
+                                        if (!shouldLeave) {
+                                            return;
+                                        }
+                                        await leaveGroup(chat._id);
+                                    }}
+                                    className="whitespace-nowrap"
+                                >
+                                    <UserMinus className="size-4 mr-2" />
+                                    Rời nhóm
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>

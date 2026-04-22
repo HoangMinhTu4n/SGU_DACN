@@ -315,3 +315,94 @@ export const addGroupMembers = async (req, res) => {
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
+
+export const leaveGroup = async (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const userId = req.user._id;
+
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation || conversation.type !== "group") {
+            return res.status(404).json({ message: "Cuộc hội thoại nhóm không tồn tại" });
+        }
+
+        const participant = await Participant.findOne({ conversation: conversationId, user: userId });
+        if (!participant) {
+            return res.status(403).json({ message: "Bạn không phải là thành viên của nhóm" });
+        }
+
+        await Participant.deleteOne({ _id: participant._id });
+
+        const remainingCount = await Participant.countDocuments({ conversation: conversationId });
+
+        if (remainingCount <= 1) {
+            const remainingParticipant = await Participant.findOne({ conversation: conversationId }).select("user");
+            await Promise.all([
+                Message.deleteMany({ conversationId }),
+                Participant.deleteMany({ conversation: conversationId }),
+                Conversation.findByIdAndDelete(conversationId),
+            ]);
+
+            io.to(conversationId).emit("group-deleted", { conversationId });
+            if (remainingParticipant?.user) {
+                io.to(remainingParticipant.user.toString()).emit("group-deleted", { conversationId });
+            }
+            io.to(userId.toString()).emit("group-left", { conversationId });
+
+            return res.status(200).json({ message: "Nhóm đã bị giải tán", deleted: true, conversationId });
+        }
+
+        let updatedConversation = await Conversation.findByIdAndUpdate(
+            conversationId,
+            {
+                $pull: { seenby: userId },
+                $unset: { [`unreadCount.${userId}`]: "" },
+            },
+            { new: true }
+        );
+
+        if (conversation.group?.createdBy?.toString() === userId.toString()) {
+            const newestParticipant = await Participant.find({ conversation: conversationId })
+                .sort({ createdAt: -1 })
+                .limit(1);
+
+            const nextOwnerId = newestParticipant[0]?.user;
+            if (nextOwnerId) {
+                updatedConversation = await Conversation.findByIdAndUpdate(
+                    conversationId,
+                    { "group.createdBy": nextOwnerId },
+                    { new: true }
+                );
+            }
+        }
+
+        const participants = await Participant.find({ conversation: conversationId })
+            .populate({ path: "user", select: "displayName avatarUrl bio username email phone" });
+
+        await updatedConversation.populate([
+            {
+                path: "seenby",
+                select: "displayName avatarUrl",
+            },
+            {
+                path: "lastMessage.senderId",
+                select: "displayName avatarUrl",
+            }
+        ]);
+
+        const conversationData = updatedConversation.toObject({ flattenMaps: true });
+        conversationData.participants = participants;
+
+        io.to(conversationId).emit("group-members-updated", conversationData);
+        io.to(userId.toString()).emit("group-left", { conversationId });
+
+        return res.status(200).json({
+            message: "Đã rời nhóm",
+            conversationId,
+            deleted: false,
+        });
+    } catch (error) {
+        console.error("Lỗi khi rời nhóm", error);
+        return res.status(500).json({ message: "Đã xảy ra lỗi" });
+    }
+};

@@ -358,6 +358,17 @@ export const useChatStore = create<ChatState>()(
                     }
                 });
             },
+            removeConversation: (conversationId) => {
+                set((state) => {
+                    const { [conversationId]: removed, ...remainingMessages } = state.messages;
+                    return {
+                        conversations: state.conversations.filter((c) => c._id !== conversationId),
+                        messages: remainingMessages,
+                        activeConversationId:
+                            state.activeConversationId === conversationId ? null : state.activeConversationId,
+                    };
+                });
+            },
             createConversation: async (type, name, memberIds) => {
                 try {
                     set({ loading: true });
@@ -391,6 +402,18 @@ export const useChatStore = create<ChatState>()(
                 } catch (error) {
                     console.error("Lỗi xảy ra khi thêm thành viên vào nhóm", error);
                     return undefined;
+                } finally {
+                    set({ loading: false });
+                }
+            },
+            leaveGroup: async (conversationId) => {
+                try {
+                    set({ loading: true });
+                    await chatService.leaveGroup(conversationId);
+                    useSocketStore.getState().socket?.emit("leave-conversation", conversationId);
+                    get().removeConversation(conversationId);
+                } catch (error) {
+                    console.error("Lỗi xảy ra khi rời nhóm", error);
                 } finally {
                     set({ loading: false });
                 }

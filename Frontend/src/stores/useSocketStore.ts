@@ -104,6 +104,20 @@ export const useSocketStore = create<SocketState>((set,get) => ({
             useChatStore.getState().updateConversation(conversation);
         });
 
+        socket.on("group-left", ({ conversationId }) => {
+            if (!conversationId) {
+                return;
+            }
+            useChatStore.getState().removeConversation(conversationId);
+        });
+
+        socket.on("group-deleted", ({ conversationId }) => {
+            if (!conversationId) {
+                return;
+            }
+            useChatStore.getState().removeConversation(conversationId);
+        });
+
         socket.on("call:incoming", (call) => {
             if (!call?._id) {
                 return;

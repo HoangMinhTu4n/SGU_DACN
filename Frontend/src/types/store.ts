@@ -60,8 +60,10 @@ export interface ChatState {
     applyRealtimeUserProfile: (conversationId: string, user: { _id: string; displayName?: string; username?: string; avatarUrl?: string | null }) => void;
     markAsSeen: (conversationId?: string, force?: boolean) => Promise<void>;
     addConvo: (convo: Conversation) => void;
+    removeConversation: (conversationId: string) => void;
     createConversation: (type: "private" | "group", name?: string, memberIds?: string[]) => Promise<void>;
     addGroupMembers: (conversationId: string, memberIds: string[]) => Promise<Conversation | undefined>;
+    leaveGroup: (conversationId: string) => Promise<void>;
 }
 
 export interface SocketState {
