@@ -42,6 +42,13 @@ export const useSocketStore = create<SocketState>((set,get) => ({
         socket.on("new-message", ({message, conversation, unreadCount}) => {
             useChatStore.getState().addMessage(message);
 
+            const chatState = useChatStore.getState();
+            const hasConversation = chatState.conversations.some((c) => c._id === conversation._id);
+            if (!hasConversation) {
+                chatState.fetchConversations();
+                return;
+            }
+
             const lastMessage = {
                 _id: conversation.lastMessage._id,
                 content: conversation.lastMessage.content,

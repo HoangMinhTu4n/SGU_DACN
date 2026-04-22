@@ -63,6 +63,7 @@ export interface ChatState {
     removeConversation: (conversationId: string) => void;
     createConversation: (type: "private" | "group", name?: string, memberIds?: string[]) => Promise<void>;
     addGroupMembers: (conversationId: string, memberIds: string[]) => Promise<Conversation | undefined>;
+    deleteConversation: (conversationId: string) => Promise<void>;
     leaveGroup: (conversationId: string) => Promise<void>;
 }
 

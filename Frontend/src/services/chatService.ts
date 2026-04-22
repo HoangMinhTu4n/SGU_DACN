@@ -109,5 +109,9 @@ export const chatService = {
     async leaveGroup(conversationId: string) {
         const res = await api.patch(`/conversations/${conversationId}/leave`);
         return res.data as { conversationId: string; deleted: boolean };
+    },
+    async deleteConversation(conversationId: string) {
+        const res = await api.patch(`/conversations/${conversationId}/delete`);
+        return res.data as { conversationId: string; deletedAt: string };
     }
 };

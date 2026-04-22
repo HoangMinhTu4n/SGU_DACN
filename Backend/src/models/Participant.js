@@ -16,6 +16,10 @@ const participantSchema = new mongoose.Schema({
         enum: ["admin", "member"],
         default: "member",
     },
+    deletedAt: {
+        type: Date,
+        default: null,
+    },
 }, {
     timestamps: true,
 });

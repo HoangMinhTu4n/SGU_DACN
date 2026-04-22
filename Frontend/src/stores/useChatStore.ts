@@ -242,9 +242,14 @@ export const useChatStore = create<ChatState>()(
                 }
             },
             updateConversation: (conversation) => {
-                set((state) => ({
-                    conversations: state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c),
-                }));
+                set((state) => {
+                    const exists = state.conversations.some((c) => c._id === conversation._id);
+                    return {
+                        conversations: exists
+                            ? state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c)
+                            : [conversation, ...state.conversations],
+                    };
+                });
             },
             applyRealtimeUserProfile: (conversationId, user) => {
                 set((state) => ({
@@ -414,6 +419,18 @@ export const useChatStore = create<ChatState>()(
                     get().removeConversation(conversationId);
                 } catch (error) {
                     console.error("Lỗi xảy ra khi rời nhóm", error);
+                } finally {
+                    set({ loading: false });
+                }
+            },
+            deleteConversation: async (conversationId) => {
+                try {
+                    set({ loading: true });
+                    await chatService.deleteConversation(conversationId);
+                    get().removeConversation(conversationId);
+                } catch (error) {
+                    console.error("Lỗi xảy ra khi xóa cuộc hội thoại", error);
+                    throw error;
                 } finally {
                     set({ loading: false });
                 }

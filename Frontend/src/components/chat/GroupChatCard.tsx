@@ -4,10 +4,11 @@ import type { Conversation } from "@/types/chat"
 import { ChatCard } from "./ChatCard";
 import { UnreadCountBadge } from "./UnreadCountBadge";
 import { GroupChatAvatar } from "./GroupChatAvatar";
+import { toast } from "sonner";
 
 export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
     const {user} = useAuthStore();
-    const {activeConversationId, setActiveConversation, messages, fetchMessages} = useChatStore();
+    const {activeConversationId, setActiveConversation, messages, fetchMessages, deleteConversation} = useChatStore();
 
     if(!user){
         return null;
@@ -22,6 +23,21 @@ export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
             await fetchMessages();
         }
     }
+
+    const handleDeleteConversation = async () => {
+        const confirmed = window.confirm("Bạn có chắc muốn xóa cuộc trò chuyện này khỏi thiết bị của bạn?");
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await deleteConversation(convo._id);
+            toast.success("Đã xóa cuộc trò chuyện");
+        } catch (error) {
+            console.error("Xóa cuộc trò chuyện thất bại", error);
+            toast.error("Không thể xóa cuộc trò chuyện. Vui lòng thử lại.");
+        }
+    };
 
 
     return (
@@ -41,6 +57,7 @@ export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
             subtitle={
                 <p className="text-sm truncate text-muted-foreground">{convo.participants.length} thành viên</p> 
             }
+            onDelete={handleDeleteConversation}
         
         />
     )

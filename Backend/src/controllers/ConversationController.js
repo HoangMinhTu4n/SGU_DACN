@@ -136,6 +136,15 @@ export const getConversations = async (req, res) => {
             .filter((doc) => Boolean(doc.conversation))
             .map((doc) => {
                 const conversation = doc.conversation;
+                const deletedAt = doc.deletedAt ? new Date(doc.deletedAt) : null;
+
+                if (
+                    deletedAt &&
+                    (!conversation.lastMessageAt ||
+                        new Date(conversation.lastMessageAt) <= deletedAt)
+                ) {
+                    return null;
+                }
                 const key = conversation._id.toString();
                 const participants = participantsByConversation.get(key) || [];
 
@@ -146,7 +155,8 @@ export const getConversations = async (req, res) => {
                     ...convObj,
                     participants,
                 };
-            });
+            })
+            .filter(Boolean);
 
         return res.status(200).json({ conversations: formatted });
     } catch (error) {
@@ -159,11 +169,28 @@ export const getMessages = async (req, res) => {
     try {
         const {conversationId} = req.params;
         const {limit = 50, cursor} = req.query;
+        const userId = req.user._id;
+
+        const participant = await Participant.findOne({ conversation: conversationId, user: userId })
+            .select("deletedAt");
+
+        if (!participant) {
+            return res.status(403).json({ message: "Bạn không có quyền truy cập cuộc hội thoại" });
+        }
 
         const query = { conversationId };
 
+        if (participant.deletedAt) {
+            query.createdAt = {
+                $gt: new Date(participant.deletedAt),
+            };
+        }
+
         if (cursor) {
-            query.createdAt = { $lt: new Date(cursor) };
+            query.createdAt = {
+                ...(query.createdAt ?? {}),
+                $lt: new Date(cursor),
+            };
         }
 
         let messages = await Message.find(query).sort({ createdAt: -1 }).limit(Number(limit) + 1);
@@ -181,6 +208,36 @@ export const getMessages = async (req, res) => {
         return res.status(200).json({ messages, nextCursor });
     } catch (error) {
         console.error("Lỗi khi lấy tin nhắn", error);
+        return res.status(500).json({ message: "Đã xảy ra lỗi" });
+    }
+};
+
+export const deleteConversationForMe = async (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const userId = req.user._id;
+
+        const participant = await Participant.findOne({ conversation: conversationId, user: userId });
+        if (!participant) {
+            return res.status(404).json({ message: "Cuộc hội thoại không tồn tại" });
+        }
+
+        const deletedAt = new Date();
+        participant.deletedAt = deletedAt;
+        await participant.save();
+
+        await Conversation.findByIdAndUpdate(
+            conversationId,
+            {
+                $pull: { seenby: userId },
+                $set: { [`unreadCount.${userId}`]: 0 },
+            },
+            { new: true }
+        );
+
+        return res.status(200).json({ conversationId, deletedAt });
+    } catch (error) {
+        console.error("Lỗi khi xóa cuộc hội thoại", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };

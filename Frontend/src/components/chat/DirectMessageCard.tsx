@@ -7,11 +7,12 @@ import { UserAvatar } from "./UserAvatar";
 import { StatusBadge } from "./StatusBadge";
 import { UnreadCountBadge } from "./UnreadCountBadge";
 import { useSocketStore } from "@/stores/useSocketStore";
+import { toast } from "sonner";
 
 export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
     const {onlineUsers} = useSocketStore();
     const {user} = useAuthStore();
-    const {activeConversationId, setActiveConversation, messages, fetchMessages} = useChatStore();
+    const {activeConversationId, setActiveConversation, messages, fetchMessages, deleteConversation} = useChatStore();
 
     if(!user){
         return null;
@@ -34,6 +35,21 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         }
     }
 
+    const handleDeleteConversation = async () => {
+        const confirmed = window.confirm("Bạn có chắc muốn xóa cuộc trò chuyện này khỏi thiết bị của bạn?");
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await deleteConversation(convo._id);
+            toast.success("Đã xóa cuộc trò chuyện");
+        } catch (error) {
+            console.error("Xóa cuộc trò chuyện thất bại", error);
+            toast.error("Không thể xóa cuộc trò chuyện. Vui lòng thử lại.");
+        }
+    };
+
     
     return <ChatCard convoId={convo._id} name={otherUser.user.displayName ?? ""}
         timestamp={convo.lastMessage?.createdAt ? new Date(convo.lastMessage.createdAt) : undefined}
@@ -50,5 +66,6 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         subtitle={
             <p className={cn("text-sm truncate", unreadCount > 0 ? "font-medium text-foreground" : "text-muted-foreground")}>{lastMessage}</p>
         }
+        onDelete={handleDeleteConversation}
     />
 };
