@@ -279,24 +279,20 @@ export const useCallSession = () => {
         const conversationType = resolveConversationType(currentCall.ConversationId);
 
         try {
-            let sentMessage;
             if (conversationType === "group") {
-                sentMessage = await sendGroupMessage(currentCall.ConversationId, messageContent, currentCall.type);
+                await sendGroupMessage(currentCall.ConversationId, messageContent, currentCall.type);
             } else {
                 const receiver = currentCall.participants?.find(
                     (participant) => participant.userId?._id !== currentCall.callBy
                 );
                 if (receiver?.userId?._id) {
-                    sentMessage = await sendPrivateMessage(
+                    await sendPrivateMessage(
                         receiver.userId._id,
                         messageContent,
                         currentCall.type,
                         currentCall.ConversationId,
                     );
                 }
-            }
-            if (sentMessage?._id) {
-                useChatStore.getState().markCallMessage(sentMessage._id);
             }
             sentCallMessageRef.current.add(currentCall._id);
             callMessageSendStateRef.current[currentCall._id] = "sent";
