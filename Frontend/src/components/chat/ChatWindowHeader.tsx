@@ -13,6 +13,7 @@ import { openCallWindow } from "@/lib/callWindow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { useState } from "react";
 import { AddGroupMemberModal } from "./AddGroupMemberModal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; canCall?: boolean}) => {
     const {onlineUsers} = useSocketStore();
@@ -20,6 +21,7 @@ export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; c
     const {user} = useAuthStore();
     let otherUser = null;
     const [openAddMember, setOpenAddMember] = useState(false);
+    const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
 
     const handleOpenCallWindow = (type: "audio" | "video") => {
         if (!chat?._id || !canCall) {
@@ -128,16 +130,7 @@ export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; c
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     variant="destructive"
-                                    onClick={async () => {
-                                        if (!chat?._id) {
-                                            return;
-                                        }
-                                        const shouldLeave = window.confirm("Bạn có chắc muốn rời nhóm này không?");
-                                        if (!shouldLeave) {
-                                            return;
-                                        }
-                                        await leaveGroup(chat._id);
-                                    }}
+                                    onClick={() => setConfirmLeaveOpen(true)}
                                     className="whitespace-nowrap"
                                 >
                                     <UserMinus className="size-4 mr-2" />
@@ -151,11 +144,24 @@ export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; c
             </div>
 
             {chat.type === "group" && (
-                <AddGroupMemberModal
-                    chat={chat}
-                    open={openAddMember}
-                    onOpenChange={setOpenAddMember}
-                />
+                <>
+                    <AddGroupMemberModal
+                        chat={chat}
+                        open={openAddMember}
+                        onOpenChange={setOpenAddMember}
+                    />
+                    <ConfirmDialog
+                        open={confirmLeaveOpen}
+                        onOpenChange={setConfirmLeaveOpen}
+                        title="Rời nhóm"
+                        description="Bạn sẽ không còn xem được tin nhắn của nhóm này nữa."
+                        confirmLabel="Rời nhóm"
+                        destructive
+                        onConfirm={async () => {
+                            if (chat._id) await leaveGroup(chat._id);
+                        }}
+                    />
+                </>
             )}
 
         </header>
