@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { create } from "zustand";
 import { toast } from "sonner";
 import { authService } from "@/services/authService";
@@ -38,7 +39,7 @@ export const useAuthStore = create<AuthState>()(
             await authService.signUp(username, password, email, firstName, lastName);
             toast.success("Đăng ký thành công! Bạn sẽ được chuyển sang trang đăng nhập.");
         } catch (error) {
-            console.error("Đăng ký thất bại", error);
+            logger.error("Đăng ký thất bại", error);
             toast.error("Đăng ký thất bại. Vui lòng thử lại.");
             
         } finally {
@@ -62,7 +63,7 @@ export const useAuthStore = create<AuthState>()(
 
             toast.success("Chào mừng bạn quay lại với JoyChat!");
         } catch (error) {
-            console.error("Đăng nhập thất bại", error);
+            logger.error("Đăng nhập thất bại", error);
             toast.error("Đăng nhập thất bại. Vui lòng kiểm tra tên đăng nhập và mật khẩu.");
         } finally {
             set({ loading: false });
@@ -75,7 +76,7 @@ export const useAuthStore = create<AuthState>()(
             await authService.signOut();
             toast.success("Đăng xuất thành công!");
         } catch (error) {
-            console.error("Đăng xuất thất bại", error);
+            logger.error("Đăng xuất thất bại", error);
             toast.error("Đăng xuất thất bại. Vui lòng thử lại.");
         }
     },
@@ -86,7 +87,7 @@ export const useAuthStore = create<AuthState>()(
             const { user } = await authService.fetchMe();
             set({ user });
         } catch (error) {
-            console.error("Lấy thông tin người dùng thất bại", error);
+            logger.error("Lấy thông tin người dùng thất bại", error);
             set({ user: null, accessToken: null });
             toast.error("Lấy thông tin người dùng thất bại. Vui lòng thử lại.");
         } finally {
@@ -106,7 +107,7 @@ export const useAuthStore = create<AuthState>()(
                 await fetchMe();
             }
         } catch (error) {
-            console.error("Làm mới token thất bại", error);
+            logger.error("Làm mới token thất bại", error);
             toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
             get().clearState();
         } finally {

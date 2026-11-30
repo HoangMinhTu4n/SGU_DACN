@@ -1,7 +1,8 @@
+import { logger } from "@/lib/logger";
 import { useChatStore } from "@/stores/useChatStore";
 import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
 import { MessageItem } from "./MessageItem";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import InfiniteScroll from "react-infinite-scroll-component";
 import type { User } from "@/types/user";
 import { OtherUserProfile } from "../profile/OtherUserProfile";
@@ -13,13 +14,19 @@ export const ChatWindowBody = () => {
     const [profileOpen, setProfileOpen] = useState(false);
     const [profileUser, setProfileUser] = useState<User | null>(null);
 
-    const messages = allMessages[activeConversationId!]?.items ?? [];
+    const messages = useMemo(
+        () => allMessages[activeConversationId!]?.items ?? [],
+        [allMessages, activeConversationId],
+    );
 
-    const reverseMessages = [...messages].reverse();
+    const reverseMessages = useMemo(() => [...messages].reverse(), [messages]);
 
     const hasMore = allMessages[activeConversationId!]?.hasMore ?? false;   
 
-    const selectedConvo = conversations.find((convo) => convo._id === activeConversationId);
+    const selectedConvo = useMemo(
+        () => conversations.find((convo) => convo._id === activeConversationId),
+        [conversations, activeConversationId],
+    );
 
     // ref
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -44,7 +51,7 @@ export const ChatWindowBody = () => {
         try {
             await fetchMessages(activeConversationId);
         } catch (error) {
-            console.error("Lỗi xảy ra khi fetch thêm tin nhắn", error);
+            logger.error("Lỗi xảy ra khi fetch thêm tin nhắn", error);
         }
     }
 

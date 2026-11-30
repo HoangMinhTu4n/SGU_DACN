@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
 import type { Conversation } from "@/types/chat"
@@ -31,7 +32,7 @@ export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
             await deleteConversation(convo._id);
             toast.success("Đã xóa cuộc trò chuyện");
         } catch (error) {
-            console.error("Xóa cuộc trò chuyện thất bại", error);
+            logger.error("Xóa cuộc trò chuyện thất bại", error);
             toast.error("Không thể xóa cuộc trò chuyện. Vui lòng thử lại.");
         }
     };

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface ErrorBoundaryProps {
@@ -16,7 +17,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
 
     componentDidCatch(error: Error, info: ErrorInfo) {
-        console.error("Lỗi UI không được xử lý:", error, info.componentStack);
+        logger.error("Lỗi UI không được xử lý:", error, info.componentStack);
     }
 
     render() {

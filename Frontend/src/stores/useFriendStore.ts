@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { friendService } from "@/services/friendService";
 import type { FriendRequest } from "@/types/user";
 import type { FriendState } from "@/types/store";
@@ -16,7 +17,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             const user = await friendService.searchByUsername(username);
             return user;
         } catch (error) {
-            console.error("Lỗi xảy ra khi tìm user bằng username",error);
+            logger.error("Lỗi xảy ra khi tìm user bằng username",error);
             return null;
         } finally {
             set({ loading: false });
@@ -29,8 +30,8 @@ export const useFriendStore = create<FriendState>()((set) => ({
             set((state) => ({
                 sentList: [resultMessage.sent, ...state.sentList]
             }));
-            // console.log(resultMessage.sent)
-            // console.log(get().sentList)
+            // logger.log(resultMessage.sent)
+            // logger.log(get().sentList)
             return resultMessage.message;
         } finally {
             set({ loading: false });
@@ -45,7 +46,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             const {sent, received} = result;
             set({sentList: sent, receivedList: received});
         } catch (error) {
-            console.error("Lỗi xảy ra khi lấy danh sách lời mời kết bạn", error);
+            logger.error("Lỗi xảy ra khi lấy danh sách lời mời kết bạn", error);
         } finally {
             set({ loading: false });
         }
@@ -68,7 +69,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             // useChatStore.getState().fetchConversations();
             return true;
         } catch (error) {
-            console.error("Lỗi xảy ra khi chấp nhận lời mời kết bạn", error);
+            logger.error("Lỗi xảy ra khi chấp nhận lời mời kết bạn", error);
         } finally {
             set({ loading: false });
         }
@@ -102,7 +103,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             const friends = await friendService.getFriendList();
             set({friends: friends});
         } catch (error) {
-            console.error("Lỗi xảy ra khi lấy danh sách bạn bè", error);
+            logger.error("Lỗi xảy ra khi lấy danh sách bạn bè", error);
             set({friends: []});
         } finally {
             set({ loading: false });
@@ -117,7 +118,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             }));
             // useChatStore.getState().fetchConversations();
         } catch (error) {
-            console.error("Lỗi xảy ra khi hủy kết bạn", error);
+            logger.error("Lỗi xảy ra khi hủy kết bạn", error);
         } finally {
             set({ loading: false });
         }
@@ -130,7 +131,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             }
             set({ blockedUsers: data.blocked ?? [], blockedByUsers: data.blockedBy ?? [] });
         } catch (error) {
-            console.error("Lỗi xảy ra khi lấy danh sách chặn", error);
+            logger.error("Lỗi xảy ra khi lấy danh sách chặn", error);
         }
     },
     blockUser: async (friendId: string) => {
@@ -143,7 +144,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
                     : [friendId, ...state.blockedUsers],
             }));
         } catch (error) {
-            console.error("Lỗi xảy ra khi chặn người dùng", error);
+            logger.error("Lỗi xảy ra khi chặn người dùng", error);
         } finally {
             set({ loading: false });
         }
@@ -156,7 +157,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
                 blockedUsers: state.blockedUsers.filter((id) => id !== friendId),
             }));
         } catch (error) {
-            console.error("Lỗi xảy ra khi bỏ chặn", error);
+            logger.error("Lỗi xảy ra khi bỏ chặn", error);
         } finally {
             set({ loading: false });
         }

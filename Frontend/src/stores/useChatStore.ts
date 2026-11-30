@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import {create} from "zustand";
 import {persist} from "zustand/middleware";
 import type { ChatState } from "@/types/store";
@@ -41,7 +42,7 @@ export const useChatStore = create<ChatState>()(
                     const { conversations } = await chatService.fetchConversations();
                     set({ conversations, convoLoading: false });
                 } catch (error) {
-                    console.error("Lấy danh sách cuộc trò chuyện thất bại", error);
+                    logger.error("Lấy danh sách cuộc trò chuyện thất bại", error);
                     set({ convoLoading: false });
                 }
             },
@@ -90,7 +91,7 @@ export const useChatStore = create<ChatState>()(
                         };
                     });
                 } catch (error) {
-                    console.error("Lấy tin nhắn thất bại", error);
+                    logger.error("Lấy tin nhắn thất bại", error);
 
                 } finally {
                     set({ messagesLoading: false });
@@ -108,7 +109,7 @@ export const useChatStore = create<ChatState>()(
                     ));
                     return message;
                 } catch (error) {
-                    console.error("Gửi tin nhắn trực tiếp thất bại", error);
+                    logger.error("Gửi tin nhắn trực tiếp thất bại", error);
                 }
             },
             sendGroupMessage: async (conversationId, content, type) => {
@@ -119,7 +120,7 @@ export const useChatStore = create<ChatState>()(
                     }));
                     return message;
                 } catch (error) {
-                    console.error("Gửi tin nhắn nhóm thất bại", error);
+                    logger.error("Gửi tin nhắn nhóm thất bại", error);
                 }
             },
             sendPrivateFile: async (receiverId, file, conversationId, content) => {
@@ -133,7 +134,7 @@ export const useChatStore = create<ChatState>()(
                         }
                     ));
                 } catch (error) {
-                    console.error("Gửi file tin nhắn trực tiếp thất bại", error);
+                    logger.error("Gửi file tin nhắn trực tiếp thất bại", error);
                     throw error;
                 }
             },
@@ -146,7 +147,7 @@ export const useChatStore = create<ChatState>()(
                         }
                     ));
                 } catch (error) {
-                    console.error("Gửi file tin nhắn nhóm thất bại", error);
+                    logger.error("Gửi file tin nhắn nhóm thất bại", error);
                     throw error;
                 }
             },
@@ -188,7 +189,7 @@ export const useChatStore = create<ChatState>()(
                         };
                     });
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi thêm tin nhắn vào store", error);
+                    logger.error("Lỗi xảy ra khi thêm tin nhắn vào store", error);
                 }
             },
             applyMessageUpdate: (message, conversation) => {
@@ -257,7 +258,7 @@ export const useChatStore = create<ChatState>()(
                         });
                     }
                 } catch (error) {
-                    console.error("Không thể thu hồi tin nhắn", error);
+                    logger.error("Không thể thu hồi tin nhắn", error);
                     throw error;
                 }
             },
@@ -370,7 +371,7 @@ export const useChatStore = create<ChatState>()(
                     }));
                     
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi gọi markAsSeen trong store", error);
+                    logger.error("Lỗi xảy ra khi gọi markAsSeen trong store", error);
                 }
             },
             addConvo: (convo) => {
@@ -404,7 +405,7 @@ export const useChatStore = create<ChatState>()(
                         }
                     });
                     if(isExisting){
-                        console.warn("Cuộc trò chuyện đã tồn tại, không tạo lại");
+                        logger.warn("Cuộc trò chuyện đã tồn tại, không tạo lại");
                         return;
                     }
                     const conversation = await chatService.createConversation(type, name, memberIds);
@@ -412,7 +413,7 @@ export const useChatStore = create<ChatState>()(
                     get().setActiveConversation(conversation._id);
                     useSocketStore.getState().socket?.emit("join-conversation", conversation._id);
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi tạo cuộc trò chuyện mới", error);
+                    logger.error("Lỗi xảy ra khi tạo cuộc trò chuyện mới", error);
                 } finally {
                     set({ loading: false });
                 }
@@ -426,7 +427,7 @@ export const useChatStore = create<ChatState>()(
                     }
                     return conversation;
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi thêm thành viên vào nhóm", error);
+                    logger.error("Lỗi xảy ra khi thêm thành viên vào nhóm", error);
                     return undefined;
                 } finally {
                     set({ loading: false });
@@ -439,7 +440,7 @@ export const useChatStore = create<ChatState>()(
                     useSocketStore.getState().socket?.emit("leave-conversation", conversationId);
                     get().removeConversation(conversationId);
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi rời nhóm", error);
+                    logger.error("Lỗi xảy ra khi rời nhóm", error);
                 } finally {
                     set({ loading: false });
                 }
@@ -450,7 +451,7 @@ export const useChatStore = create<ChatState>()(
                     await chatService.deleteConversation(conversationId);
                     get().removeConversation(conversationId);
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi xóa cuộc hội thoại", error);
+                    logger.error("Lỗi xảy ra khi xóa cuộc hội thoại", error);
                     throw error;
                 } finally {
                     set({ loading: false });

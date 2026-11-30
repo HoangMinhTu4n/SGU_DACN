@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
 import { UserPlus } from "lucide-react";
@@ -49,7 +50,7 @@ export const AddFriendModal = () => {
                 setIsFound(false);
             }
         } catch (error) {
-            console.error("Lỗi khi tìm kiếm user:", error);
+            logger.error("Lỗi khi tìm kiếm user:", error);
             setIsFound(false);
         }
     });
@@ -62,7 +63,7 @@ export const AddFriendModal = () => {
 
             handleCancel();
         } catch (error) {
-            console.error("Lỗi khi thêm bạn:", error);
+            logger.error("Lỗi khi thêm bạn:", error);
             toast.error("Gửi lời mời kết bạn thất bại. Vui lòng thử lại.");
         }
     });
