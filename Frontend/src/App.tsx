@@ -1,14 +1,17 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { ChatPage } from './pages/ChatPage'
-import { SignInPage } from './pages/SignInPage'
-import { SignUpPage } from './pages/SignUpPage'
-import { CallWindowPage } from './pages/CallWindowPage'
+import { lazy } from 'react'
 import { Toaster } from 'sonner'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import { useThemeStore } from './stores/useThemeStore'
 import { useEffect } from 'react'
 import { useAuthStore } from './stores/useAuthStore'
 import { useSocketStore } from './stores/useSocketStore'
+
+// Tách bundle: cửa sổ gọi (~48KB) và emoji chỉ tải khi cần.
+const ChatPage = lazy(() => import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })));
+const SignInPage = lazy(() => import('./pages/SignInPage').then((m) => ({ default: m.SignInPage })));
+const SignUpPage = lazy(() => import('./pages/SignUpPage').then((m) => ({ default: m.SignUpPage })));
+const CallWindowPage = lazy(() => import('./pages/CallWindowPage').then((m) => ({ default: m.CallWindowPage })));
 
 function App() {
   const { isDarkMode, setTheme } = useThemeStore();
