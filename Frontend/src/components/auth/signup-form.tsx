@@ -92,7 +92,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"div">)
                 </div>
                 <div className="space-y-2">
                   <Label
-                    htmlFor="fistname"
+                    htmlFor="firstname"
                     className="block text-sm"
                   >
                     Tên
