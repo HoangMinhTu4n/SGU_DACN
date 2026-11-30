@@ -1,52 +1,74 @@
 import { useAuthStore } from "@/stores/useAuthStore";
-import axios from "axios";
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL,
     withCredentials: true,
 });
 
-// Thêm interceptor để tự động thêm accessToken vào header của mỗi request
+type RetriableRequest = InternalAxiosRequestConfig & { _retried?: boolean };
+
+const AUTH_ENDPOINTS = ["/auth/sign-in", "/auth/sign-up", "/auth/refresh"];
+
+// Nhiều request hết hạn cùng lúc chỉ được gọi /auth/refresh một lần.
+let refreshPromise: Promise<string> | null = null;
+
+const refreshAccessToken = (): Promise<string> => {
+    if (!refreshPromise) {
+        refreshPromise = api
+            .post("/auth/refresh")
+            .then((res) => {
+                const accessToken = res.data.accessToken as string;
+                useAuthStore.getState().setAccessToken(accessToken);
+                return accessToken;
+            })
+            .finally(() => {
+                refreshPromise = null;
+            });
+    }
+
+    return refreshPromise;
+};
+
 api.interceptors.request.use((config) => {
-    const {accessToken} = useAuthStore.getState(); // lấy accessToken từ Zustand store
+    const { accessToken } = useAuthStore.getState();
     if (accessToken) {
         config.headers.Authorization = `Bearer ${accessToken}`;
     }
     return config;
 });
 
-// Tự động gọi refresh token khi nhận được lỗi access token hết hạn
-api.interceptors.response.use(response => response, async error => {
-    const originalRequest = error.config;
+api.interceptors.response.use(
+    (response) => response,
+    async (error: AxiosError) => {
+        const originalRequest = error.config as RetriableRequest | undefined;
 
-    //Những api ko cần check
-    if(originalRequest.url?.includes("/auth/sign-in") ||
-        originalRequest.url?.includes("/auth/sign-up") ||
-        originalRequest.url?.includes("/auth/refresh")) {
-        return Promise.reject(error);
-    }
-
-    originalRequest._retryCount = originalRequest._retryCount || 0;
-
-    // Nếu lỗi là do access token hết hạn
-    if(error.response?.status === 403 && originalRequest._retryCount < 4) {
-        originalRequest._retryCount += 1; // tăng số lần thử lại
-        console.log("refresh", originalRequest._retryCount);
-        try {
-            const res = await api.post("/auth/refresh", {withCredentials: true});
-            const newAccessToken = res.data.accessToken;
-
-            useAuthStore.getState().setAccessToken(newAccessToken); // cập nhật accessToken mới vào Zustand store
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`; // cập nhật header của request gốc với accessToken mới
-            return api(originalRequest); // thử gửi lại request gốc
-
-        } catch (error) {
-            useAuthStore.getState().clearState(); // nếu refresh token cũng thất bại, xóa toàn bộ state (đăng xuất)
+        if (!originalRequest || !error.response || originalRequest._retried) {
             return Promise.reject(error);
         }
-    }
 
-    return Promise.reject(error);
-});
+        const url = originalRequest.url ?? "";
+        if (AUTH_ENDPOINTS.some((endpoint) => url.includes(endpoint))) {
+            return Promise.reject(error);
+        }
+
+        // 403 ở đây là access token hết hạn. Chỉ thử lại đúng 1 lần nên
+        // lỗi phân quyền thật cũng không tạo vòng lặp hay bắn hàng loạt refresh.
+        if (error.response.status !== 403) {
+            return Promise.reject(error);
+        }
+
+        originalRequest._retried = true;
+
+        try {
+            const accessToken = await refreshAccessToken();
+            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+            return api(originalRequest);
+        } catch (refreshError) {
+            useAuthStore.getState().clearState();
+            return Promise.reject(refreshError);
+        }
+    },
+);
 
 export default api;
