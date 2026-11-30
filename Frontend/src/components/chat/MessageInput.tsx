@@ -10,20 +10,7 @@ const EmojiPicker = lazy(() =>
 );
 import { useChatStore } from "@/stores/useChatStore";
 import { toast } from "sonner";
-
-const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const ALLOWED_FILE_TYPES = new Set([
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-    "video/mp4",
-    "video/webm",
-    "video/quicktime",
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-]);
+import { ALLOWED_FILE_TYPES, FILE_ACCEPT, MAX_FILE_SIZE } from "@/lib/constants";
 
 export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo: Conversation; canMessage?: boolean}) => {
     const {user} = useAuthStore();
@@ -134,7 +121,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
                 ref={fileInputRef}
                 type="file"
                 className="hidden"
-                accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.doc,.docx"
+                accept={FILE_ACCEPT}
                 onChange={handleFileChange}
             />
 
