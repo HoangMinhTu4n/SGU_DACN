@@ -15,9 +15,8 @@ export const ProfileCard = ({ user }: ProfileCardProps) => {
     const isOnline = onlineUsers.includes(user?._id || "") ? true : false;
     if(!user) return;
 
-    if(!user.bio){
-        user.bio = "Chưa có thông tin cá nhân nào được cập nhật.";
-    }
+    // Không mutate props/store: dùng biến local để hiển thị placeholder.
+    const bio = user.bio || "Chưa có thông tin cá nhân nào được cập nhật.";
     return (
         <Card className="overflow-hidden p-0 h-40 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500">
             <CardContent className="mt-10 pb-8 flex flex-col sm:flex-row items-center sm:items-end gap-6">
@@ -36,9 +35,9 @@ export const ProfileCard = ({ user }: ProfileCardProps) => {
                     <h1 className="text-2xl font-semibold tracking-tight text-white">
                         {user.displayName}
                     </h1>
-                    {user.bio && (
+                    {bio && (
                         <p className="text-white/70 text-sm mt-2 max-w-lg line-clamp-2">
-                            {user.bio}
+                            {bio}
                         </p>
                     )}
                     

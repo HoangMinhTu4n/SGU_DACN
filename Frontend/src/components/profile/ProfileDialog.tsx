@@ -5,7 +5,6 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import PersonalInfoForm   from "./PersonalInfoForm";
 import  PreferencesForm from "./PreferencesForm";
-import PrivacySettings from "./PrivacySettings";
 
 interface ProfileDialogProps {
     open: boolean;
@@ -54,7 +53,7 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                         </TabsList>
 
                         <TabsContent value="personal">
-                            <PersonalInfoForm userInfo={user} />
+                            <PersonalInfoForm key={user?._id ?? "new"} userInfo={user} />
                         </TabsContent>
 
                         <TabsContent value="preferences">
