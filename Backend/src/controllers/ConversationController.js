@@ -1,101 +1,139 @@
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import Participant from "../models/Participant.js";
-import {io} from "../socket/index.js";
+import User from "../models/User.js";
+import { io } from "../socket/index.js";
+import { sanitizeConversationForUser } from "../utils/messageHelper.js";
+import { getOrCreatePrivateConversation, privateConversationKey } from "../services/conversationService.js";
+import { isObjectId, parseLimit } from "../utils/validate.js";
+import { withMongoTransaction } from "../libs/transaction.js";
+
+const PUBLIC_USER_FIELDS = "displayName avatarUrl bio username";
+
+const parseCursor = (cursor) => {
+    if (!cursor || typeof cursor !== "string") {
+        return null;
+    }
+
+    const [datePart, id] = cursor.split("|");
+    const date = new Date(datePart);
+    if (Number.isNaN(date.getTime()) || !isObjectId(id)) {
+        return null;
+    }
+
+    return { date, id };
+};
+
+const getActiveParticipants = async (conversationId) => {
+    return Participant.find({ conversation: conversationId, deletedAt: null })
+        .populate({ path: "user", select: PUBLIC_USER_FIELDS });
+};
+
+const buildConversationData = async (conversation) => {
+    const participants = await getActiveParticipants(conversation._id);
+
+    await conversation.populate([
+        { path: "seenby", select: "displayName avatarUrl" },
+        { path: "lastMessage.senderId", select: "displayName avatarUrl" },
+    ]);
+
+    return {
+        ...conversation.toObject({ flattenMaps: true }),
+        participants,
+    };
+};
+
+const emitConversationToUser = (userId, event, payload) => {
+    io.to(userId.toString()).emit(event, payload);
+};
+
+const emitConversationToMembers = async (conversationId, event, buildPayload) => {
+    const members = await getActiveParticipants(conversationId);
+    members.forEach((member) => {
+        emitConversationToUser(member.user._id, event, buildPayload(member.user._id));
+    });
+};
 
 export const createConversation = async (req, res) => {
     try {
-        const {type, name, memberIds} = req.body;
+        const { type, name, memberIds } = req.body;
         const userId = req.user._id;
 
-        if(!type || (type === "group" && !name) || !memberIds || memberIds.length === 0 || !Array.isArray(memberIds)) {
+        if (!["private", "group"].includes(type) || !Array.isArray(memberIds) || memberIds.length === 0) {
             return res.status(400).json({ message: "Tên nhóm và danh sách thành viên là bắt buộc!" });
         }
 
+        if (type === "group" && !name) {
+            return res.status(400).json({ message: "Tên nhóm là bắt buộc!" });
+        }
+
+        const normalizedMemberIds = [...new Set(memberIds.map((id) => id?.toString?.() ?? String(id)))];
+        if (normalizedMemberIds.some((id) => !isObjectId(id) || id === userId.toString())) {
+            return res.status(400).json({ message: "Danh sách thành viên chứa ID không hợp lệ" });
+        }
+
         let conversation;
+        const recipientIds = normalizedMemberIds;
 
-        if(type === "private"){
-            const participantId = memberIds[0];
-            // Bước 1: Lấy tất cả ID cuộc hội thoại mà senderId tham gia
-            const senderConversationIds = await Participant.find({ user: userId }).distinct('conversation');
+        if (type === "private") {
+            if (normalizedMemberIds.length !== 1) {
+                return res.status(400).json({ message: "Cuộc hội thoại 1-1 cần đúng 1 thành viên" });
+            }
 
-            // Bước 2: Tìm trong các ID đó, có cái nào mà receiverId cũng tham gia và là private không
-            const match = await Participant.findOne({
-                conversation: { $in: senderConversationIds },
-                user: participantId
-            }).populate({
-                path: 'conversation',
-                match: { type: 'private' }
-            });
+            const key = privateConversationKey(userId, normalizedMemberIds[0]);
+            const existed = Boolean(await Conversation.exists({ key }));
+            conversation = await getOrCreatePrivateConversation(userId, normalizedMemberIds[0]);
 
-            conversation = match?.conversation;
-            if(!conversation) {
-                conversation =  new Conversation({
-                    type: 'private',
+            if (!existed) {
+                const conversationData = await buildConversationData(conversation);
+                emitConversationToUser(
+                    normalizedMemberIds[0],
+                    "new-group",
+                    sanitizeConversationForUser(conversationData, normalizedMemberIds[0]),
+                );
+            }
+        } else {
+            await withMongoTransaction(async (session) => {
+                const options = session ? { session } : {};
+                const created = await Conversation.create([{
+                    type: "group",
+                    group: { name: String(name).trim(), createdBy: userId },
                     lastMessageAt: new Date(),
-                });
+                }], options);
 
-                await Promise.all([
-                    Participant.create({ user: userId, conversation: conversation._id }),
-                    Participant.create({ user: participantId, conversation: conversation._id }),
-                ]);
+                conversation = created[0];
 
-                await conversation.save();
-            }
-        }
-
-        else if(type === "group") {
-            conversation = new Conversation({
-                type: 'group',
-                group: {
-                    name,
-                    createdBy: userId,
-                },
-                lastMessageAt: new Date(),
+                try {
+                    await Participant.insertMany([
+                        { user: userId, conversation: conversation._id },
+                        ...normalizedMemberIds.map((memberId) => ({
+                            user: memberId,
+                            conversation: conversation._id,
+                        })),
+                    ], options);
+                } catch (error) {
+                    // Rollback khi insert participant thất bại (tránh conversation mồ côi).
+                    await Conversation.deleteOne({ _id: conversation._id }, options);
+                    throw error;
+                }
             });
-            await Promise.all([
-                Participant.create({ user: userId, conversation: conversation._id }),
-                ...memberIds.map((memberId) => Participant.create({ user: memberId, conversation: conversation._id })),
-            ]);
 
-            await conversation.save();
-        }
-
-        else if(!conversation) {
-            return res.status(400).json({ message: "Loại cuộc hội thoại không hợp lệ!" });
-        }
-
-        const participants = await Participant.find({ conversation: conversation._id })
-            .populate({ path: 'user', select: 'displayName avatarUrl bio username email phone' });
-
-        await conversation.populate([
-            {
-                path: 'seenby',
-                select: 'displayName avatarUrl',
-            },
-            {
-                path: 'lastMessage.senderId',
-                select: 'displayName avatarUrl',
-            }
-        ]);
-
-        const conversationData = conversation.toObject({ flattenMaps: true });
-        conversationData.participants = participants;
-
-        if(type === "private") {
-            io.to(userId).emit("new-group", conversationData);
-            // io.to(memberIds[0]).emit("new-group", conversationData);
-        }
-
-        if(type === "group") {
-            memberIds.forEach((userId) => {
-                io.to(userId).emit("new-group", conversationData);
+            const conversationData = await buildConversationData(conversation);
+            recipientIds.forEach((memberId) => {
+                emitConversationToUser(
+                    memberId,
+                    "new-group",
+                    sanitizeConversationForUser(conversationData, memberId),
+                );
             });
         }
 
-        return res.status(201).json({ conversation: conversationData });
+        const conversationData = await buildConversationData(conversation);
+        return res.status(201).json({
+            conversation: sanitizeConversationForUser(conversationData, userId),
+        });
     } catch (error) {
-        console.error("Lỗi khi tạo cuộc hội thoại",error);
+        console.error("Lỗi khi tạo cuộc hội thoại", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -103,16 +141,15 @@ export const createConversation = async (req, res) => {
 export const getConversations = async (req, res) => {
     try {
         const userId = req.user._id;
-        // Lấy danh sách cuộc hội thoại user tham gia cùng dữ liệu liên quan
-        const participantDocs = await Participant.find({ user: userId })
-            .populate({
-                path: 'conversation',
-                populate: [
-                    { path: 'lastMessage.senderId', select: 'displayName avatarUrl' },
-                    { path: 'seenby', select: 'displayName avatarUrl' },
-                ],
-            })
-            .sort({ 'conversation.lastMessageAt': -1, 'conversation.createdAt': -1 });
+
+        const participantDocs = await Participant.find({ user: userId }).populate({
+            path: "conversation",
+            match: { deletedAt: null },
+            populate: [
+                { path: "lastMessage.senderId", select: "displayName avatarUrl" },
+                { path: "seenby", select: "displayName avatarUrl" },
+            ],
+        });
 
         const conversationIds = participantDocs
             .map((doc) => doc.conversation?._id)
@@ -120,8 +157,10 @@ export const getConversations = async (req, res) => {
 
         const participantsByConversation = new Map();
         if (conversationIds.length > 0) {
-            const participants = await Participant.find({ conversation: { $in: conversationIds } })
-                .populate({ path: 'user', select: 'displayName avatarUrl bio username email phone' });
+            const participants = await Participant.find({
+                conversation: { $in: conversationIds },
+                deletedAt: null,
+            }).populate({ path: "user", select: PUBLIC_USER_FIELDS });
 
             participants.forEach((participant) => {
                 const key = participant.conversation.toString();
@@ -133,30 +172,31 @@ export const getConversations = async (req, res) => {
         }
 
         const formatted = participantDocs
-            .filter((doc) => Boolean(doc.conversation))
+            .filter((doc) => Boolean(doc.conversation) && !doc.conversation.deletedAt)
             .map((doc) => {
                 const conversation = doc.conversation;
                 const deletedAt = doc.deletedAt ? new Date(doc.deletedAt) : null;
 
                 if (
                     deletedAt &&
-                    (!conversation.lastMessageAt ||
-                        new Date(conversation.lastMessageAt) <= deletedAt)
+                    (!conversation.lastMessageAt || new Date(conversation.lastMessageAt) <= deletedAt)
                 ) {
                     return null;
                 }
+
                 const key = conversation._id.toString();
-                const participants = participantsByConversation.get(key) || [];
-
-                // Chuyển đổi conversation sang object thuần túy
-                const convObj = conversation.toObject({ flattenMaps: true });
-
-                return {
-                    ...convObj,
-                    participants,
+                const convObj = {
+                    ...conversation.toObject({ flattenMaps: true }),
+                    participants: participantsByConversation.get(key) || [],
                 };
+
+                return sanitizeConversationForUser(convObj, userId);
             })
-            .filter(Boolean);
+            .filter(Boolean)
+            .sort((a, b) => {
+                const byLastMessage = new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0);
+                return byLastMessage || new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+            });
 
         return res.status(200).json({ conversations: formatted });
     } catch (error) {
@@ -167,9 +207,15 @@ export const getConversations = async (req, res) => {
 
 export const getMessages = async (req, res) => {
     try {
-        const {conversationId} = req.params;
-        const {limit = 50, cursor} = req.query;
+        const { conversationId } = req.params;
         const userId = req.user._id;
+
+        if (!isObjectId(conversationId)) {
+            return res.status(400).json({ message: "conversationId không hợp lệ" });
+        }
+
+        const limit = parseLimit(req.query.limit, 50, { min: 1, max: 100 });
+        const cursor = parseCursor(req.query.cursor);
 
         const participant = await Participant.findOne({ conversation: conversationId, user: userId })
             .select("deletedAt");
@@ -181,30 +227,29 @@ export const getMessages = async (req, res) => {
         const query = { conversationId };
 
         if (participant.deletedAt) {
-            query.createdAt = {
-                $gt: new Date(participant.deletedAt),
-            };
+            query.createdAt = { $gt: new Date(participant.deletedAt) };
         }
 
         if (cursor) {
-            query.createdAt = {
-                ...(query.createdAt ?? {}),
-                $lt: new Date(cursor),
-            };
+            // Cursor compound: không bỏ sót tin có cùng createdAt.
+            query.$or = [
+                { createdAt: { $lt: cursor.date } },
+                { createdAt: cursor.date, _id: { $lt: cursor.id } },
+            ];
         }
 
-        let messages = await Message.find(query).sort({ createdAt: -1 }).limit(Number(limit) + 1);
+        let messages = await Message.find(query)
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit + 1);
 
         let nextCursor = null;
-
-        if (messages.length > Number(limit)) {
+        if (messages.length > limit) {
             const nextMessage = messages[messages.length - 1];
-            nextCursor = nextMessage.createdAt.toISOString();
+            nextCursor = `${nextMessage.createdAt.toISOString()}|${nextMessage._id.toString()}`;
             messages.pop();
         }
 
         messages = messages.reverse();
-
         return res.status(200).json({ messages, nextCursor });
     } catch (error) {
         console.error("Lỗi khi lấy tin nhắn", error);
@@ -216,6 +261,10 @@ export const deleteConversationForMe = async (req, res) => {
     try {
         const { conversationId } = req.params;
         const userId = req.user._id;
+
+        if (!isObjectId(conversationId)) {
+            return res.status(400).json({ message: "conversationId không hợp lệ" });
+        }
 
         const participant = await Participant.findOne({ conversation: conversationId, user: userId });
         if (!participant) {
@@ -232,7 +281,7 @@ export const deleteConversationForMe = async (req, res) => {
                 $pull: { seenby: userId },
                 $set: { [`unreadCount.${userId}`]: 0 },
             },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         return res.status(200).json({ conversationId, deletedAt });
@@ -242,58 +291,65 @@ export const deleteConversationForMe = async (req, res) => {
     }
 };
 
-export const getUserConversationsForSocketIO = async (userId) => {
-    try {
-        const conversations = await Participant.find({ user: userId },{ conversation: 1});
-        return conversations.map((c) => c.conversation.toString());
-    } catch (error) {
-        console.error("Lỗi khi lấy danh sách cuộc hội thoại cho socket", error);
-        return []; 
-    }
-};
-
 export const markAsSeen = async (req, res) => {
     try {
-        const {conversationId} = req.params;
+        const { conversationId } = req.params;
         const userId = req.user._id.toString();
 
-        const conversation = await Conversation.findById(conversationId).lean();
+        if (!isObjectId(conversationId)) {
+            return res.status(400).json({ message: "conversationId không hợp lệ" });
+        }
 
-        if(!conversation) {
+        const isMember = await Participant.exists({
+            conversation: conversationId,
+            user: userId,
+            deletedAt: null,
+        });
+        if (!isMember) {
+            return res.status(403).json({ message: "Bạn không có quyền với cuộc hội thoại này" });
+        }
+
+        const conversation = await Conversation.findOne({ _id: conversationId, deletedAt: null }).lean();
+        if (!conversation) {
             return res.status(404).json({ message: "Cuộc hội thoại không tồn tại" });
         }
-        
+
         const last = conversation.lastMessage;
-        if(!last){
+        if (!last) {
             return res.status(200).json({ message: "Không có tin nhắn nào để đánh dấu đã xem" });
         }
 
-        if(last.senderId.toString() === userId) {
+        if (last.senderId?.toString() === userId) {
             return res.status(200).json({ message: "Bạn không thể đánh dấu tin nhắn của chính mình là đã xem" });
         }
 
         const updated = await Conversation.findByIdAndUpdate(conversationId, {
             $addToSet: { seenby: userId },
             $set: { [`unreadCount.${userId}`]: 0 },
-        }, { new: true });
+        }, { returnDocument: "after" });
 
-        io.to(conversationId).emit("read-message", {
-            conversation: updated,
-            lastMessage: {
-                _id: updated?.lastMessage._id,
-                content: updated?.lastMessage.content,
-                createdAt: updated?.lastMessage.createdAt,
-                senderId: updated?.lastMessage.senderId,
-            }
-        });
+        const lastMessage = {
+            _id: updated?.lastMessage?._id,
+            content: updated?.lastMessage?.content,
+            createdAt: updated?.lastMessage?.createdAt,
+            senderId: updated?.lastMessage?.senderId,
+        };
 
-        return res.status(200).json({ message: "Đã đánh dấu tin nhắn là đã xem",
+        // Chỉ thông báo cho người gửi tin cuối cùng, kèm unreadCount của chính họ.
+        if (last.senderId) {
+            emitConversationToUser(last.senderId, "read-message", {
+                conversation: sanitizeConversationForUser(updated, last.senderId),
+                lastMessage,
+            });
+        }
+
+        return res.status(200).json({
+            message: "Đã đánh dấu tin nhắn là đã xem",
             seenby: updated?.seenby || [],
-            myUnreadCount: updated?.unreadCount?.[userId] || 0,
-         });
-
+            myUnreadCount: updated?.unreadCount?.get?.(userId) ?? updated?.unreadCount?.[userId] ?? 0,
+        });
     } catch (error) {
-        console.error("Lỗi khi đánh dấu tin nhắn là đã xem", error);
+        console.error("Lỗi khi đánh dấu tin nhắn đã xem", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -304,67 +360,85 @@ export const addGroupMembers = async (req, res) => {
         const { memberIds } = req.body;
         const userId = req.user._id;
 
-        if (!Array.isArray(memberIds) || memberIds.length === 0) {
+        if (!isObjectId(conversationId) || !Array.isArray(memberIds) || memberIds.length === 0) {
             return res.status(400).json({ message: "Danh sách thành viên là bắt buộc" });
         }
 
-        const conversation = await Conversation.findById(conversationId);
+        const uniqueMemberIds = [...new Set(memberIds.map((id) => id?.toString?.() ?? String(id)))];
+        if (uniqueMemberIds.some((id) => !isObjectId(id) || id === userId.toString())) {
+            return res.status(400).json({ message: "Danh sách thành viên chứa ID không hợp lệ" });
+        }
+
+        const conversation = await Conversation.findOne({ _id: conversationId, deletedAt: null });
         if (!conversation || conversation.type !== "group") {
             return res.status(404).json({ message: "Cuộc hội thoại nhóm không tồn tại" });
         }
 
-        const requester = await Participant.findOne({ conversation: conversationId, user: userId });
+        const requester = await Participant.findOne({
+            conversation: conversationId,
+            user: userId,
+            deletedAt: null,
+        });
         if (!requester) {
             return res.status(403).json({ message: "Bạn không phải là thành viên của nhóm" });
         }
 
-        const uniqueMemberIds = Array.from(new Set(memberIds.map((id) => id.toString())));
+        const isAdmin = requester.role === "admin" || conversation.group?.createdBy?.toString() === userId.toString();
+        if (process.env.GROUP_ADMIN_ONLY === "true" && !isAdmin) {
+            return res.status(403).json({ message: "Chỉ quản trị viên nhóm được thêm thành viên" });
+        }
+
+        const blocked = await Block.exists({
+            $or: uniqueMemberIds.flatMap((id) => [
+                { blocker: userId, blocked: id },
+                { blocker: id, blocked: userId },
+            ]),
+        });
+        if (blocked) {
+            return res.status(403).json({ message: "Không thể thêm người đã chặn hoặc bị chặn vào nhóm" });
+        }
+
+        const existingUsers = await User.find({ _id: { $in: uniqueMemberIds }, status: "active" })
+            .select("_id");
+        if (existingUsers.length !== uniqueMemberIds.length) {
+            return res.status(400).json({ message: "Có thành viên không tồn tại hoặc không hoạt động" });
+        }
+
         const existingParticipants = await Participant.find({
             conversation: conversationId,
             user: { $in: uniqueMemberIds },
         }).select("user");
+        const existingIds = new Set(existingParticipants.map((item) => item.user.toString()));
+        const newMemberIds = uniqueMemberIds.filter((id) => !existingIds.has(id));
 
-        const existingIds = new Set(existingParticipants.map((p) => p.user.toString()));
-        const newMemberIds = uniqueMemberIds.filter(
-            (id) => !existingIds.has(id) && id.toString() !== userId.toString()
+        if (newMemberIds.length > 0) {
+            await Participant.insertMany(newMemberIds.map((memberId) => ({
+                user: memberId,
+                conversation: conversationId,
+            })));
+        }
+
+        // Kích hoạt lại thành viên từng xóa mềm (bao gồm cả người trong existingIds).
+        await Participant.updateMany(
+            { conversation: conversationId, user: { $in: uniqueMemberIds } },
+            { $set: { deletedAt: null } },
         );
 
-        if (newMemberIds.length > 0) {
-            await Promise.all(
-                newMemberIds.map((memberId) =>
-                    Participant.create({ user: memberId, conversation: conversationId })
-                )
+        const conversationData = await buildConversationData(conversation);
+        newMemberIds.forEach((memberId) => {
+            emitConversationToUser(
+                memberId,
+                "new-group",
+                sanitizeConversationForUser(conversationData, memberId),
             );
-        }
+        });
 
-        const participants = await Participant.find({ conversation: conversationId })
-            .populate({ path: "user", select: "displayName avatarUrl bio username email phone" });
-
-        await conversation.populate([
-            {
-                path: "seenby",
-                select: "displayName avatarUrl",
-            },
-            {
-                path: "lastMessage.senderId",
-                select: "displayName avatarUrl",
-            }
-        ]);
-
-        const conversationData = conversation.toObject({ flattenMaps: true });
-        conversationData.participants = participants;
-
-        if (newMemberIds.length > 0) {
-            newMemberIds.forEach((id) => {
-                io.to(id).emit("new-group", conversationData);
-            });
-        }
-
-        io.to(conversationId).emit("group-members-updated", conversationData);
+        await emitConversationToMembers(conversationId, "group-members-updated", (memberId) =>
+            sanitizeConversationForUser(conversationData, memberId));
 
         return res.status(200).json({
             message: newMemberIds.length > 0 ? "Đã thêm thành viên vào nhóm" : "Không có thành viên mới",
-            conversation: conversationData,
+            conversation: sanitizeConversationForUser(conversationData, userId),
             addedMemberIds: newMemberIds,
         });
     } catch (error) {
@@ -378,80 +452,74 @@ export const leaveGroup = async (req, res) => {
         const { conversationId } = req.params;
         const userId = req.user._id;
 
-        const conversation = await Conversation.findById(conversationId);
+        if (!isObjectId(conversationId)) {
+            return res.status(400).json({ message: "conversationId không hợp lệ" });
+        }
+
+        const conversation = await Conversation.findOne({ _id: conversationId, deletedAt: null });
         if (!conversation || conversation.type !== "group") {
             return res.status(404).json({ message: "Cuộc hội thoại nhóm không tồn tại" });
         }
 
-        const participant = await Participant.findOne({ conversation: conversationId, user: userId });
+        const participant = await Participant.findOne({
+            conversation: conversationId,
+            user: userId,
+            deletedAt: null,
+        });
         if (!participant) {
             return res.status(403).json({ message: "Bạn không phải là thành viên của nhóm" });
         }
 
         await Participant.deleteOne({ _id: participant._id });
+        const remaining = await Participant.find({
+            conversation: conversationId,
+            deletedAt: null,
+        });
 
-        const remainingCount = await Participant.countDocuments({ conversation: conversationId });
-
-        if (remainingCount <= 1) {
-            const remainingParticipant = await Participant.findOne({ conversation: conversationId }).select("user");
-            await Promise.all([
-                Message.deleteMany({ conversationId }),
-                Participant.deleteMany({ conversation: conversationId }),
-                Conversation.findByIdAndDelete(conversationId),
-            ]);
+        if (remaining.length <= 1) {
+            const deletedAt = new Date();
+            await Conversation.findByIdAndUpdate(conversationId, { $set: { deletedAt } });
+            await Participant.updateMany({ conversation: conversationId }, { $set: { deletedAt } });
 
             io.to(conversationId).emit("group-deleted", { conversationId });
-            if (remainingParticipant?.user) {
-                io.to(remainingParticipant.user.toString()).emit("group-deleted", { conversationId });
-            }
-            io.to(userId.toString()).emit("group-left", { conversationId });
+            remaining.forEach((item) => {
+                emitConversationToUser(item.user, "group-deleted", { conversationId });
+            });
+            emitConversationToUser(userId, "group-left", { conversationId });
 
-            return res.status(200).json({ message: "Nhóm đã bị giải tán", deleted: true, conversationId });
+            // Giữ lại message để phục vụ audit/khôi phục thay vì xóa cứng.
+            return res.status(200).json({
+                message: "Nhóm đã bị giải tán",
+                deleted: true,
+                conversationId,
+            });
         }
 
-        let updatedConversation = await Conversation.findByIdAndUpdate(
-            conversationId,
-            {
-                $pull: { seenby: userId },
-                $unset: { [`unreadCount.${userId}`]: "" },
-            },
-            { new: true }
-        );
+        const updates = {
+            $pull: { seenby: userId },
+            $unset: { [`unreadCount.${userId}`]: "" },
+        };
 
         if (conversation.group?.createdBy?.toString() === userId.toString()) {
-            const newestParticipant = await Participant.find({ conversation: conversationId })
-                .sort({ createdAt: -1 })
-                .limit(1);
+            const nextOwner = [...remaining].sort(
+                (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+            )[0];
 
-            const nextOwnerId = newestParticipant[0]?.user;
-            if (nextOwnerId) {
-                updatedConversation = await Conversation.findByIdAndUpdate(
-                    conversationId,
-                    { "group.createdBy": nextOwnerId },
-                    { new: true }
+            if (nextOwner) {
+                updates.$set = { "group.createdBy": nextOwner.user };
+                await Participant.updateOne(
+                    { _id: nextOwner._id },
+                    { $set: { role: "admin" } },
                 );
             }
         }
 
-        const participants = await Participant.find({ conversation: conversationId })
-            .populate({ path: "user", select: "displayName avatarUrl bio username email phone" });
+        const updatedConversation = await Conversation.findByIdAndUpdate(conversationId, updates, { returnDocument: "after" });
+        const conversationData = await buildConversationData(updatedConversation);
 
-        await updatedConversation.populate([
-            {
-                path: "seenby",
-                select: "displayName avatarUrl",
-            },
-            {
-                path: "lastMessage.senderId",
-                select: "displayName avatarUrl",
-            }
-        ]);
-
-        const conversationData = updatedConversation.toObject({ flattenMaps: true });
-        conversationData.participants = participants;
-
-        io.to(conversationId).emit("group-members-updated", conversationData);
-        io.to(userId.toString()).emit("group-left", { conversationId });
+        await emitConversationToMembers(conversationId, "group-members-updated", (memberId) =>
+            sanitizeConversationForUser(conversationData, memberId));
+        emitConversationToUser(userId, "group-left", { conversationId });
 
         return res.status(200).json({
             message: "Đã rời nhóm",

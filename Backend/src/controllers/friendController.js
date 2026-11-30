@@ -3,17 +3,18 @@ import Friend from '../models/Friend.js';
 import FriendRequest from '../models/FriendRequest.js';
 import Block from '../models/Block.js';
 import { io } from '../socket/index.js';
+import { isObjectId } from '../utils/validate.js';
 
 export const sendFriendRequest = async (req, res) => {
     try {
-        console.log(req.body);
         const { to, message } = req.body;
         const from = req.user._id; // Lấy ID người gửi từ token đã xác thực
-        if (from === to) {
+
+        if (!isObjectId(to) || from.toString() === to.toString()) {
             return res.status(400).json({ message: "Không thể gửi yêu cầu kết bạn cho chính mình" });
         }
 
-        const userExists = await User.exists({ _id: to });
+        const userExists = await User.exists({ _id: to, status: "active" });
         if (!userExists) {
             return res.status(404).json({ message: "Người dùng không tồn tại" });
         }
@@ -26,15 +27,25 @@ export const sendFriendRequest = async (req, res) => {
         }
 
         // Kiểm tra xem đã là bạn bè hoặc đã có yêu cầu kết bạn nào giữa hai người chưa
-        const [alreadyFriends, existingRequest ] = await Promise.all([
+        const [alreadyFriends, existingRequest, isBlocked] = await Promise.all([
             Friend.findOne({userA, userB}), // Kiểm tra nếu đã là bạn bè
             FriendRequest.findOne({ // Kiểm tra nếu đã có yêu cầu kết bạn nào giữa hai người
                 $or: [ // Kiểm tra cả hai hướng của yêu cầu kết bạn
                     {from, to}, // Yêu cầu từ người gửi đến người nhận
                     {from: to, to: from} // Yêu cầu từ người nhận đến người gửi (trường hợp người nhận đã gửi yêu cầu trước đó)
                 ]
-             })
+             }),
+             Block.exists({
+                $or: [
+                    { blocker: from, blocked: to },
+                    { blocker: to, blocked: from },
+                ],
+             }),
         ]);
+
+        if (isBlocked) {
+            return res.status(403).json({ message: "Không thể gửi lời mời cho người đã chặn hoặc bị chặn" });
+        }
 
         if (alreadyFriends) {
             return res.status(400).json({ message: "Hai người đã là bạn bè" });
@@ -52,6 +63,9 @@ export const sendFriendRequest = async (req, res) => {
         io.to(to.toString()).emit("new-friend-request", receiver);
         return res.status(201).json({ message: "Yêu cầu kết bạn đã được gửi", sent });
     } catch (error) {
+        if (error?.code === 11000) {
+            return res.status(409).json({ message: "Đã tồn tại yêu cầu kết bạn giữa hai người" });
+        }
         console.error("Lỗi khi gửi yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
@@ -63,6 +77,10 @@ export const acceptFriendRequest = async (req, res) => {
         // console.log("Request ID:", requestId);
         const userId = req.user._id; // Lấy ID người nhận từ token đã xác thực
 
+        if (!isObjectId(requestId)) {
+            return res.status(400).json({ message: "requestId không hợp lệ" });
+        }
+
         const request = await FriendRequest.findById(requestId);
 
         if (!request) {
@@ -71,6 +89,22 @@ export const acceptFriendRequest = async (req, res) => {
 
         if (request.to.toString() !== userId.toString()) {
             return res.status(403).json({ message: "Bạn không có quyền chấp nhận yêu cầu này" });
+        }
+
+        const [userA, userB] = [request.from.toString(), request.to.toString()].sort();
+        if (await Block.exists({
+            $or: [
+                { blocker: userA, blocked: userB },
+                { blocker: userB, blocked: userA },
+            ],
+        })) {
+            await FriendRequest.findByIdAndDelete(requestId);
+            return res.status(403).json({ message: "Không thể kết bạn với người đã chặn hoặc bị chặn" });
+        }
+        const alreadyFriends = await Friend.exists({ userA, userB });
+        if (alreadyFriends) {
+            await FriendRequest.findByIdAndDelete(requestId);
+            return res.status(200).json({ message: "Hai người đã là bạn bè" });
         }
 
         await Friend.create({
@@ -92,12 +126,16 @@ export const acceptFriendRequest = async (req, res) => {
         if (toUser?._id) {
             io.to(request.from.toString()).emit("friend:accepted", { friend: toUser });
         }
-        return res.status(200).json({ message: "Yêu cầu kết bạn đã được chấp nhận",
-            newFriend: {
-                _id: from?._id,
-                displayName: from?.displayName,
-                avatarUrl: from?.avatarUrl
-            },
+        const requestAcceptedBy = {
+            _id: from?._id,
+            displayName: from?.displayName,
+            avatarUrl: from?.avatarUrl,
+        };
+
+        return res.status(200).json({
+            message: "Yêu cầu kết bạn đã được chấp nhận",
+            newFriend: requestAcceptedBy,
+            requestAcceptedBy,
         });
     } catch (error) {
         console.error("Lỗi khi chấp nhận yêu cầu kết bạn", error);
@@ -110,6 +148,10 @@ export const rejectFriendRequest = async (req, res) => {
         const { requestId } = req.params;
         const userId = req.user._id; // Lấy ID người nhận từ token đã xác thực
 
+        if (!isObjectId(requestId)) {
+            return res.status(400).json({ message: "requestId không hợp lệ" });
+        }
+
         const request = await FriendRequest.findById(requestId);
         if(!request) {
             return res.status(404).json({ message: "Yêu cầu kết bạn không tồn tại" });
@@ -120,7 +162,7 @@ export const rejectFriendRequest = async (req, res) => {
         }
 
         await FriendRequest.findByIdAndDelete(requestId);
-        return res.status(204).json({ message: "Yêu cầu kết bạn đã được từ chối" });
+        return res.status(200).json({ message: "Yêu cầu kết bạn đã được từ chối" });
     } catch (error) {
         console.error("Lỗi khi từ chối yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
@@ -131,6 +173,10 @@ export const cancelFriendRequest = async (req, res) => {
     try {
         const { requestId } = req.params;
         const userId = req.user._id; // Lấy ID người gửi từ token đã xác thực
+
+        if (!isObjectId(requestId)) {
+            return res.status(400).json({ message: "requestId không hợp lệ" });
+        }
 
         const request = await FriendRequest.findById(requestId);
         if (!request) {
@@ -143,7 +189,7 @@ export const cancelFriendRequest = async (req, res) => {
 
         await FriendRequest.findByIdAndDelete(requestId);
         io.to(request.to.toString()).emit("cancel-friend-request", { requestId });
-        return res.status(204).json({ message: "Yêu cầu kết bạn đã được hủy" });
+        return res.status(200).json({ message: "Yêu cầu kết bạn đã được hủy" });
     } catch (error) {
         console.error("Lỗi khi hủy yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
@@ -198,8 +244,8 @@ export const removeFriend = async (req, res) => {
         const userId = req.user._id.toString();
         const { friendId } = req.params;
 
-        if (!friendId) {
-            return res.status(400).json({ message: "Thiếu thông tin người dùng cần hủy kết bạn" });
+        if (!isObjectId(friendId)) {
+            return res.status(400).json({ message: "friendId không hợp lệ" });
         }
 
         if (userId === friendId) {
@@ -227,19 +273,27 @@ export const blockUser = async (req, res) => {
         const userId = req.user._id.toString();
         const { friendId } = req.params;
 
-        if (!friendId) {
-            return res.status(400).json({ message: "Thiếu thông tin người dùng cần chặn" });
-        }
-
-        if (userId === friendId) {
-            return res.status(400).json({ message: "Không thể chặn chính mình" });
+        if (!isObjectId(friendId) || userId === friendId) {
+            return res.status(400).json({ message: "Không thể chặn chính mình hoặc ID không hợp lệ" });
         }
 
         await Block.findOneAndUpdate(
             { blocker: userId, blocked: friendId },
             { blocker: userId, blocked: friendId },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: "after" }
         );
+
+        // Chặn thì xóa quan hệ bạn bè và lời mời đang dở giữa hai người.
+        const [userA, userB] = [userId, friendId].sort();
+        await Friend.deleteOne({ userA, userB });
+
+        // Xóa luôn lời mời đang dở giữa hai người.
+        await FriendRequest.deleteMany({
+            $or: [
+                { from: userId, to: friendId },
+                { from: friendId, to: userId },
+            ],
+        });
 
         io.to(friendId).emit("friend:blocked", { blockerId: userId, blockedId: friendId });
         io.to(userId).emit("friend:blocked", { blockerId: userId, blockedId: friendId });
@@ -256,8 +310,8 @@ export const unblockUser = async (req, res) => {
         const userId = req.user._id.toString();
         const { friendId } = req.params;
 
-        if (!friendId) {
-            return res.status(400).json({ message: "Thiếu thông tin người dùng cần bỏ chặn" });
+        if (!isObjectId(friendId)) {
+            return res.status(400).json({ message: "friendId không hợp lệ" });
         }
 
         await Block.findOneAndDelete({ blocker: userId, blocked: friendId });

@@ -15,7 +15,7 @@ const groupSchema = new mongoose.Schema({
 });
 
 const lastMessageSchema = new mongoose.Schema({
-    _id: {type: String},
+    _id: { type: mongoose.Schema.Types.ObjectId },
     content: {
         type: String,
         default: null,
@@ -36,6 +36,9 @@ const conversationSchema = new mongoose.Schema({
         enum: ["private", "group"],
         required: true,
     },
+    // Khóa deterministic của cặp user cho chat 1-1: `${minId}:${maxId}`.
+    key: { type: String },
+    deletedAt: { type: Date, default: null },
     group: {
         type: groupSchema,
     },
@@ -61,7 +64,8 @@ const conversationSchema = new mongoose.Schema({
     timestamps: true,
 });
 
-conversationSchema.index({lastMessageAt: -1});
+conversationSchema.index({ lastMessageAt: -1 });
+conversationSchema.index({ key: 1 }, { unique: true, sparse: true });
 
 const Conversation = mongoose.model("Conversation", conversationSchema);
 export default Conversation;
