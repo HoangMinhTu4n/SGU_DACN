@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useAuthStore } from "@/stores/useAuthStore";
 import type { Conversation } from "@/types/chat";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
                 await sendGroupMessage(selectedConvo._id, currValue);
             }
         } catch (error) {
-            console.error("Gửi tin nhắn thất bại", error);
+            logger.error("Gửi tin nhắn thất bại", error);
             toast.error("Gửi tin nhắn thất bại. Vui lòng thử lại.");
         }
     }
@@ -88,7 +89,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
             setValue("");
             toast.success("Đã gửi file");
         } catch (error) {
-            console.error("Gửi file thất bại", error);
+            logger.error("Gửi file thất bại", error);
             toast.error("Gửi file thất bại. Vui lòng thử lại.");
         } finally {
             if(fileInputRef.current){

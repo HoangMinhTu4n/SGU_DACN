@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { logger } from "@/lib/logger";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { callService } from "@/services/callService";
 import type { Call } from "@/types/call";
@@ -301,7 +302,7 @@ export const useCallSession = () => {
             sentCallMessageRef.current.add(currentCall._id);
             callMessageSendStateRef.current[currentCall._id] = "sent";
         } catch (error) {
-            console.error("Không thể gửi tin nhắn cuộc gọi", error);
+            logger.error("Không thể gửi tin nhắn cuộc gọi", error);
             delete callMessageSendStateRef.current[currentCall._id];
         }
     };
@@ -392,7 +393,7 @@ export const useCallSession = () => {
             try {
                 await pc.addIceCandidate(new RTCIceCandidate(candidate));
             } catch (err) {
-                console.error("Không thể áp dụng queued ICE candidate", err);
+                logger.error("Không thể áp dụng queued ICE candidate", err);
             }
         }
     };
@@ -408,12 +409,12 @@ export const useCallSession = () => {
             try {
                 stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
             } catch (err) {
-                console.warn("Không thể truy cập camera, fallback sang audio-only", err);
+                logger.warn("Không thể truy cập camera, fallback sang audio-only", err);
                 try {
                     stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
                     setInfoMessage("Không thể truy cập camera. Đã tham gia với camera đang tắt.");
                 } catch (fallbackErr) {
-                    console.warn("Không thể truy cập audio sau khi fallback", fallbackErr);
+                    logger.warn("Không thể truy cập audio sau khi fallback", fallbackErr);
                     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
                     setInfoMessage("Không thể truy cập micro. Đã tham gia với micro đang tắt.");
                 }
@@ -561,7 +562,7 @@ export const useCallSession = () => {
             setTrackEnabled("audio", next);
             sendMediaState(next, isCameraOn);
         } catch (err) {
-            console.error("Không thể bật micro", err);
+            logger.error("Không thể bật micro", err);
             setInfoMessage("Không thể bật micro. Vui lòng kiểm tra quyền thiết bị.");
         }
     };
@@ -577,7 +578,7 @@ export const useCallSession = () => {
             updateLocalVideoElement();
             sendMediaState(isMicOn, next);
         } catch (err) {
-            console.error("Không thể bật camera", err);
+            logger.error("Không thể bật camera", err);
             setIsCameraOn(false);
             setTrackEnabled("video", false);
             updateLocalVideoElement();
@@ -655,7 +656,7 @@ export const useCallSession = () => {
                     setCall(res.call);
                 }
             } catch (err) {
-                console.error("Không thể khởi tạo cuộc gọi", err);
+                logger.error("Không thể khởi tạo cuộc gọi", err);
                 if (isMounted) {
                     setError("Không thể khởi tạo cuộc gọi. Vui lòng thử lại.");
                 }
@@ -694,7 +695,7 @@ export const useCallSession = () => {
                 const localState = syncLocalMediaState(stream);
                 sendMediaState(localState.micOn, localState.cameraOn);
             } catch (err) {
-                console.error("Không thể truy cập thiết bị media", err);
+                logger.error("Không thể truy cập thiết bị media", err);
                 setError("Không thể truy cập micro/camera.");
             }
         };
@@ -743,7 +744,7 @@ export const useCallSession = () => {
                     data: offer,
                 });
             } catch (err) {
-                console.error("Không thể tạo/gửi offer", err);
+                logger.error("Không thể tạo/gửi offer", err);
                 isMakingOfferRef.current = false;
             }
         };
@@ -849,7 +850,7 @@ export const useCallSession = () => {
                 setInfoMessage(null);
                 await maybeCreateOffer();
             } catch (err) {
-                console.error("Không thể cập nhật trạng thái cuộc gọi", err);
+                logger.error("Không thể cập nhật trạng thái cuộc gọi", err);
             }
         };
 
@@ -861,7 +862,7 @@ export const useCallSession = () => {
                 const res = await callService.getCallDetail(callId);
                 setCall(res.call);
             } catch (err) {
-                console.error("Không thể cập nhật trạng thái từ chối", err);
+                logger.error("Không thể cập nhật trạng thái từ chối", err);
             } finally {
                 setInfoMessage("Cuộc gọi đã bị từ chối.");
             }
@@ -876,7 +877,7 @@ export const useCallSession = () => {
                 setCall(res.call);
                 await sendCallSummaryMessage(res.call);
             } catch (err) {
-                console.error("Không thể cập nhật trạng thái kết thúc", err);
+                logger.error("Không thể cập nhật trạng thái kết thúc", err);
             } finally {
                 setInfoMessage("Cuộc gọi đã kết thúc.");
             }
@@ -890,7 +891,7 @@ export const useCallSession = () => {
                 const res = await callService.getCallDetail(callId);
                 setCall(res.call);
             } catch (err) {
-                console.error("Không thể cập nhật trạng thái rời cuộc gọi", err);
+                logger.error("Không thể cập nhật trạng thái rời cuộc gọi", err);
             }
         };
 
@@ -930,7 +931,7 @@ export const useCallSession = () => {
                 await callService.leaveCall(call._id);
             }
         } catch (err) {
-            console.error("Không thể rời/kết thúc cuộc gọi", err);
+            logger.error("Không thể rời/kết thúc cuộc gọi", err);
         } finally {
             window.close();
         }
@@ -945,7 +946,7 @@ export const useCallSession = () => {
             const res = await callService.joinCall(callIdParam);
             setCall(res.call);
         } catch (err) {
-            console.error("Không thể tham gia cuộc gọi", err);
+            logger.error("Không thể tham gia cuộc gọi", err);
             setError("Không thể tham gia cuộc gọi. Vui lòng thử lại.");
         }
     };
@@ -959,7 +960,7 @@ export const useCallSession = () => {
         try {
             await callService.rejectCall(callIdParam);
         } catch (err) {
-            console.error("Không thể từ chối cuộc gọi", err);
+            logger.error("Không thể từ chối cuộc gọi", err);
         } finally {
             window.close();
         }

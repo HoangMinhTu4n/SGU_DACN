@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useChatStore } from "@/stores/useChatStore";
 import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
 import { ChatWindowSkeleton } from "../skeleton/ChatWindowSkeleton";
@@ -14,7 +15,10 @@ const ChatWindowLayout = () => {
     const {user} = useAuthStore();
     const {friends, blockedUsers, blockedByUsers, getFriendList, getBlockedList} = useFriendStore();
 
-    const selectedConvo = conversations.find((convo) => convo._id === activeConversationId) ?? null;
+    const selectedConvo = useMemo(
+        () => conversations.find((convo) => convo._id === activeConversationId) ?? null,
+        [conversations, activeConversationId],
+    );
 
     useEffect(() => {
         if(!selectedConvo){
@@ -25,7 +29,7 @@ const ChatWindowLayout = () => {
             try {
                 await markAsSeen();
             } catch (error) {
-                console.error("Lỗi xảy ra khi gọi markAsSeen trong ChatWindowLayout", error);
+                logger.error("Lỗi xảy ra khi gọi markAsSeen trong ChatWindowLayout", error);
             }
         }
 

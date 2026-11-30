@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useFriendStore } from "@/stores/useFriendStore";
 import { FriendRequestItem } from "./FriendRequestItem";
 import { Button } from "../ui/button";
@@ -18,7 +19,7 @@ export const SentRequest = () => {
             await cancelSentRequest(sentRequestId);
             toast.success("Đã hủy lời mời kết bạn");
         } catch (error) {
-            console.error("Lỗi khi hủy lời mời kết bạn:", error);
+            logger.error("Lỗi khi hủy lời mời kết bạn:", error);
             toast.error("Không thể hủy lời mời kết bạn. Vui lòng thử lại.");
         }
     };
