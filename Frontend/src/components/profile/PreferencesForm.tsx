@@ -1,4 +1,4 @@
-import { Sun, Moon } from "lucide-react";
+import { Sun } from "lucide-react";
 import {
   Card,
   CardHeader,
@@ -7,12 +7,9 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { useThemeStore } from "@/stores/useThemeStore";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const PreferencesForm = () => {
-  const { isDarkMode, toggleTheme } = useThemeStore();
-
   return (
     <Card className="glass-strong border-border/30">
       <CardHeader>
@@ -36,16 +33,11 @@ const PreferencesForm = () => {
               Chuyển đổi giữa giao diện sáng và tối
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Sun className="h-4 w-4 text-muted-foreground" />
-            <Switch
-              id="theme-toggle"
-              checked={isDarkMode}
-              onCheckedChange={toggleTheme}
-              className="data-[state=checked]:bg-primary-glow"
-            />
-            <Moon className="h-4 w-4 text-muted-foreground" />
-          </div>
+          <ThemeToggle
+            id="theme-toggle"
+            iconClassName="h-4 w-4 text-muted-foreground"
+            switchClassName="data-[state=checked]:bg-primary-glow"
+          />
         </div>
       </CardContent>
     </Card>

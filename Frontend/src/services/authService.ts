@@ -8,7 +8,7 @@ export const authService = {
             email,
             firstName,
             lastName
-        }, {withCredentials: true});
+        });
         return response.data;
     },
 
@@ -16,24 +16,21 @@ export const authService = {
         const response = await api.post("/auth/sign-in", {
             username,
             password
-        }, {withCredentials: true});
+        });
         return response.data; // accessToken sẽ được trả về ở đây
     },
 
     signOut: async () => {
-        return api.post("/auth/sign-out", {}, {withCredentials: true});
+        return api.post("/auth/sign-out", {});
     },
 
     fetchMe: async () => {
-        const response = await api.get("/users/me", {withCredentials: true});
+        const response = await api.get("/users/me");
         return response.data; // user sẽ được trả về ở đây
     },
 
     refresh: async () => {
-        const res = await api.post("/auth/refresh", {withCredentials: true});
-        return res.data.accessToken; // accessToken mới sẽ được trả về ở đây
+        const res = await api.post("/auth/refresh");
+        return res.data.accessToken; // accessToken mới sẽ được trả về đây
     },
-
-
-
 };
