@@ -27,6 +27,8 @@ export const FriendRequestDialog = ({ open, setOpen }: FriendRequestDialogProps)
     const { getAllFriendRequest } = useFriendStore();
     
     useEffect(() => {
+        if (!open) return;
+
         const loadRequest = async () => {
             try {
                 await getAllFriendRequest();
@@ -35,7 +37,7 @@ export const FriendRequestDialog = ({ open, setOpen }: FriendRequestDialogProps)
             }
         };
         loadRequest();
-    }, []);
+    }, [open, getAllFriendRequest]);
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className="sm:max-w-lg">
