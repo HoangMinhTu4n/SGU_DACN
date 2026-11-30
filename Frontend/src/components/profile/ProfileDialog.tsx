@@ -31,7 +31,7 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                         defaultValue="personal"
                         className="my-4 flex flex-col overflow-hidden"
                         >
-                        <TabsList className="grid w-full grid-cols-3 glass-light">
+                        <TabsList className="grid w-full grid-cols-2 glass-light">
                             <TabsTrigger
                             value="personal"
                             className="data-[state=active]:glass-strong"
@@ -44,12 +44,6 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                             >
                             Cấu Hình
                             </TabsTrigger>
-                            {/* <TabsTrigger
-                            value="privacy"
-                            className="data-[state=active]:glass-strong"
-                            >
-                            Bảo Mật
-                            </TabsTrigger> */}
                         </TabsList>
 
                         <TabsContent value="personal">
@@ -60,9 +54,6 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                             <PreferencesForm />
                         </TabsContent>
 
-                        {/* <TabsContent value="privacy">
-                            <PrivacySettings />
-                        </TabsContent> */}
                         </Tabs>
                     </div>
                 </div>
