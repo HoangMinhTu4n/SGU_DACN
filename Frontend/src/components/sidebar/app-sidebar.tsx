@@ -41,7 +41,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<a href="#" />} className="bg-gradient-primary">
+            <SidebarMenuButton size="lg" render={<button type="button" />} className="bg-gradient-primary">
               <div className="flex w-full items-center px-2 justify-between">
                 <h1 className="text-xl font-bold text-white">JoyChat</h1>
                 <div className="flex items-center gap-2">
