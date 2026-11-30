@@ -19,8 +19,7 @@ export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
     const handleSelectConversation = async(id: string) => {
         setActiveConversation(id);
         if(!messages[id]){
-            //todo: fetch messages nếu chưa có trong store
-            await fetchMessages();
+            await fetchMessages(id);
         }
     }
 
