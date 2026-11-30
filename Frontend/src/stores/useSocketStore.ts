@@ -29,9 +29,16 @@ export const useSocketStore = create<SocketState>((set,get) => ({
         useFriendStore.getState().getBlockedList();
 
         socket.on("connect", () => {
+            // Đồng bộ lại token mới nhất nếu refresh xảy ra trước khi socket connect xong.
+            const latestToken = useAuthStore.getState().accessToken;
+            if (latestToken) {
+                socket.auth = { ...socket.auth, token: latestToken };
+            }
+        });
 
-            console.log("Đã kết nối với socket");
-        })
+        socket.on("connect_error", (error: Error) => {
+            console.error("Không thể kết nối socket:", error.message);
+        });
 
         //online users
         socket.on("online-users", (userIds) => {
@@ -241,9 +248,10 @@ export const useSocketStore = create<SocketState>((set,get) => ({
 
     disconnectSocket: () => {
         const socket = get().socket;
-        if(socket){
+        if (socket) {
+            socket.removeAllListeners();
             socket.disconnect();
-            set({socket: null});
+            set({ socket: null, onlineUsers: [] });
         }
     },
 }));

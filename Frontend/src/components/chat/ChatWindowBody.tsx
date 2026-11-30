@@ -1,7 +1,7 @@
 import { useChatStore } from "@/stores/useChatStore";
 import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
 import { MessageItem } from "./MessageItem";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import InfiniteScroll from "react-infinite-scroll-component";
 import type { User } from "@/types/user";
 import { OtherUserProfile } from "../profile/OtherUserProfile";
@@ -9,11 +9,8 @@ import { OtherUserProfile } from "../profile/OtherUserProfile";
 
 export const ChatWindowBody = () => {
     const {activeConversationId, conversations, messages: allMessages, fetchMessages } = useChatStore();
-    const [lastMessageStatus, setLastMessageStatus] = useState<"delivered" | "seen">("delivered");
     const [profileOpen, setProfileOpen] = useState(false);
     const [profileUser, setProfileUser] = useState<User | null>(null);
-
-    const key = `chat-scroll-${activeConversationId}`;
 
     const messages = allMessages[activeConversationId!]?.items ?? [];
 
@@ -26,29 +23,17 @@ export const ChatWindowBody = () => {
     // ref
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const stickToBottomRef = useRef(true);
 
-    useEffect(() => {
-        const lastMessage = selectedConvo?.lastMessage;
-        if(!lastMessage){
-            return;
-        }
+    // Trạng thái tin nhắn cuối được derive trực tiếp từ store, không cần effect + setState.
+    const lastMessageStatus: "delivered" | "seen" =
+        (selectedConvo?.seenby?.length ?? 0) > 0 ? "seen" : "delivered";
 
-        const seenby = selectedConvo?.seenby ?? [];
-        
-        setLastMessageStatus(seenby.length > 0 ? "seen" : "delivered");
-    },[selectedConvo]);
-
-    // cuộn xuống dưới khi load cuộc hội thoại hoặc tin nhắn mới
+    // Khi đổi hội thoại: luôn mở ở cuối danh sách.
     useLayoutEffect(() => {
-        if(!messagesEndRef.current){
-            return;
-        }
-
-        messagesEndRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "end",
-        });
-    }, [activeConversationId])
+        stickToBottomRef.current = true;
+        messagesEndRef.current?.scrollIntoView({ block: "end" });
+    }, [activeConversationId]);
 
     const fetchMoreMessages = async () => {
         if(!activeConversationId){
@@ -62,34 +47,21 @@ export const ChatWindowBody = () => {
         }
     }
 
-    const handleScrollSavePosition = () => {
+    // Với flex-col-reverse, scrollTop ~ 0 tức là đang ở cuối danh sách.
+    const handleScroll = () => {
         const container = containerRef.current;
-        if(!container || !activeConversationId){
-            return;
-        }
+        if (!container) return;
 
-        sessionStorage.setItem(key, JSON.stringify({
-            scrollTop: container.scrollTop,
-            scrollHeight: container.scrollHeight,
-        }));
-        
-    }
+        stickToBottomRef.current = container.scrollTop < 80;
+    };
 
+    // Chỉ tự xuống đáy khi người dùng đang ở cuối. Nếu đang đọc lịch sử
+    // (infinite scroll) thì giữ nguyên vị trí, không giật lên đầu nữa.
     useLayoutEffect(() => {
-        const container = containerRef.current;
-        if(!container){
-            return;
+        if (stickToBottomRef.current) {
+            messagesEndRef.current?.scrollIntoView({ block: "end" });
         }
-
-        const item = sessionStorage.getItem(key);
-
-        if(item){
-            const {scrollTop} = JSON.parse(item);
-            requestAnimationFrame(() => {
-                container.scrollTop = scrollTop;
-            })
-        }
-    },[messages.length])
+    }, [messages.length]);
 
     const handleAvatarClick = (user: User) => {
         setProfileUser(user);
@@ -108,7 +80,7 @@ export const ChatWindowBody = () => {
 
     return (
         <div className="p-4 bg-primary-foreground h-full flex flex-col overflow-hidden">
-            <div id="scrollableDiv" ref={containerRef} onScroll={handleScrollSavePosition}
+            <div id="scrollableDiv" ref={containerRef} onScroll={handleScroll}
              className="flex flex-col-reverse overflow-y-auto overflow-x-hidden beautiful-scrollbar">
                 <div ref={messagesEndRef}></div>
                 <InfiniteScroll
