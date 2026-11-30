@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { Button } from "../ui/button";
 import { useNavigate } from "react-router-dom";
@@ -13,7 +14,7 @@ const Logout = () => {
             await signOut(); 
             navigate("/signin");
         } catch (error) {
-            console.error("Đăng xuất thất bại", error);
+            logger.error("Đăng xuất thất bại", error);
             toast.error("Đăng xuất thất bại. Vui lòng thử lại.");
         }
     }

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useFriendStore } from "@/stores/useFriendStore";
 import { FriendRequestItem } from "./FriendRequestItem";
 import { Button } from "../ui/button";
@@ -24,7 +25,7 @@ export const ReceivedRequest = () => {
                 useFriendStore.getState().getAllFriendRequest(); // làm mới lại danh sách yêu cầu kết bạn
             }
         } catch (error) {
-            console.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
+            logger.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
             toast.error("Không thể chấp nhận yêu cầu kết bạn. Vui lòng thử lại.");
         }
     }
@@ -34,7 +35,7 @@ export const ReceivedRequest = () => {
             await rejectRequest(requestId);
             toast.info("Đã từ chối yêu cầu kết bạn.");
         } catch (error) {
-            console.error("Lỗi khi từ chối yêu cầu kết bạn:", error);
+            logger.error("Lỗi khi từ chối yêu cầu kết bạn:", error);
             toast.error("Không thể từ chối yêu cầu kết bạn. Vui lòng thử lại.");
         }
     }

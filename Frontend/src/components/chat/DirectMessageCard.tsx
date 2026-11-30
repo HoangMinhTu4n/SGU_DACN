@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import type { Conversation } from "@/types/chat"
 import { ChatCard } from "./ChatCard";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -43,7 +44,7 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
             await deleteConversation(convo._id);
             toast.success("Đã xóa cuộc trò chuyện");
         } catch (error) {
-            console.error("Xóa cuộc trò chuyện thất bại", error);
+            logger.error("Xóa cuộc trò chuyện thất bại", error);
             toast.error("Không thể xóa cuộc trò chuyện. Vui lòng thử lại.");
         }
     };

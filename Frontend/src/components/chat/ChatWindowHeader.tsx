@@ -53,7 +53,7 @@ export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; c
         }
     }
 
-    // console.log("otherUser", otherUser);
+    // logger.log("otherUser", otherUser);
 
     return (
         <header className="sticky top-0 z-10 px-4 py-2 flex items-center bg-background">

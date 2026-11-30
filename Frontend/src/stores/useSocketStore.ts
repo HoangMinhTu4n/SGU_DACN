@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import {create} from 'zustand';
 import {io, type Socket} from 'socket.io-client';
 import { useAuthStore } from './useAuthStore';
@@ -37,7 +38,7 @@ export const useSocketStore = create<SocketState>((set,get) => ({
         });
 
         socket.on("connect_error", (error: Error) => {
-            console.error("Không thể kết nối socket:", error.message);
+            logger.error("Không thể kết nối socket:", error.message);
         });
 
         //online users
@@ -76,7 +77,7 @@ export const useSocketStore = create<SocketState>((set,get) => ({
 
             const isViewingMainChat = window.location.pathname === "/";
 
-                // console.log(isViewingMainChat);
+                // logger.log(isViewingMainChat);
             if(
                 isViewingMainChat &&
                 useChatStore.getState().activeConversationId === message.conversationId

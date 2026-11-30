@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { create } from 'zustand';
 import type { UserState } from '../types/store';
 import { userService } from '@/services/userService';
@@ -20,7 +21,7 @@ export const useUserStore = create<UserState>(() => ({
                 useChatStore.getState().fetchConversations(); // đồng bộ nhanh cho local, realtime cho user khác xử lý ở backend socket emit
             }
         } catch (error) {
-            console.error("Lỗi khi updateAvatarUrl:", error);
+            logger.error("Lỗi khi updateAvatarUrl:", error);
             toast.error("Cập nhật avatar thất bại. Vui lòng thử lại.");
         }
     },
@@ -37,7 +38,7 @@ export const useUserStore = create<UserState>(() => ({
 
             toast.success(data?.message || "Cập nhật thông tin thành công");
         } catch (error) {
-            console.error("Lỗi khi updateUserProfile:", error);
+            logger.error("Lỗi khi updateUserProfile:", error);
             const errorMessage =
                 (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
                 "Cập nhật thông tin thất bại. Vui lòng thử lại.";

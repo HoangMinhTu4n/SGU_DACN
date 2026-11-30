@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export const IncomingCallDialog = () => {
             openCallWindow(`call?${params.toString()}`);
             clearIncomingCall();
         } catch (err) {
-            console.error("Không thể tham gia cuộc gọi", err);
+            logger.error("Không thể tham gia cuộc gọi", err);
         } finally {
             setLoading(false);
         }
@@ -57,7 +58,7 @@ export const IncomingCallDialog = () => {
             setLoading(true);
             await callService.rejectCall(incomingCall._id);
         } catch (err) {
-            console.error("Không thể từ chối cuộc gọi", err);
+            logger.error("Không thể từ chối cuộc gọi", err);
         } finally {
             setLoading(false);
             clearIncomingCall();

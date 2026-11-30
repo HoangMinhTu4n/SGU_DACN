@@ -20,7 +20,7 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
 
 
     const handleAddConversation = async (friendId: string) => {
-        // console.log(friendId)
+        // logger.log(friendId)
         await createConversation("private", "", [friendId]);
         onClose?.();
     };
