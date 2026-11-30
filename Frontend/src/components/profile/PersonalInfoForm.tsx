@@ -1,5 +1,5 @@
 import { Heart } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import {
   Card,
@@ -42,18 +42,6 @@ const PersonalInfoForm = ({ userInfo }: Props) => {
     phone: userInfo?.phone ?? "",
     bio: userInfo?.bio ?? "",
   });
-
-  useEffect(() => {
-    if (!userInfo) return;
-
-    setFormData({
-      displayName: userInfo.displayName ?? "",
-      username: userInfo.username ?? "",
-      email: userInfo.email ?? "",
-      phone: userInfo.phone ?? "",
-      bio: userInfo.bio ?? "",
-    });
-  }, [userInfo]);
 
   const handleInputChange = (
     key: keyof Pick<UpdateUserProfilePayload, "displayName" | "username" | "email" | "phone" | "bio">
