@@ -18,11 +18,17 @@ export const useAuthStore = create<AuthState>()(
         set({ user });
     },
 
-    clearState: () => { 
+    clearState: () => {
         set({ accessToken: null, user: null, loading: false });
         useChatStore.getState().reset();
-        localStorage.clear(); // xóa toàn bộ localStorage để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
-        sessionStorage.clear(); // xóa sessionStorage để đảm bảo không còn dữ liệu nào liên quan đến phiên đăng nhập cũ
+
+        // Chỉ xóa storage của app này, không xóa sạch storage của cả origin
+        // (theme, dữ liệu app khác và scroll position không bị ảnh hưởng).
+        useAuthStore.persist.clearStorage();
+        useChatStore.persist.clearStorage();
+        Object.keys(sessionStorage)
+            .filter((key) => key.startsWith("chat-scroll-"))
+            .forEach((key) => sessionStorage.removeItem(key));
     },
 
     signUp: async (username, password, email, firstName, lastName) => {
