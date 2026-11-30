@@ -667,7 +667,7 @@ export const CallWindowPage = () => {
         return () => {
             isMounted = false;
         };
-    }, [callIdParam, conversationId, direction, type]);
+    }, [callIdParam, conversationId, direction, type, autoJoin]);
 
     useEffect(() => {
         if (!call?.roomId || !socket) {
@@ -739,20 +739,21 @@ export const CallWindowPage = () => {
                     data: offer,
                 });
             } catch (err) {
-                console.error("Không thể tạo/sent offer", err);
-                    await maybeCreateOffer(true);
+                console.error("Không thể tạo/gửi offer", err);
                 isMakingOfferRef.current = false;
             }
         };
 
         initMedia();
 
-        const handleSignal = async (payload: {
+        type SignalPayload = {
             roomId?: string;
             type: string;
-            data?: any;
+            data?: RTCSessionDescriptionInit | RTCIceCandidateInit | null;
             fromUserId?: string;
-        }) => {
+        };
+
+        const handleSignal = async (payload: SignalPayload) => {
             if (!payload || payload.roomId !== call.roomId) {
                 return;
             }
@@ -770,7 +771,9 @@ export const CallWindowPage = () => {
             }
 
             if (payload.type === "offer") {
-                await pc.setRemoteDescription(new RTCSessionDescription(payload.data));
+                await pc.setRemoteDescription(
+                    new RTCSessionDescription(payload.data as RTCSessionDescriptionInit),
+                );
                 await flushPendingIceCandidates(pc);
                 const answer = await pc.createAnswer();
                 await pc.setLocalDescription(answer);
@@ -783,16 +786,20 @@ export const CallWindowPage = () => {
             }
 
             if (payload.type === "answer") {
-                await pc.setRemoteDescription(new RTCSessionDescription(payload.data));
+                await pc.setRemoteDescription(
+                    new RTCSessionDescription(payload.data as RTCSessionDescriptionInit),
+                );
                 await flushPendingIceCandidates(pc);
                 return;
             }
 
             if (payload.type === "ice" && payload.data) {
                 if (pc.remoteDescription) {
-                    await pc.addIceCandidate(new RTCIceCandidate(payload.data));
+                    await pc.addIceCandidate(
+                        new RTCIceCandidate(payload.data as RTCIceCandidateInit),
+                    );
                 } else {
-                    pendingIceCandidatesRef.current.push(payload.data);
+                    pendingIceCandidatesRef.current.push(payload.data as RTCIceCandidateInit);
                 }
             }
         };
