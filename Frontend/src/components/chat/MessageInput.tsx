@@ -1,10 +1,13 @@
 import { useAuthStore } from "@/stores/useAuthStore";
 import type { Conversation } from "@/types/chat";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Paperclip, Send } from "lucide-react";
 import { Input } from "../ui/input";
-import { EmojiPicker } from "./EmojiPicker";
+// emoji-mart khá nặng: chỉ tải khi người dùng mở picker.
+const EmojiPicker = lazy(() =>
+    import("./EmojiPicker").then((m) => ({ default: m.EmojiPicker })),
+);
 import { useChatStore } from "@/stores/useChatStore";
 import { toast } from "sonner";
 
@@ -146,7 +149,9 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
                 <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
                     <Button asChild variant="ghost" size="icon" className="size-8 hover:bg-primary/10 transition-smooth" >
                         <div>
-                            <EmojiPicker onChange={(emoji: string) => setValue(`${value}${emoji}`)} />
+                            <Suspense fallback={null}>
+                                <EmojiPicker onChange={(emoji: string) => setValue(`${value}${emoji}`)} />
+                            </Suspense>
                         </div>
                     </Button>
                 </div>
