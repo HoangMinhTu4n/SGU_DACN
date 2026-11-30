@@ -60,7 +60,7 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
                     className="h-10"
                 />
                 <div className="space-y-2 max-h-60 overflow-y-auto beautiful-scrollbar">
-                    {!!friends ? (
+                    {friends.length > 0 ? (
                         filteredFriends.length > 0 ? (
                         filteredFriends.map((friend) => (
                         <Card key={friend._id}
