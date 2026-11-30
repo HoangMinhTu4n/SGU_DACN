@@ -1,46 +1,56 @@
+import { useEffect, useRef, useState } from "react";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/stores/useAuthStore";
-import React, { useEffect, useState } from "react";
-import { Navigate, Outlet } from "react-router";
-import { set } from "zod";
 
 const ProtectedRoute = () => {
-    const { accessToken, user, loading, refresh, fetchMe } = useAuthStore();
+    const { accessToken, loading, refresh, fetchMe } = useAuthStore();
     const [starting, setStarting] = useState(true);
-
-    const init = async () => {
-        //Có thể xảy ra khi refresh trang
-        if(!accessToken){
-            await refresh();
-        }
-
-        if(accessToken && !user){
-            await fetchMe();
-        }
-
-        setStarting(false);
-    }
+    const initStartedRef = useRef(false);
+    const location = useLocation();
 
     useEffect(() => {
-        init();
-    }, [])
+        // StrictMode chạy effect 2 lần trong dev: chỉ init một lần.
+        if (initStartedRef.current) return;
+        initStartedRef.current = true;
 
-    if(starting || loading) {
+        const init = async () => {
+            // Refresh trang: accessToken chỉ nằm trong memory, cần lấy lại từ refresh token.
+            let token = useAuthStore.getState().accessToken;
+            if (!token) {
+                await refresh();
+                token = useAuthStore.getState().accessToken;
+            }
+
+            // Đọc state mới sau await thay vì dùng closure cũ.
+            if (token && !useAuthStore.getState().user) {
+                await fetchMe();
+            }
+
+            setStarting(false);
+        };
+
+        void init();
+    }, [refresh, fetchMe]);
+
+    if (starting || loading) {
         return (
-            <div className="flex items-center justify-center h-screen">
+            <div className="flex items-center justify-center h-screen text-muted-foreground">
                 Đang tải trang...
             </div>
-        )
+        );
     }
 
-    if(!accessToken){
+    if (!accessToken) {
         return (
-            <Navigate to="/signin" replace />
-        )
+            <Navigate
+                to="/signin"
+                replace
+                state={{ from: location.pathname + location.search }}
+            />
+        );
     }
 
-    return (
-        <Outlet/>
-    )
-}
+    return <Outlet />;
+};
 
 export default ProtectedRoute;
