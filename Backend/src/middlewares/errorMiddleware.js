@@ -1,0 +1,33 @@
+export const notFoundHandler = (_req, res) => {
+    return res.status(404).json({ message: "API không tồn tại" });
+};
+
+export const errorHandler = (error, _req, res, _next) => {
+    // Luôn log đầy đủ ở server để debug, nhưng không trả chi tiết nội bộ cho client.
+    console.error("[UnhandledError]", error);
+
+    if (res.headersSent) {
+        return;
+    }
+
+    if (error?.name === "ValidationError") {
+        return res.status(400).json({
+            message: "Dữ liệu không hợp lệ",
+            details: Object.values(error.errors || {}).map((item) => item.message),
+        });
+    }
+
+    if (error?.code === 11000) {
+        return res.status(409).json({ message: "Dữ liệu đã tồn tại" });
+    }
+
+    if (error?.name === "CastError" || error?.name === "BSONError") {
+        return res.status(400).json({ message: "ID không hợp lệ" });
+    }
+
+    if (error?.name === "MulterError") {
+        return res.status(400).json({ message: "Upload file thất bại" });
+    }
+
+    return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
+};

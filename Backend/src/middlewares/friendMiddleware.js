@@ -2,32 +2,48 @@ import Conversation from "../models/Conversation.js";
 import Friend from "../models/Friend.js";
 import Block from "../models/Block.js";
 import Participant from "../models/Participant.js";
+import { isObjectId } from "../utils/validate.js";
 
-const pair = (a, b) => (a < b ? [a, b] : [b, a])
+const pair = (a, b) => (a < b ? [a, b] : [b, a]);
+
+// Cấp phép nếu candidate là bạn của ít nhất một thành viên trong nhóm.
+export const setAllowedFriendIds = (req, _res, next) => {
+    req.allowedFriendIds = new Set([
+        ...(req.body?.memberIds ?? []).map((id) => id?.toString?.() ?? String(id)),
+        ...(req.body?.receiverId ? [String(req.body.receiverId)] : []),
+    ]);
+    next();
+};
 
 export const checkFriendship = async (req, res, next) => {
     try {
         const me = req.user._id.toString();
-        const receiverId = req.body?.receiverId ?? null;
-        const memberIds = req.body?.memberIds ?? [];
+        const rawReceiverId = req.body?.receiverId ?? null;
+        const rawMemberIds = req.body?.memberIds ?? [];
 
-        if(!receiverId && memberIds.length === 0 ) {
+        if (!rawReceiverId && (!Array.isArray(rawMemberIds) || rawMemberIds.length === 0)) {
             return res.status(400).json({ message: "Cần cung cấp receiverId hoặc memberIds" });
         }
 
-        if(receiverId){
-            const [userA, userB] = pair(me, receiverId);
-            const isFriend = await Friend.findOne({ userA, userB });
+        if (rawReceiverId) {
+            const receiverId = rawReceiverId.toString();
+            if (!isObjectId(receiverId) || receiverId === me) {
+                return res.status(400).json({ message: "receiverId không hợp lệ" });
+            }
 
-            const isBlocked = await Block.findOne({
-                $or: [
-                    { blocker: me, blocked: receiverId },
-                    { blocker: receiverId, blocked: me },
-                ],
-            });
+            const [userA, userB] = pair(me, receiverId);
+            const [isFriend, isBlocked] = await Promise.all([
+                Friend.findOne({ userA, userB }),
+                Block.findOne({
+                    $or: [
+                        { blocker: me, blocked: receiverId },
+                        { blocker: receiverId, blocked: me },
+                    ],
+                }),
+            ]);
 
             if (isBlocked) {
-                return res.status(403).json({ message: "Không thể nhắn tin cho người không phải bạn bè" });
+                return res.status(403).json({ message: "Không thể nhắn tin cho người này" });
             }
 
             if (!isFriend) {
@@ -37,44 +53,64 @@ export const checkFriendship = async (req, res, next) => {
             return next();
         }
 
-        //Chat nhóm
-        const friendCheck = memberIds.map( async (memberId) => {
-            const [userA, userB] = pair(me, memberId);
-            const friend = await Friend.findOne({ userA, userB });
-            return friend ? null : memberId; // Trả về null nếu là bạn, ngược lại trả về memberId
-        });
-
-        const results = await Promise.all(friendCheck);
-        const notFriends = results.filter(Boolean);
-        if(notFriends.length > 0) {
-            return res.status(403).json({ message: `Bạn chỉ có thể thêm bạn bè vào nhóm. Những người sau không phải là bạn của bạn: ${notFriends.join(", ")}` });
+        if (!Array.isArray(rawMemberIds)) {
+            return res.status(400).json({ message: "memberIds phải là mảng" });
         }
 
-        next();
+        const memberIds = [...new Set(rawMemberIds.map((id) => id?.toString?.() ?? String(id)))];
+        if (memberIds.some((id) => !isObjectId(id) || id === me)) {
+            return res.status(400).json({ message: "Danh sách thành viên chứa ID không hợp lệ" });
+        }
 
-    } catch (error) { 
+        // Chat nhóm: mọi người được thêm phải là bạn bè của người gửi.
+        const friendChecks = await Promise.all(memberIds.map(async (memberId) => {
+            const [userA, userB] = pair(me, memberId);
+            return Boolean(await Friend.exists({ userA, userB }));
+        }));
+
+        const allowed = req.allowedFriendIds;
+        const notFriendCount = friendChecks.filter((isFriend, index) =>
+            !isFriend && (!allowed || !allowed.has(memberIds[index]))).length;
+        if (notFriendCount > 0) {
+            return res.status(403).json({
+                message: `Bạn chỉ có thể thêm bạn bè vào nhóm (${notFriendCount} thành viên không hợp lệ)`,
+            });
+        }
+
+        return next();
+    } catch (error) {
         console.error("Lỗi kiểm tra bạn bè: ", error);
         return res.status(500).json({ message: "Lỗi server" });
     }
-}
-
+};
 
 export const checkGroupMembership = async (req, res, next) => {
     try {
-        const {conversationId} = req.body;
+        const { conversationId } = req.body;
+        if (!isObjectId(conversationId)) {
+            return res.status(400).json({ message: "conversationId không hợp lệ" });
+        }
+
         const userId = req.user._id;
 
-        const userInGroup = await Participant.findOne({ conversation: conversationId, user: userId }).populate("conversation");
-        const members = await Participant.find({ conversation: conversationId }).populate("user", "displayName avatarUrl");
-        if(!userInGroup || userInGroup.conversation.type !== "group") {
-            return res.status(403).json({ message: "Bạn chỉ có thể gửi tin nhắn trong nhóm mà bạn tham gia hoặc bạn không phải thành viên nhóm này" });
+        const userInGroup = await Participant.findOne({
+            conversation: conversationId,
+            user: userId,
+            deletedAt: null,
+        }).populate("conversation");
+
+        if (!userInGroup || userInGroup.conversation?.type !== "group" || userInGroup.conversation.deletedAt) {
+            return res.status(403).json({
+                message: "Bạn chỉ có thể gửi tin nhắn trong nhóm mà bạn còn tham gia",
+            });
         }
 
-        if(userInGroup) {
-            req.conversation = userInGroup.conversation;
-            req.members = members;
-            next();
-        }
+        const members = await Participant.find({ conversation: conversationId, deletedAt: null })
+            .populate("user", "displayName avatarUrl");
+
+        req.conversation = userInGroup.conversation;
+        req.members = members;
+        return next();
     } catch (error) {
         console.error("Lỗi kiểm tra thành viên nhóm: ", error);
         return res.status(500).json({ message: "Lỗi server" });

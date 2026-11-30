@@ -1,38 +1,38 @@
-import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
+import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
-//Xác minh user 
+// Xác thực access token. Dùng jwt.verify dạng sync trong try/catch:
+// nếu dùng callback async, lỗi từ DB query sẽ thoát khỏi try/catch này.
 export const protectedRoute = async (req, res, next) => {
     try {
-        //Lấy token từ header
-        const authHeader = req.headers['authorization'];
-        const token = authHeader && authHeader.split(' ')[1]; // Bearer <token>
+        const authHeader = req.headers["authorization"];
+        const token = authHeader && authHeader.split(" ")[1];
 
-        if(!token) {
+        if (!token) {
             return res.status(401).json({ message: "Không tìm thấy access token" });
         }
 
-        //Xác minh token hợp lệ
-        jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, async (err, decoded) => {
-            if (err) {
-                console.error('Lỗi xác minh JWT:', err);
-                return res.status(403).json({ message: "Access token không hợp lệ hoặc hết hạn" });
-            }
+        const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+        if (!decoded?.userId) {
+            return res.status(403).json({ message: "Access token không hợp lệ" });
+        }
 
-            //Tìm user
-            const user = await User.findById(decoded.userId).select('-hashedPassword');
+        // Không trả 404 để tránh cho phép enumerate user.
+        const user = await User.findOne({ _id: decoded.userId, status: "active" })
+            .select("-hashedPassword");
 
-            if(!user) {
-                return res.status(404).json({ message: "Người dùng không tồn tại" });
-            }
+        if (!user) {
+            return res.status(403).json({ message: "Người dùng không tồn tại hoặc đã bị khóa" });
+        }
 
-            //Trả user về trong req
-            req.user = user;
-            next();
-        });
-
+        req.user = user;
+        return next();
     } catch (error) {
-        console.error('Lỗi khi xác thực JWT trong authmiddleware:', error);
+        if (error?.name === "TokenExpiredError" || error?.name === "JsonWebTokenError") {
+            return res.status(403).json({ message: "Access token không hợp lệ hoặc hết hạn" });
+        }
+
+        console.error("Lỗi khi xác thực JWT trong authMiddleware:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
     }
 };

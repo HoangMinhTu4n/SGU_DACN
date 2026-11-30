@@ -8,7 +8,7 @@ const userSchema = new mongoose.Schema({
     avatarUrl: { type: String, trim: true },
     avatarId: { type: String, trim: true },
     bio: { type: String, trim: true, maxlength: 500 },
-    phone: { type: String, trim: true, sparse: true },
+    phone: { type: String, trim: true, index: true, unique: true, sparse: true },
     status: { type: String, enum: ["active", "inactive", "banned"], default: "active" },
 },
 {

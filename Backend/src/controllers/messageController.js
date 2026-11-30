@@ -1,20 +1,64 @@
-import Conversation from '../models/Conversation.js';
-import Message from '../models/Message.js';
-import Participant from '../models/Participant.js';
-import { updateConversationAfterCreateMessage, emitNewMessage } from '../utils/messageHelper.js';
-import {io} from "../socket/index.js";
-import { uploadMessageFileFromBuffer } from '../middlewares/uploadMiddleware.js';
+import Conversation from "../models/Conversation.js";
+import Message from "../models/Message.js";
+import Participant from "../models/Participant.js";
+import {
+    updateConversationAfterCreateMessage,
+    emitNewMessage,
+    sanitizeConversationForUser,
+} from "../utils/messageHelper.js";
+import { io } from "../socket/index.js";
+import { uploadMessageFileFromBuffer, deleteCloudinaryFile } from "../middlewares/uploadMiddleware.js";
+import {
+    getOrCreatePrivateConversation,
+    assertPrivatePair,
+    reactivatePrivateParticipants,
+} from "../services/conversationService.js";
+import { isObjectId } from "../utils/validate.js";
 
-const resolveMessageTypeFromMime = (mimeType = '') => {
-    if (mimeType.startsWith('image/')) {
-        return 'image';
+const ALLOWED_TYPES = new Set(["text", "image", "file", "video", "audio"]);
+
+const resolveMessageTypeFromMime = (mimeType = "") => {
+    if (mimeType.startsWith("image/")) {
+        return "image";
     }
 
-    if (mimeType.startsWith('video/')) {
-        return 'video';
+    if (mimeType.startsWith("video/")) {
+        return "video";
     }
 
-    return 'file';
+    return "file";
+};
+
+const resolveResourceType = (mimeType = "") => {
+    if (mimeType.startsWith("video/")) {
+        return "video";
+    }
+    if (mimeType.startsWith("image/")) {
+        return "image";
+    }
+    return "raw";
+};
+
+const uploadFileForMessage = async (file) => {
+    const uploaded = await uploadMessageFileFromBuffer(file.buffer);
+
+    return {
+        fileUrl: uploaded?.secure_url ?? null,
+        fileId: uploaded?.public_id ?? null,
+        mimeType: file.mimetype,
+        messageType: resolveMessageTypeFromMime(file.mimetype),
+    };
+};
+
+const createMessageWithCleanup = async (data, fileData) => {
+    try {
+        return await Message.create({ ...data, ...fileData });
+    } catch (error) {
+        if (fileData?.fileId) {
+            await deleteCloudinaryFile(fileData.fileId, resolveResourceType(fileData.mimeType));
+        }
+        throw error;
+    }
 };
 
 export const sendPrivateMessage = async (req, res) => {
@@ -22,91 +66,88 @@ export const sendPrivateMessage = async (req, res) => {
         const { receiverId, content, conversationId, type } = req.body;
         const file = req.file;
         const senderId = req.user._id;
-        const trimmedContent = typeof content === 'string' ? content.trim() : '';
+        const trimmedContent = typeof content === "string" ? content.trim() : "";
 
-        let conversation;
-        let senderParticipant;
-        let receiverParticipant;    
+        if (!isObjectId(receiverId) || receiverId.toString() === senderId.toString()) {
+            return res.status(400).json({ message: "receiverId không hợp lệ" });
+        }
 
-        if(!trimmedContent && !file) {
+        if (!trimmedContent && !file) {
             return res.status(400).json({ message: "Nội dung tin nhắn hoặc file không được để trống" });
         }
 
-        if(conversationId) {
-            conversation = await Conversation.findOne({ _id: conversationId, type: "private" });
-            [senderParticipant, receiverParticipant] = await Promise.all([
-                Participant.findOne({ user: senderId, conversation: conversation._id }),
-                Participant.findOne({ user: receiverId, conversation: conversation._id }),
-            ]);
+        if (type && !ALLOWED_TYPES.has(type)) {
+            return res.status(400).json({ message: "Loại tin nhắn không hợp lệ" });
         }
-        
-        if(!conversation) {
-            conversation = await Conversation.create({
+
+        let conversation;
+        let isNewConversation = false;
+
+        if (conversationId) {
+            if (!isObjectId(conversationId)) {
+                return res.status(400).json({ message: "conversationId không hợp lệ" });
+            }
+
+            conversation = await Conversation.findOne({
+                _id: conversationId,
                 type: "private",
-                lastMessageAt: new Date(),
-                unreadCount: new Map(),
+                deletedAt: null,
             });
 
-            [senderParticipant, receiverParticipant] = await Promise.all([
-                Participant.create({ user: senderId, conversation: conversation._id }),
-                Participant.create({ user: receiverId, conversation: conversation._id }),
-            ]);
-        }
-        // formated dữ liệu 
-        const participants = await Participant.find({ conversation: conversation._id })
-            .populate({ path: 'user', select: 'displayName avatarUrl' });
-
-        await conversation.populate([
-            {
-                path: 'seenby',
-                select: 'displayName avatarUrl',
-            },
-            {
-                path: 'lastMessage.senderId',
-                select: 'displayName avatarUrl',
+            if (!conversation) {
+                return res.status(404).json({ message: "Cuộc hội thoại không tồn tại" });
             }
-        ]);
 
-        const conversationData = conversation.toObject({ flattenMaps: true });
-        conversationData.participants = participants;
+            // Chỉ sender + receiver được phép ghi vào conversation này.
+            if (!(await assertPrivatePair(conversationId, senderId, receiverId))) {
+                return res.status(403).json({ message: "Bạn không có quyền gửi tin nhắn vào cuộc hội thoại này" });
+            }
 
-
-        // Kiểm tra coi có cuộc hội thoại có tin nhắn nào chưa
-        const hasMessages = await Message.exists({ conversationId: conversation._id });
-        if(!hasMessages) {
-            io.to(receiverId.toString()).emit("new-group", conversationData);
+            await reactivatePrivateParticipants(conversationId, senderId, receiverId);
+        } else {
+            conversation = await getOrCreatePrivateConversation(senderId, receiverId);
+            isNewConversation = !(await Message.exists({ conversationId: conversation._id }));
         }
 
+        const participants = await Participant.find({
+            conversation: conversation._id,
+            deletedAt: null,
+        }).populate({ path: "user", select: "displayName avatarUrl" });
 
-        let fileUrl = null;
-        let mimeType = null;
-        let messageType = type ?? 'text';
+        const recipientIds = participants.map((participant) => participant.user._id.toString());
 
+        let fileData = null;
         if (file) {
-            const uploadedFile = await uploadMessageFileFromBuffer(file.buffer);
-            fileUrl = uploadedFile?.secure_url ?? null;
-            mimeType = file.mimetype;
-            messageType = resolveMessageTypeFromMime(file.mimetype);
+            fileData = await uploadFileForMessage(file);
         }
 
-        const message = await Message.create({
+        const message = await createMessageWithCleanup({
             conversationId: conversation._id,
             senderId,
             content: trimmedContent || (file ? file.originalname : null),
-            type: messageType,
-            fileUrl,
-            mimeType,
-        });
+            type: fileData?.messageType ?? type ?? "text",
+            fileUrl: fileData?.fileUrl ?? null,
+            fileId: fileData?.fileId ?? null,
+            mimeType: fileData?.mimeType ?? null,
+        }, fileData);
 
-        await updateConversationAfterCreateMessage(conversation, message, senderId, [senderParticipant, receiverParticipant]);
-        
+        updateConversationAfterCreateMessage(conversation, message, senderId, participants);
         await conversation.save();
 
-        emitNewMessage(io, conversation, message);
+        if (isNewConversation) {
+            const conversationData = {
+                ...conversation.toObject({ flattenMaps: true }),
+                participants,
+            };
+            io.to(receiverId.toString()).emit(
+                "new-group",
+                sanitizeConversationForUser(conversationData, receiverId),
+            );
+        }
+
+        emitNewMessage(io, conversation, message, recipientIds);
 
         return res.status(201).json({ message });
-        // return res.status(200).json({ message: "Tin nhắn đã được gửi" });
-        
     } catch (error) {
         console.error("Lỗi xảy ra khi gửi tin nhắn", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
@@ -115,42 +156,43 @@ export const sendPrivateMessage = async (req, res) => {
 
 export const sendGroupMessage = async (req, res) => {
     try {
-        const {conversationId, content, type} = req.body;
+        const { content, type } = req.body;
         const file = req.file;
         const senderId = req.user._id;
         const conversation = req.conversation;
-        const trimmedContent = typeof content === 'string' ? content.trim() : '';
-        //Ép về kiểu mảng để dễ xử lý sau này
-        const members = req.members.map((member) => ({ user: member.user._id, displayName: member.user.displayName, avatarUrl: member.user.avatarUrl }));
+        const trimmedContent = typeof content === "string" ? content.trim() : "";
+        const members = req.members.map((member) => ({
+            user: member.user._id,
+            displayName: member.user.displayName,
+            avatarUrl: member.user.avatarUrl,
+        }));
 
-        if(!trimmedContent && !file){
+        if (!trimmedContent && !file) {
             return res.status(400).json({ message: "Nội dung tin nhắn hoặc file không được để trống" });
         }
 
-        let fileUrl = null;
-        let mimeType = null;
-        let messageType = type ?? 'text';
-
-        if (file) {
-            const uploadedFile = await uploadMessageFileFromBuffer(file.buffer);
-            fileUrl = uploadedFile?.secure_url ?? null;
-            mimeType = file.mimetype;
-            messageType = resolveMessageTypeFromMime(file.mimetype);
+        if (type && !ALLOWED_TYPES.has(type)) {
+            return res.status(400).json({ message: "Loại tin nhắn không hợp lệ" });
         }
 
-        const message = await Message.create({
-            conversationId,
+        let fileData = null;
+        if (file) {
+            fileData = await uploadFileForMessage(file);
+        }
+
+        const message = await createMessageWithCleanup({
+            conversationId: conversation._id,
             senderId,
             content: trimmedContent || (file ? file.originalname : null),
-            type: messageType,
-            fileUrl,
-            mimeType,
-        });
+            type: fileData?.messageType ?? type ?? "text",
+            fileUrl: fileData?.fileUrl ?? null,
+            fileId: fileData?.fileId ?? null,
+            mimeType: fileData?.mimeType ?? null,
+        }, fileData);
 
         updateConversationAfterCreateMessage(conversation, message, senderId, members);
-
         await conversation.save();
-        emitNewMessage(io, conversation, message);
+        emitNewMessage(io, conversation, message, members.map((member) => member.user.toString()));
 
         return res.status(201).json({ message });
     } catch (error) {
@@ -160,31 +202,38 @@ export const sendGroupMessage = async (req, res) => {
 };
 
 const isCallSummaryMessage = (message) => {
-    if (!message) {
+    if (!message || message.fileUrl) {
         return false;
     }
 
-    if (message.fileUrl) {
+    if (!["audio", "video"].includes(message.type)) {
         return false;
     }
 
-    if (!['audio', 'video'].includes(message.type)) {
-        return false;
-    }
-
-    const content = (message.content ?? '').toLowerCase();
-    return content.includes('cuộc gọi');
+    return (message.content ?? "").toLowerCase().includes("cuộc gọi");
 };
 
 export const recallMessage = async (req, res) => {
     try {
         const { messageId } = req.params;
-        const userId = req.user._id;
+        if (!isObjectId(messageId)) {
+            return res.status(400).json({ message: "messageId không hợp lệ" });
+        }
 
+        const userId = req.user._id;
         const message = await Message.findById(messageId);
 
         if (!message) {
             return res.status(404).json({ message: "Tin nhắn không tồn tại" });
+        }
+
+        const isMember = await Participant.exists({
+            conversation: message.conversationId,
+            user: userId,
+            deletedAt: null,
+        });
+        if (!isMember) {
+            return res.status(403).json({ message: "Bạn không có quyền với tin nhắn này" });
         }
 
         if (message.senderId.toString() !== userId.toString()) {
@@ -199,14 +248,21 @@ export const recallMessage = async (req, res) => {
             return res.status(400).json({ message: "Không thể thu hồi tin nhắn thông tin cuộc gọi" });
         }
 
+        const previousFileId = message.fileId;
+        const previousMimeType = message.mimeType;
+
         message.content = "Tin nhắn đã bị thu hồi";
         message.isRecalled = true;
         message.recalledAt = new Date();
         message.fileUrl = null;
+        message.fileId = null;
         message.mimeType = null;
         message.type = "text";
-
         await message.save();
+
+        if (previousFileId) {
+            await deleteCloudinaryFile(previousFileId, resolveResourceType(previousMimeType));
+        }
 
         let conversationPayload = null;
         const conversation = await Conversation.findById(message.conversationId);

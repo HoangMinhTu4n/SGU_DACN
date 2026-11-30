@@ -1,0 +1,90 @@
+import { describe, it, expect } from "vitest";
+
+import Conversation from "../src/models/Conversation.js";
+import Message from "../src/models/Message.js";
+import { api, bearer, makeFriends, makePrivateConversation, makeUser } from "./helpers.js";
+
+describe("message", () => {
+    it("chặn IDOR: không gửi tin vào conversation của người khác", async () => {
+        const a = await makeUser("attacker");
+        const b = await makeUser("friend");
+        const c = await makeUser("victim");
+        await makeFriends(a, b); // đủ điều kiện qua checkFriendship
+
+        const conversationOfBAndC = await makePrivateConversation(b, c);
+
+        const res = await api()
+            .post("/api/messages/private")
+            .set("Authorization", bearer(a))
+            .send({
+                receiverId: b._id.toString(),
+                conversationId: conversationOfBAndC._id.toString(),
+                content: "hacked",
+            });
+
+        expect(res.status).toBe(403);
+        expect(await Message.countDocuments({ conversationId: conversationOfBAndC._id })).toBe(0);
+    });
+
+    it("gửi tin 1-1 hợp lệ và chỉ trả unreadCount của chính user", async () => {
+        const a = await makeUser("sender");
+        const b = await makeUser("receiver");
+        await makeFriends(a, b);
+
+        const sent = await api()
+            .post("/api/messages/private")
+            .set("Authorization", bearer(a))
+            .send({ receiverId: b._id.toString(), content: "hello" });
+
+        expect(sent.status).toBe(201);
+
+        const key = [a._id.toString(), b._id.toString()].sort().join(":");
+        const conversation = await Conversation.findOne({ key });
+        expect(conversation).toBeTruthy();
+        expect(await Message.countDocuments({ conversationId: conversation._id })).toBe(1);
+
+        const forB = await api().get("/api/conversations").set("Authorization", bearer(b));
+        expect(forB.status).toBe(200);
+        const convB = forB.body.conversations.find((c) => c._id === conversation._id.toString());
+        expect(Object.keys(convB.unreadCount)).toEqual([b._id.toString()]);
+        expect(convB.unreadCount[b._id.toString()]).toBe(1);
+
+        const forA = await api().get("/api/conversations").set("Authorization", bearer(a));
+        const convA = forA.body.conversations.find((c) => c._id === conversation._id.toString());
+        expect(Object.keys(convA.unreadCount)).toEqual([a._id.toString()]);
+        expect(convA.unreadCount[a._id.toString()]).toBe(0);
+    });
+
+    it("không cho người ngoài nhóm gửi tin nhóm", async () => {
+        const a = await makeUser("membera");
+        const b = await makeUser("memberb");
+        const outsider = await makeUser("outsider");
+        const conversation = await makePrivateConversation(a, b);
+        await Conversation.findByIdAndUpdate(conversation._id, { type: "group" });
+
+        const res = await api()
+            .post("/api/messages/group")
+            .set("Authorization", bearer(outsider))
+            .send({ conversationId: conversation._id.toString(), content: "intruder" });
+
+        expect(res.status).toBe(403);
+    });
+
+    it("không cho thu hồi tin nhắn của người khác", async () => {
+        const a = await makeUser("owner");
+        const b = await makeUser("other");
+        const conversation = await makePrivateConversation(a, b);
+        const message = await Message.create({
+            conversationId: conversation._id,
+            senderId: a._id,
+            content: "mine",
+        });
+
+        const res = await api()
+            .patch(`/api/messages/${message._id}/recall`)
+            .set("Authorization", bearer(b));
+
+        expect(res.status).toBe(403);
+        expect((await Message.findById(message._id)).isRecalled).toBe(false);
+    });
+});

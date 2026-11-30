@@ -1,14 +1,16 @@
-import { uploadImageFromBuffer } from "../middlewares/uploadMiddleware.js";
+import { uploadImageFromBuffer, deleteCloudinaryFile } from "../middlewares/uploadMiddleware.js";
 import User from "../models/User.js";
 import Participant from "../models/Participant.js";
 import { io } from "../socket/index.js";
+import { escapeRegex } from "../utils/validate.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
 const PHONE_REGEX = /^[0-9+()\-\s]{8,20}$/;
 
 const emitUserProfileUpdatedToConversations = async ({ userId, userPayload }) => {
-    const conversationIds = await Participant.find({ user: userId }).distinct("conversation");
+    const conversationIds = await Participant.find({ user: userId, deletedAt: null })
+        .distinct("conversation");
 
     conversationIds.forEach((conversationId) => {
         io.to(conversationId.toString()).emit("conversation:user-profile-updated", {
@@ -37,18 +39,16 @@ export const searchUserByUsername = async (req, res) => {
             return res.status(400).json({ message: "Tham số username không được để trống" });
         }
 
-        // const friend = await Friend.findOne({
-        //     $or: [
-        //         { userA: req.user._id, userB: user._id },
-        //         { userA: user._id, userB: req.user._id },
-        //     ]
-        // });
+        const normalized = String(username).trim().toLowerCase();
+        const user = await User.find({
+            username: { $regex: `^${escapeRegex(normalized)}`, $options: "i" },
+            status: "active",
+        })
+            .select("_id displayName username avatarUrl")
+            .limit(20);
 
-        const user = await User.findOne({username}).select(
-            "_id displayName username avatarUrl"
-        );
-
-        return res.status(200).json({ user });
+        // Giữ `user` để tương thích client hiện tại, `users` cho kết quả prefix.
+        return res.status(200).json({ user: user[0] ?? null, users: user });
     } catch (error) {
         console.error('Lỗi khi tìm kiếm người dùng:', error);
         return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
@@ -64,30 +64,39 @@ export const uploadAvatar = async (req, res) => {
             return res.status(400).json({ message: "Không có file nào được tải lên" });
         }
 
-    const result = await uploadImageFromBuffer(file.buffer);
+        const result = await uploadImageFromBuffer(file.buffer);
 
-        const updatedUser = await User.findByIdAndUpdate(
+        // returnDocument: "before" trả về avatarId đang có ngay trước khi ghi.
+        // Hai upload đồng thời sẽ mỗi lần xóa đúng avatar của chính nó, không xóa nhầm.
+        const previousUser = await User.findByIdAndUpdate(
             userId,
-            { 
+            {
                 avatarUrl: result.secure_url,
                 avatarId: result.public_id,
             },
-            { new: true }
-        ).select("avatarUrl");
+            { returnDocument: "before" }
+        ).select("avatarId");
 
-        if(!updatedUser.avatarUrl) {
-            return res.status(404).json({ message: "Avatar trả về null" });
+        if (!previousUser) {
+            if (result?.public_id) {
+                await deleteCloudinaryFile(result.public_id);
+            }
+            return res.status(404).json({ message: "Người dùng không tồn tại" });
+        }
+
+        if (previousUser.avatarId && previousUser.avatarId !== result.public_id) {
+            await deleteCloudinaryFile(previousUser.avatarId);
         }
 
         await emitUserProfileUpdatedToConversations({
             userId,
             userPayload: {
                 _id: userId.toString(),
-                avatarUrl: updatedUser.avatarUrl,
+                avatarUrl: result.secure_url,
             },
         });
 
-        return res.status(200).json({ avatarUrl: updatedUser.avatarUrl });
+        return res.status(200).json({ avatarUrl: result.secure_url });
     } catch (error) {
         console.error('Lỗi khi cập nhật avatar:', error);
 
@@ -161,7 +170,7 @@ export const updateUserProfile = async (req, res) => {
             const normalizedPhone = String(phone).trim();
 
             if (!normalizedPhone) {
-                unsetData.phone = "";
+                unsetData.phone = 1;
             } else {
                 if (!PHONE_REGEX.test(normalizedPhone)) {
                     return res.status(400).json({ message: "Số điện thoại không hợp lệ" });
@@ -206,7 +215,7 @@ export const updateUserProfile = async (req, res) => {
         const updatedUser = await User.findByIdAndUpdate(
             userId,
             updateQuery,
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         ).select("-hashedPassword");
 
         if (!updatedUser) {
