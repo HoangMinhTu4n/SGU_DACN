@@ -1,5 +1,5 @@
 import type { Friend } from "@/types/user";
-import { UserAvatar } from "../chat/UserAvatar";
+import { UserAvatar } from "./UserAvatar";
 import { X } from "lucide-react";
 
 interface SelectedUsersListProps {
