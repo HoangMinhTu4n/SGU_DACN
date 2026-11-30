@@ -365,7 +365,8 @@ export const useChatStore = create<ChatState>()(
             },
             removeConversation: (conversationId) => {
                 set((state) => {
-                    const { [conversationId]: removed, ...remainingMessages } = state.messages;
+                    const remainingMessages = { ...state.messages };
+                    delete remainingMessages[conversationId];
                     return {
                         conversations: state.conversations.filter((c) => c._id !== conversationId),
                         messages: remainingMessages,
