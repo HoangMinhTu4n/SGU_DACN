@@ -20,4 +20,11 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      // Primitive shadcn vừa export component, vừa export cva variants/hooks.
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 ])

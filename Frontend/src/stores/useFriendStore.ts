@@ -1,4 +1,5 @@
 import { friendService } from "@/services/friendService";
+import type { FriendRequest } from "@/types/user";
 import type { FriendState } from "@/types/store";
 import { create } from "zustand";
 
@@ -56,7 +57,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
         try {
             set({ loading: true });
             const result = await friendService.getAllFriendRequest();
-            const isExist = result?.received.find((r: any) => r._id === requestId);
+            const isExist = result?.received.find((r: FriendRequest) => r._id === requestId);
             if (!isExist)  {
                 return false;
             }

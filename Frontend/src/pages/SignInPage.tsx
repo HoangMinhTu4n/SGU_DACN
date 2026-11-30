@@ -1,5 +1,4 @@
 import { SignInForm } from "@/components/auth/signin-form";
-import React from "react";
 
 export const SignInPage = () => {
   return (
