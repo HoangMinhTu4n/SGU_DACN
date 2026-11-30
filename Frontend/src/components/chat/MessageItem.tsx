@@ -17,6 +17,8 @@ interface MessageItemProps {
 }
 
 export const MessageItem = ({ message, index, messages, selectedConvo, lastMessageStatus, onAvatarClick }: MessageItemProps) => {
+    const recallMessage = useChatStore((state) => state.recallMessage);
+    const isCallSummary = useChatStore((state) => Boolean(state.callMessageIds[message._id]));
     const prev = index + 1 < messages.length ? messages[index + 1] : undefined;
 
     const isShowTime = index === 0 ||  
@@ -37,11 +39,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
     const isVisualAttachment = isImageAttachment || isVideoAttachment;
     const shouldShowContent = !hasAttachment && Boolean(message.content);
 
-    const isCallSummary = !message.fileUrl
-        && (message.type === "audio" || message.type === "video")
-        && (message.content ?? "").toLowerCase().includes("cuộc gọi");
     const canRecall = message.isOwn && !isRecalled && !isCallSummary;
-    const recallMessage = useChatStore((state) => state.recallMessage);
 
     let callIcon = null;
     if (!hasAttachment && !isRecalled && (message.type === "audio" || message.type === "video")) {
