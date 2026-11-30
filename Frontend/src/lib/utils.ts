@@ -1,32 +1,41 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { APP_LOCALE, messages } from "./i18n"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+const relativeFormatter = new Intl.RelativeTimeFormat(APP_LOCALE, {
+  numeric: "auto",
+  style: "narrow",
+});
+
+const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ["year", 365 * 24 * 60 * 60],
+  ["month", 30 * 24 * 60 * 60],
+  ["day", 24 * 60 * 60],
+  ["hour", 60 * 60],
+  ["minute", 60],
+];
+
 export const formatOnlineTime = (date: Date) => {
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
+  const diffSeconds = Math.round((date.getTime() - Date.now()) / 1000);
 
-  const diffMins = Math.floor(diffMs / (1000 * 60));
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  const diffMonths = Math.floor(diffDays / 30);
-  const diffYears = Math.floor(diffDays / 365);
-
-  if (diffMins < 60) {
-    return `${diffMins}m`; // 5m, 45m
-  } else if (diffHours < 24) {
-    return `${diffHours}h`; // 3h, 20h
-  } else if (diffDays < 30) {
-    return `${diffDays}d`; // 1d, 12d
-  } else if (diffMonths < 12) {
-    return `${diffMonths}m`; // 1m, 2m, 11m
-  } else {
-    return `${diffYears}y`; // 1y, 2y
+  for (const [unit, secondsPerUnit] of RELATIVE_UNITS) {
+    if (Math.abs(diffSeconds) >= secondsPerUnit) {
+      return relativeFormatter.format(Math.round(diffSeconds / secondsPerUnit), unit);
+    }
   }
+
+  return relativeFormatter.format(0, "minute");
 };
+
+const timeFormatter = new Intl.DateTimeFormat(APP_LOCALE, {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
 
 export const formatMessageTime = (date: Date) => {
   const now = new Date();
@@ -43,21 +52,19 @@ export const formatMessageTime = (date: Date) => {
     date.getMonth() === yesterday.getMonth() &&
     date.getFullYear() === yesterday.getFullYear();
 
-  const timeStr = date.toLocaleTimeString("vi-VN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  const timeStr = timeFormatter.format(date);
 
   if (isToday) {
-    return timeStr; // ví dụ: "14:35"
-  } else if (isYesterday) {
-    return `Hôm qua ${timeStr}`; // ví dụ: "Hôm qua 23:10"
-  } else if (date.getFullYear() === now.getFullYear()) {
-    return `${date.getDate()}/${date.getMonth() + 1} ${timeStr}`; // ví dụ: "22/9 09:15"
-  } else {
-    return `${date.getDate()}/${
-      date.getMonth() + 1
-    }/${date.getFullYear()} ${timeStr}`; // ví dụ: "15/12/2023 18:40"
+    return timeStr;
   }
+
+  if (isYesterday) {
+    return `${messages.common.yesterday} ${timeStr}`;
+  }
+
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.getDate()}/${date.getMonth() + 1} ${timeStr}`;
+  }
+
+  return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()} ${timeStr}`;
 };

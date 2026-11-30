@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import InfiniteScroll from "react-infinite-scroll-component";
 import type { User } from "@/types/user";
 import { OtherUserProfile } from "../profile/OtherUserProfile";
+import { messages as uiText } from "@/lib/i18n";
 
 
 export const ChatWindowBody = () => {
@@ -88,7 +89,7 @@ export const ChatWindowBody = () => {
                     next={fetchMoreMessages}
                     hasMore={hasMore}
                     scrollableTarget="scrollableDiv"
-                    loader={<p>Đang tải...</p>}
+                    loader={<p>{uiText.common.loading}</p>}
                     inverse={true}
                     style={
                         {
