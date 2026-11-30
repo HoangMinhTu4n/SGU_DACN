@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Label } from "../ui/label";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 const signInSchema = z.object({
   username: z.string().min(3, "Tên đăng nhập phải có ít nhất 3 ký tự"),
@@ -19,6 +19,7 @@ type SignInFormValues = z.infer<typeof signInSchema>;
 export function SignInForm({ className, ...props }: React.ComponentProps<"div">) {
   const { signIn } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const { register, handleSubmit, formState: { errors, isSubmitting }, } = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
   });
@@ -26,11 +27,12 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
   const onSubmit = async (data: SignInFormValues) => {
     const { username, password } = data;
 
-    // gọi backend để signin
+    // Chỉ chuyển hướng khi đăng nhập thực sự thành công.
     await signIn(username, password);
+    if (!useAuthStore.getState().accessToken) return;
 
-    // chuyển hướng về trang chính
-    navigate("/");
+    const from = (location.state as { from?: string } | null)?.from ?? "/";
+    navigate(from, { replace: true });
   };
 
   return (
