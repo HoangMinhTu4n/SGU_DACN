@@ -1,3 +1,29 @@
+# JoyChat — Frontend
+
+## Chạy local
+
+```bash
+npm ci --legacy-peer-deps   # @emoji-mart/react chưa khai báo peer React 19
+npm run dev                 # http://localhost:5173
+npm run build               # tsc -b && vite build
+npm run lint
+```
+
+## Biến môi trường
+
+Copy `.env.example` thành `.env.local` (được git ignore) và điền giá trị thật.
+Các biến `VITE_*` bị nhúng vào bundle, **không commit secret**. Credential TURN cũ
+đã bị xóa khỏi `.env.development` / `.env.production` và cần được rotate ở dịch vụ TURN.
+
+## Cấu trúc
+
+- `src/pages` — route (được lazy load).
+- `src/components` — chia theo feature (`chat`, `auth`, `profile`, `friendRequest`, ...), `ui` là primitive shadcn.
+- `src/stores` — Zustand state + side effect; `src/services` — gọi API; `src/lib/axios` — interceptor refresh token.
+- `src/types` — kiểu dùng chung.
+
+---
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
