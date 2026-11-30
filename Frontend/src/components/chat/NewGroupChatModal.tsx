@@ -6,8 +6,8 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import type { Friend } from "@/types/user";
-import { InviteSuggestionList } from "../newGroupChat/InviteSuggestionList";
-import { SelectedUsersList } from "../newGroupChat/SelectedUsersList";
+import { InviteSuggestionList } from "./InviteSuggestionList";
+import { SelectedUsersList } from "./SelectedUsersList";
 import { toast } from "sonner";
 import { useChatStore } from "@/stores/useChatStore";
 
