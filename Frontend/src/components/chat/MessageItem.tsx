@@ -1,4 +1,5 @@
 import { cn, formatMessageTime } from "@/lib/utils";
+import { messages as uiText } from "@/lib/i18n";
 import type { Conversation, Message, Participant } from "@/types/chat";
 import { UserAvatar } from "./UserAvatar";
 import { Card } from "../ui/card";
@@ -164,7 +165,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                 {message.isOwn && message._id === selectedConvo.lastMessage?._id && (
                     <Badge variant='outline' 
                     className={cn("text-xs px-1.5 py-0.5 h-4 border-0", lastMessageStatus === "seen" ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground")}>
-                        {lastMessageStatus === "seen" ? "Đã xem" : "Đã gửi"}
+                        {lastMessageStatus === "seen" ? uiText.common.seen : uiText.common.sent}
                     </Badge>
                 )}
             </div>
