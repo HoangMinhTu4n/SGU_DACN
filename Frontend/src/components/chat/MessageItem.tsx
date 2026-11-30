@@ -93,7 +93,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                     {canRecall && (
                         <DropdownMenu>
                             <DropdownMenuTrigger
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:opacity-0 md:group-hover:opacity-100"
                                 aria-label="Tùy chọn tin nhắn"
                             >
                                 <MoreVertical className="size-4" />

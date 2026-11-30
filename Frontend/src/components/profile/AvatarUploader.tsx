@@ -11,7 +11,7 @@ export const AvatarUploader = () => {
         fileInputRef.current?.click();
     }
 
-    const handleUpoad = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if(!file) return;
 
@@ -26,12 +26,13 @@ export const AvatarUploader = () => {
             <Button
                 size="icon"
                 variant="secondary"
+                aria-label="Thay đổi ảnh đại diện"
                 onClick={handleClick}
                 className="absolute -bottom-2 -right-2 size-9 rounded-full shadow-md hover:scale-115 transition duration-300 hover:bg-background"
             >
                 <Camera className="size-4"/>
             </Button>
-            <input type="file" hidden ref={fileInputRef} onChange={handleUpoad} />
+            <input type="file" accept="image/*" hidden ref={fileInputRef} onChange={handleUpload} />
         </>
     );
 }
