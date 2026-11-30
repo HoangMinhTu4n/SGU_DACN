@@ -25,6 +25,7 @@ export const ReceivedRequest = () => {
             }
         } catch (error) {
             console.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
+            toast.error("Không thể chấp nhận yêu cầu kết bạn. Vui lòng thử lại.");
         }
     }
 
@@ -34,6 +35,7 @@ export const ReceivedRequest = () => {
             toast.info("Đã từ chối yêu cầu kết bạn.");
         } catch (error) {
             console.error("Lỗi khi từ chối yêu cầu kết bạn:", error);
+            toast.error("Không thể từ chối yêu cầu kết bạn. Vui lòng thử lại.");
         }
     }
 

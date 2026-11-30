@@ -63,6 +63,7 @@ export const AddFriendModal = () => {
             handleCancel();
         } catch (error) {
             console.error("Lỗi khi thêm bạn:", error);
+            toast.error("Gửi lời mời kết bạn thất bại. Vui lòng thử lại.");
         }
     });
 
