@@ -32,9 +32,6 @@ export const useFriendStore = create<FriendState>()((set) => ({
             // console.log(resultMessage.sent)
             // console.log(get().sentList)
             return resultMessage.message;
-        } catch (error) {
-            console.error("Lỗi xảy ra khi gửi lời mời kết bạn", error);
-            return "Gửi lời mời kết bạn thất bại. Vui lòng thử lại.";
         } finally {
             set({ loading: false });
         }
@@ -84,8 +81,6 @@ export const useFriendStore = create<FriendState>()((set) => ({
             set((state) => ({
                 receivedList: state.receivedList.filter((r) => r._id !== requestId)
             }));
-        } catch (error) {
-            console.error("Lỗi xảy ra khi từ chối lời mời kết bạn", error);
         } finally {
             set({ loading: false });
         }
@@ -97,8 +92,6 @@ export const useFriendStore = create<FriendState>()((set) => ({
             set((state) => ({
                 sentList: state.sentList.filter((r) => r._id !== requestId)
             }));
-        } catch (error) {
-            console.error("Lỗi xảy ra khi hủy lời mời kết bạn", error);
         } finally {
             set({ loading: false });
         }

@@ -14,39 +14,24 @@ export const friendService = {
         return res.data;
     },
 
+    // Các method dưới đây để lỗi đi lên store/component; service không nuốt lỗi.
     async getAllFriendRequest(){
-        try {
-            const res = await api.get("/friends/requests");
-            const {sent, received} = res.data;
-            return {sent, received};
-        } catch (error) {
-            console.error("Lỗi khi lấy danh sách yêu cầu kết bạn:", error);
-        }
+        const res = await api.get("/friends/requests");
+        const {sent, received} = res.data;
+        return {sent, received};
     },
 
     async acceptRequest(requestId: string) {
-        try {
-            const res = await api.post(`/friends/requests/${requestId}/accept`);
-            return res.data.requestAcceptedBy;
-        } catch (error) {
-            console.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
-        }
+        const res = await api.post(`/friends/requests/${requestId}/accept`);
+        return res.data.requestAcceptedBy;
     },
 
     async rejectRequest(requestId: string) {
-        try {
-            await api.post(`/friends/requests/${requestId}/reject`);
-        } catch (error) {
-            console.error("Lỗi khi từ chối yêu cầu kết bạn:", error);
-        }
+        await api.post(`/friends/requests/${requestId}/reject`);
     },
 
     async cancelRequest(requestId: string) {
-        try {
-            await api.post(`/friends/requests/${requestId}/cancel`);
-        } catch (error) {
-            console.error("Lỗi khi hủy yêu cầu kết bạn:", error);
-        }
+        await api.post(`/friends/requests/${requestId}/cancel`);
     },
 
     async getFriendList() {
