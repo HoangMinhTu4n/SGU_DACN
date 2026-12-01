@@ -3,6 +3,8 @@ node_modules/
 !.env.example
 jsconfig.json
 .env.production
+!.env.production.example
+.vercel/
 
 # REACT
 # Logs
@@ -29,3 +31,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.vercel
+.env*

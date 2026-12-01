@@ -1,0 +1,41 @@
+name: Deploy backend (Render production)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "Backend/**"
+      - "infra/**"
+      - ".github/workflows/ci-test.yml"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci-test.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Kích hoạt Render deploy qua Deploy Hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: node infra/scripts/deploy-render.mjs
+
+      - name: Đợi backend healthy (/health)
+        env:
+          BACKEND_HEALTH_URL: ${{ vars.BACKEND_HEALTH_URL }}
+          VERIFY_TIMEOUT_MS: "600000"
+        run: node infra/scripts/verify-deploy.mjs

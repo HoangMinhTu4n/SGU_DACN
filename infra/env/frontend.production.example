@@ -1,0 +1,10 @@
+# TÀI LIỆU THAM KHẢO — set các biến này trong Vercel Dashboard (Environment: Production).
+# VITE_* bị nhúng thẳng vào bundle -> tuyệt đối không commit secret vào repo.
+
+VITE_API_URL=https://sgu-dacn-backend.onrender.com/api
+VITE_SOCKET_URL=https://sgu-dacn-backend.onrender.com/
+
+# TURN relay (WebRTC). Để trống 3 biến dưới nếu không dùng TURN.
+VITE_TURN_URL=turn:global.relay.metered.ca:80?transport=tcp,turns:global.relay.metered.ca:443?transport=tcp
+VITE_TURN_USERNAME=
+VITE_TURN_CREDENTIAL=

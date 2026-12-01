@@ -1,0 +1,12 @@
+# TÀI LIỆU THAM KHẢO — set trong Vercel Dashboard (Environment: Preview).
+# Dùng cho nhánh develop, deploy bởi preview-frontend.yml (không có --prod).
+
+VITE_API_URL=https://sgu-dacn-backend.onrender.com/api
+VITE_SOCKET_URL=https://sgu-dacn-backend.onrender.com/
+VITE_TURN_URL=
+VITE_TURN_USERNAME=
+VITE_TURN_CREDENTIAL=
+
+# ⚠️ Giới hạn: backend hiện chỉ cho phép 1 CLIENT_URL (domain production).
+# Preview vì thế chỉ review được UI tĩnh; REST credentialed + Socket.IO từ preview
+# sẽ bị chặn CORS/CSRF. Muốn preview chạy đầy đủ cần sửa backend sang CLIENT_URLS.

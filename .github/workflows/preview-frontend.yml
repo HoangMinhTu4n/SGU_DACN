@@ -1,0 +1,46 @@
+name: Preview frontend (Vercel develop)
+
+# develop chỉ preview frontend. Backend develop vẫn chạy test qua backend-test.yml,
+# không deploy Render. Preview có giới hạn CORS: xem infra/README.md.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "Frontend/**"
+      - "infra/**"
+      - ".github/workflows/frontend-check.yml"
+      - ".github/workflows/preview-frontend.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: preview-frontend-develop
+  cancel-in-progress: true
+
+jobs:
+  check:
+    uses: ./.github/workflows/frontend-check.yml
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: Frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Deploy preview lên Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ENVIRONMENT: preview
+        run: node infra/scripts/deploy-vercel.mjs

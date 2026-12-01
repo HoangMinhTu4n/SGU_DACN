@@ -1,0 +1,39 @@
+# Render Blueprint — dùng để tạo/tái tạo service backend (tuỳ chọn).
+# Deploy thực tế được trigger bởi GitHub Action gọi Deploy Hook, nên autoDeploy: false.
+# Không ghi giá trị thật của secret vào đây: các key để sync: false phải nhập trên Render Dashboard.
+# PORT do Render tự cấp -> KHÔNG khai báo trong file này.
+# Nếu Blueprint từ chối key rootDir, bỏ key đó và set Root Directory = Backend trong Dashboard
+# (service hiện tại đã được cấu hình sẵn như vậy).
+
+services:
+  - type: web
+    name: sgu-dacn-backend
+    runtime: node
+    plan: free
+    rootDir: Backend
+    branch: master
+    autoDeploy: false
+    buildCommand: npm ci --legacy-peer-deps
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_TRANSACTIONS
+        value: "true"
+      - key: GROUP_ADMIN_ONLY
+        value: "false"
+      - key: MONGODB_CONNECTION_STRING
+        sync: false
+      - key: ACCESS_TOKEN_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: REDIS_URL
+        sync: false

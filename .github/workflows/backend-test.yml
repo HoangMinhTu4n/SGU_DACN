@@ -5,26 +5,5 @@ on:
   pull_request:
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: Backend
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: Backend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-
-      - name: Integration tests (mongod thật qua mongodb-memory-server)
-        run: npm test
-
-      - name: Kiểm tra lỗ hổng dependency production
-        run: npm audit --omit=dev --audit-level=high
+  ci:
+    uses: ./.github/workflows/ci-test.yml

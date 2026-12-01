@@ -1,0 +1,24 @@
+# TÀI LIỆU THAM KHẢO — không commit giá trị thật.
+# Các biến này được set trên Render Dashboard (hoặc render.yaml với sync: false).
+# File Backend/.env.local vẫn dùng cho dev; Backend/.env đã được gitignore.
+
+# Do Render tự cấp, KHÔNG set tay.
+# PORT=
+
+NODE_ENV=production
+MONGODB_CONNECTION_STRING=<mongodb+srv://...>
+ACCESS_TOKEN_SECRET=<openssl rand -hex 32>
+
+# Phải khớp CHÍNH XÁC domain Vercel production (dùng cho CORS, CSRF guard và Socket.IO).
+CLIENT_URL=https://<ten-project>.vercel.app
+
+# Để trống nếu chạy 1 instance. Cần Redis khi scale nhiều instance (kèm sticky session).
+REDIS_URL=
+
+# Atlas / replica set: true. Mongo standalone: false.
+MONGODB_TRANSACTIONS=true
+GROUP_ADMIN_ONLY=false
+
+CLOUDINARY_CLOUD_NAME=<cloud-name>
+CLOUDINARY_API_KEY=<api-key>
+CLOUDINARY_API_SECRET=<api-secret>
