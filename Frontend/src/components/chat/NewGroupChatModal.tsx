@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useFriendStore } from "@/stores/useFriendStore";
 import { UserPlus, Users } from "lucide-react";
 import { useState } from "react";
@@ -6,8 +7,8 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import type { Friend } from "@/types/user";
-import { InviteSuggestionList } from "../newGroupChat/InviteSuggestionList";
-import { SelectedUsersList } from "../newGroupChat/SelectedUsersList";
+import { InviteSuggestionList } from "./InviteSuggestionList";
+import { SelectedUsersList } from "./SelectedUsersList";
 import { toast } from "sonner";
 import { useChatStore } from "@/stores/useChatStore";
 
@@ -20,13 +21,13 @@ export const NewGroupChatModal = () => {
     const { createConversation, loading } = useChatStore();
 
     const handleGetFriends = async () => {
-        // console.log("Đang lấy danh sách bạn bè...");
+        // logger.log("Đang lấy danh sách bạn bè...");
         await getFriendList();
     };
 
     let filteredFriends: Friend[] = [];
 
-    // console.log("Danh sách bạn bè:", friends);
+    // logger.log("Danh sách bạn bè:", friends);
 
     const handleSelectFriend = (friend: Friend) => {
         setInvitedUsers([...invitedUsers, friend]);
@@ -55,7 +56,7 @@ export const NewGroupChatModal = () => {
             setInvitedUsers([]);
             setOpen(false);
         } catch (error) {
-            console.error("Lỗi khi tạo nhóm chat trong newgroupchatModal", error);
+            logger.error("Lỗi khi tạo nhóm chat trong newgroupchatModal", error);
         }
     };
 

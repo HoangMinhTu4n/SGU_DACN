@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
 export const connectDB = async () => {
     try {
@@ -7,5 +7,14 @@ export const connectDB = async () => {
     } catch (error) {
         console.error("MongoDB connection error:", error);
         process.exit(1);
+    }
+};
+
+export const disconnectDB = async () => {
+    try {
+        await mongoose.disconnect();
+        console.log("MongoDB disconnected");
+    } catch (error) {
+        console.error("MongoDB disconnect error:", error);
     }
 };

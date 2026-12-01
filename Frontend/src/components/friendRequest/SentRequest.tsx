@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useFriendStore } from "@/stores/useFriendStore";
 import { FriendRequestItem } from "./FriendRequestItem";
 import { Button } from "../ui/button";
@@ -14,9 +15,13 @@ export const SentRequest = () => {
     }
 
     const handleFriendAction = async (sentRequestId: string) => {
-        await cancelSentRequest(sentRequestId);
-        toast.success("Đã hủy lời mời kết bạn");
-        return;
+        try {
+            await cancelSentRequest(sentRequestId);
+            toast.success("Đã hủy lời mời kết bạn");
+        } catch (error) {
+            logger.error("Lỗi khi hủy lời mời kết bạn:", error);
+            toast.error("Không thể hủy lời mời kết bạn. Vui lòng thử lại.");
+        }
     };
     return (
         <div className="space-y-3 mt-4">

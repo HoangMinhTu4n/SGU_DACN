@@ -1,5 +1,5 @@
 import type { Friend } from "@/types/user";
-import { UserAvatar } from "../chat/UserAvatar";
+import { UserAvatar } from "./UserAvatar";
 import { X } from "lucide-react";
 
 interface SelectedUsersListProps {
@@ -20,10 +20,14 @@ export const SelectedUsersList = ({ invitedUsers, onRemove }: SelectedUsersListP
                         <UserAvatar type="chat" name={user.displayName} avatarUrl={user.avatarUrl} />
                         <span>{user.displayName}</span>
 
-                        <X 
-                            className="size-3 cursor-pointer hover:text-destructive"
+                        <button
+                            type="button"
+                            aria-label={`Bỏ chọn ${user.displayName}`}
+                            className="inline-flex size-6 items-center justify-center rounded-full cursor-pointer hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             onClick={() => onRemove(user)}
-                        />
+                        >
+                            <X className="size-3" />
+                        </button>
                     </div>
                 ))
            }

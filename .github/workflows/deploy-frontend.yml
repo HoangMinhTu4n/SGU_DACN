@@ -1,0 +1,50 @@
+name: Deploy frontend (Vercel production)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "Frontend/**"
+      - "infra/**"
+      - ".github/workflows/frontend-check.yml"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend-production
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/frontend-check.yml
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: Frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Deploy production lên Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ENVIRONMENT: production
+        run: node infra/scripts/deploy-vercel.mjs
+
+      - name: Verify URL production
+        env:
+          SKIP_BACKEND_VERIFY: "1"
+          FRONTEND_URL: ${{ vars.FRONTEND_PRODUCTION_URL }}
+        run: node infra/scripts/verify-deploy.mjs

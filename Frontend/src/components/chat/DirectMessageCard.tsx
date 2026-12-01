@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import type { Conversation } from "@/types/chat"
 import { ChatCard } from "./ChatCard";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -8,8 +9,11 @@ import { StatusBadge } from "./StatusBadge";
 import { UnreadCountBadge } from "./UnreadCountBadge";
 import { useSocketStore } from "@/stores/useSocketStore";
 import { toast } from "sonner";
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
+    const [confirmOpen, setConfirmOpen] = useState(false);
     const {onlineUsers} = useSocketStore();
     const {user} = useAuthStore();
     const {activeConversationId, setActiveConversation, messages, fetchMessages, deleteConversation} = useChatStore();
@@ -36,22 +40,18 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
     }
 
     const handleDeleteConversation = async () => {
-        const confirmed = window.confirm("Bạn có chắc muốn xóa cuộc trò chuyện này khỏi thiết bị của bạn?");
-        if (!confirmed) {
-            return;
-        }
-
         try {
             await deleteConversation(convo._id);
             toast.success("Đã xóa cuộc trò chuyện");
         } catch (error) {
-            console.error("Xóa cuộc trò chuyện thất bại", error);
+            logger.error("Xóa cuộc trò chuyện thất bại", error);
             toast.error("Không thể xóa cuộc trò chuyện. Vui lòng thử lại.");
         }
     };
 
     
-    return <ChatCard convoId={convo._id} name={otherUser.user.displayName ?? ""}
+    return (<>
+    <ChatCard convoId={convo._id} name={otherUser.user.displayName ?? ""}
         timestamp={convo.lastMessage?.createdAt ? new Date(convo.lastMessage.createdAt) : undefined}
         isActive={activeConversationId === convo._id}
         onSelect={handleSelectConversation}
@@ -66,6 +66,17 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         subtitle={
             <p className={cn("text-sm truncate", unreadCount > 0 ? "font-medium text-foreground" : "text-muted-foreground")}>{lastMessage}</p>
         }
-        onDelete={handleDeleteConversation}
+        onDelete={() => setConfirmOpen(true)}
     />
+        <ConfirmDialog
+            open={confirmOpen}
+            onOpenChange={setConfirmOpen}
+            title="Xóa cuộc trò chuyện"
+            description="Cuộc trò chuyện sẽ bị xóa khỏi danh sách của bạn. Hành động này không thể hoàn tác."
+            confirmLabel="Xóa"
+            destructive
+            onConfirm={handleDeleteConversation}
+        />
+    </>
+    );
 };

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
     Dialog,
@@ -27,15 +28,17 @@ export const FriendRequestDialog = ({ open, setOpen }: FriendRequestDialogProps)
     const { getAllFriendRequest } = useFriendStore();
     
     useEffect(() => {
+        if (!open) return;
+
         const loadRequest = async () => {
             try {
                 await getAllFriendRequest();
             } catch (error) {
-                console.error("Lỗi khi tải danh sách yêu cầu kết bạn:", error);
+                logger.error("Lỗi khi tải danh sách yêu cầu kết bạn:", error);
             }
         };
         loadRequest();
-    }, []);
+    }, [open, getAllFriendRequest]);
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className="sm:max-w-lg">

@@ -8,6 +8,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Apply theme trước khi React mount để tránh flash sáng khi reload.
+      try {
+        var saved = localStorage.getItem("theme-storage");
+        if (saved && JSON.parse(saved).state?.isDarkMode === true) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch (_) {}
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

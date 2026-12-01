@@ -13,14 +13,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { Moon, Sun } from "lucide-react"
-import { Switch } from "../ui/switch"
+import { ThemeToggle } from "@/components/ThemeToggle"
 import { CreateNewChat } from "../chat/CreateNewChat"
 import { NewGroupChatModal } from "../chat/NewGroupChatModal"
 import { GroupChatList } from "../chat/GroupChatList"
-import { AddFriendModal } from "../chat/AddFriendModal"
+import { AddFriendModal } from "../addFriend/AddFriendModal"
 import { DirectMessageList } from "../chat/DirectMessageList"
-import { useThemeStore } from "@/stores/useThemeStore"
 import { useAuthStore } from "@/stores/useAuthStore"
 import { useFriendStore } from "@/stores/useFriendStore"
 import { UnreadCountBadge } from "../chat/UnreadCountBadge"
@@ -29,7 +27,6 @@ import { ConversationSkeleton } from "../skeleton/ConversationSkeleton"
 
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { isDarkMode, toggleTheme } = useThemeStore();
   const { user } = useAuthStore();
   const { receivedList } = useFriendStore();
   const { convoLoading } = useChatStore();
@@ -41,14 +38,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<a href="#" />} className="bg-gradient-primary">
+            <SidebarMenuButton size="lg" render={<button type="button" />} className="bg-gradient-primary">
               <div className="flex w-full items-center px-2 justify-between">
                 <h1 className="text-xl font-bold text-white">JoyChat</h1>
-                <div className="flex items-center gap-2">
-                  <Sun className="size-4 text-white/80"></Sun>
-                  <Switch checked={isDarkMode} onCheckedChange={toggleTheme} className="data-[state=checked]:bg-background/80" />
-                  <Moon className="size-4 text-white/80"></Moon>
-                </div>
+                <ThemeToggle
+                  iconClassName="text-white/80"
+                  switchClassName="data-[state=checked]:bg-background/80"
+                />
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

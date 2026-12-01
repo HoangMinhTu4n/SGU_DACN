@@ -7,6 +7,13 @@
 - **Backend**: Node.js, Express.js, Socket.io (xử lý realtime), MongoDB (Mongoose).
 - **Frontend**: React.js (Vite), TypeScript, Tailwind CSS, Zustand (quản lý state).
 
+## 🚀 Deploy tự động
+
+- Backend: GitHub Actions → Render Deploy Hook ( chỉ deploy sau khi test + audit pass ).
+- Frontend: GitHub Actions → Vercel CLI ( production từ `master`, preview từ `develop` ).
+- Cấu hình, secrets cần thiết và checklist thiết lập: xem [`infra/README.md`](./infra/README.md)
+  và [`infra/CHECKLIST.md`](./infra/CHECKLIST.md).
+
 ## ✨ Chức Năng Tiêu Biểu
 
 - Nhắn tin thời gian thực (1-1 và nhóm).

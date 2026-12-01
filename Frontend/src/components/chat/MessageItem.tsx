@@ -1,4 +1,5 @@
 import { cn, formatMessageTime } from "@/lib/utils";
+import { messages as uiText } from "@/lib/i18n";
 import type { Conversation, Message, Participant } from "@/types/chat";
 import { UserAvatar } from "./UserAvatar";
 import { Card } from "../ui/card";
@@ -17,6 +18,8 @@ interface MessageItemProps {
 }
 
 export const MessageItem = ({ message, index, messages, selectedConvo, lastMessageStatus, onAvatarClick }: MessageItemProps) => {
+    const recallMessage = useChatStore((state) => state.recallMessage);
+    const isCallSummary = useChatStore((state) => Boolean(state.callMessageIds[message._id]));
     const prev = index + 1 < messages.length ? messages[index + 1] : undefined;
 
     const isShowTime = index === 0 ||  
@@ -37,11 +40,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
     const isVisualAttachment = isImageAttachment || isVideoAttachment;
     const shouldShowContent = !hasAttachment && Boolean(message.content);
 
-    const isCallSummary = !message.fileUrl
-        && (message.type === "audio" || message.type === "video")
-        && (message.content ?? "").toLowerCase().includes("cuộc gọi");
     const canRecall = message.isOwn && !isRecalled && !isCallSummary;
-    const recallMessage = useChatStore((state) => state.recallMessage);
 
     let callIcon = null;
     if (!hasAttachment && !isRecalled && (message.type === "audio" || message.type === "video")) {
@@ -93,7 +92,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                     {canRecall && (
                         <DropdownMenu>
                             <DropdownMenuTrigger
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:opacity-0 md:group-hover:opacity-100"
                                 aria-label="Tùy chọn tin nhắn"
                             >
                                 <MoreVertical className="size-4" />
@@ -166,7 +165,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                 {message.isOwn && message._id === selectedConvo.lastMessage?._id && (
                     <Badge variant='outline' 
                     className={cn("text-xs px-1.5 py-0.5 h-4 border-0", lastMessageStatus === "seen" ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground")}>
-                        {lastMessageStatus === "seen" ? "Đã xem" : "Đã gửi"}
+                        {lastMessageStatus === "seen" ? uiText.common.seen : uiText.common.sent}
                     </Badge>
                 )}
             </div>

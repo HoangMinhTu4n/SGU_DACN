@@ -38,6 +38,9 @@ export interface ChatState {
         hasMore: boolean; // infinite scroll 
         nextCursor?: string | null; // phân trang
     }>;
+    // Đánh dấu tin nhắn là summary cuộc gọi mà không phải regex trong UI.
+    callMessageIds: Record<string, boolean>;
+    markCallMessage: (messageId: string) => void;
     activeConversationId: string | null;
     convoLoading: boolean;
     messagesLoading: boolean;
@@ -47,8 +50,8 @@ export interface ChatState {
     setActiveConversation: (id: string | null) => void;
     fetchConversations: () => Promise<void>;
     fetchMessages: (conversationId?: string) => Promise<void>;
-    sendPrivateMessage: (receiverId: string, content: string, type?: string, conversationId?: string) => Promise<void>;
-    sendGroupMessage: (conversationId: string, content: string, type?: string) => Promise<void>; 
+    sendPrivateMessage: (receiverId: string, content: string, type?: string, conversationId?: string) => Promise<Message | undefined>;
+    sendGroupMessage: (conversationId: string, content: string, type?: string) => Promise<Message | undefined>; 
     sendPrivateFile: (receiverId: string, file: File, conversationId?: string, content?: string) => Promise<void>;
     sendGroupFile: (conversationId: string, file: File, content?: string) => Promise<void>;
     // thêm tin nhắn vào store 

@@ -26,6 +26,11 @@ const messageSchema = new mongoose.Schema({
         default: null,
         trim: true,
     },
+    fileId: {
+        type: String,
+        default: null,
+        trim: true,
+    },
         mimeType: {
         type: String,
         default: null,

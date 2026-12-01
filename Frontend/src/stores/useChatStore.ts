@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import {create} from "zustand";
 import {persist} from "zustand/middleware";
 import type { ChatState } from "@/types/store";
@@ -5,11 +6,20 @@ import { chatService } from "@/services/chatService";
 import { useAuthStore } from "./useAuthStore";
 import { useSocketStore } from "./useSocketStore";
 
+// Nhận diện summary cuộc gọi ở một nơi duy nhất; UI chỉ đọc cờ metadata.
+// TODO: thay regex bằng cờ do backend trả về khi API hỗ trợ.
+const CALL_SUMMARY_PATTERN = /^Cuộc gọi (video|audio) (đã kết thúc|bị lỡ)$/;
+const isCallSummaryContent = (content?: string | null) =>
+    Boolean(content && CALL_SUMMARY_PATTERN.test(content.trim()));
+
 export const useChatStore = create<ChatState>()(
     persist(
         (set, get) => ({
             conversations: [],
             messages: {},
+            callMessageIds: {},
+            markCallMessage: (messageId) =>
+                set((state) => ({ callMessageIds: { ...state.callMessageIds, [messageId]: true } })),
             activeConversationId: null,
             convoLoading: false, // trạng thái loading của hội thoại
             messagesLoading: false, // trạng thái loading của tin nhắn trong hội thoại
@@ -20,6 +30,7 @@ export const useChatStore = create<ChatState>()(
                 set({
                     conversations: [],
                     messages: {},
+                    callMessageIds: {},
                     activeConversationId: null,
                     convoLoading: false,
                     messagesLoading: false,
@@ -31,7 +42,7 @@ export const useChatStore = create<ChatState>()(
                     const { conversations } = await chatService.fetchConversations();
                     set({ conversations, convoLoading: false });
                 } catch (error) {
-                    console.error("Lấy danh sách cuộc trò chuyện thất bại", error);
+                    logger.error("Lấy danh sách cuộc trò chuyện thất bại", error);
                     set({ convoLoading: false });
                 }
             },
@@ -58,7 +69,11 @@ export const useChatStore = create<ChatState>()(
                     const processed = fetched.map((msg) => ({
                         ...msg,
                         isOwn: msg.senderId === user?._id,
-                    }))
+                    }));
+                    const callFlags = processed.reduce<Record<string, boolean>>((acc, msg) => {
+                        if (isCallSummaryContent(msg.content)) acc[msg._id] = true;
+                        return acc;
+                    }, {});
 
                     set((state) => {
                         const prev = state.messages[convoId]?.items ?? [];
@@ -72,10 +87,11 @@ export const useChatStore = create<ChatState>()(
                                     nextCursor: cursor ?? null,
                                 },
                             },
+                            callMessageIds: { ...state.callMessageIds, ...callFlags },
                         };
                     });
                 } catch (error) {
-                    console.error("Lấy tin nhắn thất bại", error);
+                    logger.error("Lấy tin nhắn thất bại", error);
 
                 } finally {
                     set({ messagesLoading: false });
@@ -85,24 +101,26 @@ export const useChatStore = create<ChatState>()(
                 try {
                     const {activeConversationId} = get();
                     const targetConversationId = conversationId ?? activeConversationId ?? undefined;
-                    await chatService.sendPrivateMessage(receiverId, content, type, targetConversationId);
+                    const message = await chatService.sendPrivateMessage(receiverId, content, type, targetConversationId);
                     set((state)=>(
                         {
                             conversations: state.conversations.map((c) => c._id === targetConversationId ? {...c, seenby: []} : c),
                         }
                     ));
+                    return message;
                 } catch (error) {
-                    console.error("Gửi tin nhắn trực tiếp thất bại", error);
+                    logger.error("Gửi tin nhắn trực tiếp thất bại", error);
                 }
             },
             sendGroupMessage: async (conversationId, content, type) => {
                 try {
-                    await chatService.sendGroupMessage(conversationId, content, type);
+                    const message = await chatService.sendGroupMessage(conversationId, content, type);
                     set((state)=>({
                         conversations: state.conversations.map((c) => c._id === get().activeConversationId ? {...c, seenby: []} : c),
                     }));
+                    return message;
                 } catch (error) {
-                    console.error("Gửi tin nhắn nhóm thất bại", error);
+                    logger.error("Gửi tin nhắn nhóm thất bại", error);
                 }
             },
             sendPrivateFile: async (receiverId, file, conversationId, content) => {
@@ -116,7 +134,7 @@ export const useChatStore = create<ChatState>()(
                         }
                     ));
                 } catch (error) {
-                    console.error("Gửi file tin nhắn trực tiếp thất bại", error);
+                    logger.error("Gửi file tin nhắn trực tiếp thất bại", error);
                     throw error;
                 }
             },
@@ -129,7 +147,7 @@ export const useChatStore = create<ChatState>()(
                         }
                     ));
                 } catch (error) {
-                    console.error("Gửi file tin nhắn nhóm thất bại", error);
+                    logger.error("Gửi file tin nhắn nhóm thất bại", error);
                     throw error;
                 }
             },
@@ -161,14 +179,17 @@ export const useChatStore = create<ChatState>()(
                                 ...state.messages,
                                 [convoId]:{
                                     items: [...prevItems, message],
-                                    hasMore: state.messages[convoId].hasMore,
-                                    nextCursor: state.messages[convoId].nextCursor ?? undefined,
+                                    hasMore: state.messages[convoId]?.hasMore ?? false,
+                                    nextCursor: state.messages[convoId]?.nextCursor ?? undefined,
                                 },
                             },
+                            callMessageIds: isCallSummaryContent(message.content)
+                                ? { ...state.callMessageIds, [message._id]: true }
+                                : state.callMessageIds,
                         };
                     });
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi thêm tin nhắn vào store", error);
+                    logger.error("Lỗi xảy ra khi thêm tin nhắn vào store", error);
                 }
             },
             applyMessageUpdate: (message, conversation) => {
@@ -237,7 +258,7 @@ export const useChatStore = create<ChatState>()(
                         });
                     }
                 } catch (error) {
-                    console.error("Không thể thu hồi tin nhắn", error);
+                    logger.error("Không thể thu hồi tin nhắn", error);
                     throw error;
                 }
             },
@@ -350,7 +371,7 @@ export const useChatStore = create<ChatState>()(
                     }));
                     
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi gọi markAsSeen trong store", error);
+                    logger.error("Lỗi xảy ra khi gọi markAsSeen trong store", error);
                 }
             },
             addConvo: (convo) => {
@@ -365,7 +386,8 @@ export const useChatStore = create<ChatState>()(
             },
             removeConversation: (conversationId) => {
                 set((state) => {
-                    const { [conversationId]: removed, ...remainingMessages } = state.messages;
+                    const remainingMessages = { ...state.messages };
+                    delete remainingMessages[conversationId];
                     return {
                         conversations: state.conversations.filter((c) => c._id !== conversationId),
                         messages: remainingMessages,
@@ -383,7 +405,7 @@ export const useChatStore = create<ChatState>()(
                         }
                     });
                     if(isExisting){
-                        console.warn("Cuộc trò chuyện đã tồn tại, không tạo lại");
+                        logger.warn("Cuộc trò chuyện đã tồn tại, không tạo lại");
                         return;
                     }
                     const conversation = await chatService.createConversation(type, name, memberIds);
@@ -391,7 +413,7 @@ export const useChatStore = create<ChatState>()(
                     get().setActiveConversation(conversation._id);
                     useSocketStore.getState().socket?.emit("join-conversation", conversation._id);
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi tạo cuộc trò chuyện mới", error);
+                    logger.error("Lỗi xảy ra khi tạo cuộc trò chuyện mới", error);
                 } finally {
                     set({ loading: false });
                 }
@@ -405,7 +427,7 @@ export const useChatStore = create<ChatState>()(
                     }
                     return conversation;
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi thêm thành viên vào nhóm", error);
+                    logger.error("Lỗi xảy ra khi thêm thành viên vào nhóm", error);
                     return undefined;
                 } finally {
                     set({ loading: false });
@@ -418,7 +440,7 @@ export const useChatStore = create<ChatState>()(
                     useSocketStore.getState().socket?.emit("leave-conversation", conversationId);
                     get().removeConversation(conversationId);
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi rời nhóm", error);
+                    logger.error("Lỗi xảy ra khi rời nhóm", error);
                 } finally {
                     set({ loading: false });
                 }
@@ -429,7 +451,7 @@ export const useChatStore = create<ChatState>()(
                     await chatService.deleteConversation(conversationId);
                     get().removeConversation(conversationId);
                 } catch (error) {
-                    console.error("Lỗi xảy ra khi xóa cuộc hội thoại", error);
+                    logger.error("Lỗi xảy ra khi xóa cuộc hội thoại", error);
                     throw error;
                 } finally {
                     set({ loading: false });

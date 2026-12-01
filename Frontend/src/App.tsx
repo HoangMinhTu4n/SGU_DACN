@@ -1,29 +1,45 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { ChatPage } from './pages/ChatPage'
-import { SignInPage } from './pages/SignInPage'
-import { SignUpPage } from './pages/SignUpPage'
-import { CallWindowPage } from './pages/CallWindowPage'
+import { lazy } from 'react'
 import { Toaster } from 'sonner'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import { useThemeStore } from './stores/useThemeStore'
 import { useEffect } from 'react'
 import { useAuthStore } from './stores/useAuthStore'
 import { useSocketStore } from './stores/useSocketStore'
+
+const ChatPage = lazy(() => import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })));
+const SignInPage = lazy(() => import('./pages/SignInPage').then((m) => ({ default: m.SignInPage })));
+const SignUpPage = lazy(() => import('./pages/SignUpPage').then((m) => ({ default: m.SignUpPage })));
+const CallWindowPage = lazy(() => import('./pages/CallWindowPage').then((m) => ({ default: m.CallWindowPage })));
+
 function App() {
-  const {isDarkMode, setTheme} = useThemeStore();
-  const {accessToken} = useAuthStore();
-  const {connectSocket, disconnectSocket} = useSocketStore();
+  const { isDarkMode, setTheme } = useThemeStore();
+  const { accessToken } = useAuthStore();
+  const isAuthenticated = Boolean(accessToken);
 
   useEffect(() => {
     setTheme(isDarkMode);
-  }, [isDarkMode]);
+  }, [isDarkMode, setTheme]);
 
+  // Chỉ connect/disconnect khi trạng thái đăng nhập đổi.
+  // Token rotation (refresh) không được disconnect socket: CallWindowPage sẽ
+  // chạy cleanupMedia() và dừng track ngay giữa cuộc gọi.
   useEffect(() => {
-    if (accessToken) {
-      connectSocket();
+    if (isAuthenticated) {
+      useSocketStore.getState().connectSocket();
+    } else {
+      useSocketStore.getState().disconnectSocket();
     }
+  }, [isAuthenticated]);
 
-    return () => disconnectSocket(); // ngắt kết nối socket khi component unmount hoặc accessToken thay đổi
+  // Sau khi refresh token, cập nhật auth của socket hiện tại thay vì tạo lại kết nối.
+  useEffect(() => {
+    if (!accessToken) return;
+
+    const socket = useSocketStore.getState().socket;
+    if (socket) {
+      socket.auth = { ...socket.auth, token: accessToken };
+    }
   }, [accessToken]);
 
   return (

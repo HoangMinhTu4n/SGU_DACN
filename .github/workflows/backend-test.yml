@@ -1,0 +1,9 @@
+name: Backend tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci-test.yml

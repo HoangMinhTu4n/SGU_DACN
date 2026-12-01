@@ -1,6 +1,7 @@
 import { useFriendStore } from "@/stores/useFriendStore";
 import { DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
-import { MessageCircleMore, Users } from "lucide-react";
+import { MessageCircleMore } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { Card } from "../ui/card";
 import { UserAvatar } from "../chat/UserAvatar";
 import { useChatStore } from "@/stores/useChatStore";
@@ -19,7 +20,7 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
 
 
     const handleAddConversation = async (friendId: string) => {
-        // console.log(friendId)
+        // logger.log(friendId)
         await createConversation("private", "", [friendId]);
         onClose?.();
     };
@@ -60,8 +61,11 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
                     className="h-10"
                 />
                 <div className="space-y-2 max-h-60 overflow-y-auto beautiful-scrollbar">
-                    {!!friends ? (
-                        filteredFriends.length > 0 ? (
+                    {friends.length === 0 ? (
+                        <EmptyState title="Chưa có bạn bè nào. Hãy kết bạn để bắt đầu trò chuyện!" />
+                    ) : filteredFriends.length === 0 ? (
+                        <EmptyState title="Không tìm thấy bạn nào phù hợp." />
+                    ) : (
                         filteredFriends.map((friend) => (
                         <Card key={friend._id}
                             onClick={() => handleAddConversation(friend._id)}
@@ -85,17 +89,7 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
                                 </div>
                             </div>
                         </Card>
-                    ))
-                    ) : (
-                        <div className="text-center py-8 text-muted-foreground">
-                            <Users className="size-12 mx-auto mb-3 opacity-50"/>
-                            Không tìm thấy bạn nào phù hợp.
-                        </div>
-                    )) : (
-                        <div className="text-center py-8 text-muted-foreground">
-                            <Users className="size-12 mx-auto mb-3 opacity-50"/>
-                            Chưa có bạn bè nào. Hãy kết bạn để bắt đầu trò chuyện!
-                        </div>
+                        ))
                     )}
                 </div>
             </div>

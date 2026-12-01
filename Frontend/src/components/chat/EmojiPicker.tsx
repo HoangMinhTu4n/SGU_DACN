@@ -19,7 +19,10 @@ export const EmojiPicker = ({ onChange }: EmojiPickerProps) => {
             <PopoverContent side="right" sideOffset={40} className="bg-transparent border-none shadow-none drop-shadow-none mb-12">
                 <Picker theme={isDarkMode ? "dark" : "light"}
                         data={data}
-                        onEmojiSelect={(emoji: any) => onChange(emoji.native)}
+                        onEmojiSelect={(emoji: unknown) => {
+                            const native = (emoji as { native?: string })?.native;
+                            if (native) onChange(native);
+                        }}
                         emojiSize={24}
                 />
             </PopoverContent>

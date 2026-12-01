@@ -1,43 +1,86 @@
-import User from '../models/User.js';
-import { hashPassword, comparePassword } from '../utils/hash.js';
-import jwt from 'jsonwebtoken';
-import Session from '../models/Session.js';
-import crypto from 'crypto';    
+import User from "../models/User.js";
+import { hashPassword, comparePassword, hashToken } from "../utils/hash.js";
+import jwt from "jsonwebtoken";
+import Session from "../models/Session.js";
+import crypto from "crypto";
+import { isObjectId } from "../utils/validate.js";
 
-const ACCESS_TOKEN_TTL = '15m'; // 15 phút
-const REFRESH_TOKEN_TTL = 14 * 24 * 60 * 60 * 1000; // 14 ngày (tính bằng giây)
+const ACCESS_TOKEN_TTL = "15m";
+const REFRESH_TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const REFRESH_GRACE_MS = 60 * 1000;
+const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HASHED_TOKEN_REGEX = /^[a-f0-9]{64}$/;
+
+const cookieOptions = () => ({
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: REFRESH_TOKEN_TTL_MS,
+    path: "/",
+});
+
+const createSession = async (userId) => {
+    const refreshToken = crypto.randomBytes(64).toString("hex");
+
+    await Session.create({
+        userId,
+        refreshToken: hashToken(refreshToken),
+        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
+    });
+
+    return refreshToken;
+};
+
+const normalizeStoredToken = (value) => (
+    HASHED_TOKEN_REGEX.test(value) ? value : hashToken(value)
+);
 
 export const signUp = async (req, res) => {
     try {
         const { username, password, email, firstName, lastName } = req.body;
-        console.log(req.body);
 
         if (!username || !password || !email || !firstName || !lastName) {
-            console.log(username, password, email, firstName, lastName);
             return res.status(400).json({ message: "Tất cả trường không được thiếu" });
         }
 
-        //Kiểm tra username đã tồn tại chưa
-        const existingUser = await User.findOne({ username });
-        if (existingUser) {
-            return res.status(409).json({ message: "Username đã tồn tại" });
+        const normalizedUsername = String(username).trim().toLowerCase();
+        const normalizedEmail = String(email).trim().toLowerCase();
+
+        if (!USERNAME_REGEX.test(normalizedUsername)) {
+            return res.status(400).json({ message: "Tên người dùng không hợp lệ" });
         }
 
-        //Mã hóa mật khẩu
-        const hashedPassword = await hashPassword(password);
+        if (!EMAIL_REGEX.test(normalizedEmail)) {
+            return res.status(400).json({ message: "Email không hợp lệ" });
+        }
 
-        //Tạo người dùng mới
+        if (String(password).length < 6) {
+            return res.status(400).json({ message: "Mật khẩu phải có ít nhất 6 ký tự" });
+        }
+
+        const existingUser = await User.findOne({
+            $or: [{ username: normalizedUsername }, { email: normalizedEmail }],
+        }).select("_id");
+
+        if (existingUser) {
+            return res.status(409).json({ message: "Username hoặc email đã tồn tại" });
+        }
+
         await User.create({
-            username,
-            hashedPassword,
-            email,
-            displayName: `${firstName} ${lastName}`,
+            username: normalizedUsername,
+            hashedPassword: await hashPassword(String(password)),
+            email: normalizedEmail,
+            displayName: `${String(firstName).trim()} ${String(lastName).trim()}`.trim(),
         });
 
-        return res.status(204).json({ message: "Đăng ký thành công" });
-
-
+        return res.status(201).json({ message: "Đăng ký thành công" });
     } catch (error) {
+        if (error?.code === 11000) {
+            return res.status(409).json({ message: "Username hoặc email đã tồn tại" });
+        }
+
+        console.error("Lỗi khi đăng ký:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -50,93 +93,137 @@ export const signIn = async (req, res) => {
             return res.status(400).json({ message: "Tất cả trường không được thiếu" });
         }
 
-        //Kiểm tra người dùng có tồn tại không
-        const existingUser = await User.findOne({ username });
-        if (!existingUser) {
-            return res.status(401).json({ message: "Người dùng không tồn tại" });
+        const existingUser = await User.findOne({ username: String(username).trim().toLowerCase() });
+
+        // Dùng chung một message cho mọi trường hợp để không lộ user tồn tại hay không.
+        const invalidMessage = { message: "Tên tài khoản hoặc mật khẩu không chính xác" };
+        if (!existingUser || existingUser.status !== "active") {
+            return res.status(401).json(invalidMessage);
         }
 
-        //So sánh mật khẩu
-        const isPasswordValid = await comparePassword(password, existingUser.hashedPassword);
+        const isPasswordValid = await comparePassword(String(password), existingUser.hashedPassword);
         if (!isPasswordValid) {
-            return res.status(401).json({ message: "Mật khẩu hoặc tên tài khoản không chính xác" });
+            return res.status(401).json(invalidMessage);
         }
 
-        //Nếu khớp tạo jwt hoặc session ở đây
-        const accessToken = jwt.sign({userId: existingUser._id}, process.env.ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_TOKEN_TTL });
+        const accessToken = jwt.sign(
+            { userId: existingUser._id },
+            process.env.ACCESS_TOKEN_SECRET,
+            { expiresIn: ACCESS_TOKEN_TTL },
+        );
+        const refreshToken = await createSession(existingUser._id);
 
-        //Tạo refresh token
-        const refreshToken = crypto.randomBytes(64).toString('hex');
+        // Giới hạn số session hoạt động/user (giữ 10 session gần nhất).
+        const sessions = await Session.find({ userId: existingUser._id })
+            .sort({ createdAt: -1 })
+            .select("_id");
+        if (sessions.length > 10) {
+            await Session.deleteMany({
+                _id: { $in: sessions.slice(10).map((item) => item._id) },
+            });
+        }
 
-        //Tạo session mới để lưu refresh token
-        await Session.create({
-            userId: existingUser._id,
-            refreshToken,
-            expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL),
+        res.cookie("refreshToken", refreshToken, cookieOptions());
+
+        return res.status(200).json({
+            message: `Người dùng ${existingUser.displayName} đăng nhập thành công`,
+            accessToken,
         });
-
-        //Trả refresh token cho client về trong cookie
-        res.cookie('refreshToken', refreshToken, {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'none',
-            maxAge: REFRESH_TOKEN_TTL,
-        });
-
-        //Trả access token về trong response
-        return res.status(200).json({ message: `Người dùng ${existingUser.displayName} đăng nhập thành công`, accessToken });
-
     } catch (error) {
+        console.error("Lỗi khi đăng nhập:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
 
 export const signOut = async (req, res) => {
     try {
-        //lấy refresh token từ cookie
         const token = req.cookies?.refreshToken;
 
-        if(token){
-            //Xóa refresh token trong session
-            await Session.deleteOne({ refreshToken: token });
-
-            //Xóa cookie
-            res.clearCookie('refreshToken');
+        if (token) {
+            const hashed = hashToken(token);
+            await Session.deleteOne({
+                $or: [
+                    { refreshToken: hashed },
+                    { refreshToken: token },
+                    { previousRefreshToken: hashed },
+                    { previousRefreshToken: token },
+                ],
+            });
         }
-        
+
+        res.clearCookie("refreshToken", cookieOptions());
         return res.sendStatus(204);
     } catch (error) {
+        console.error("Lỗi khi đăng xuất:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
 
 export const refreshToken = async (req, res) => {
     try {
-        //Lấy refresh token từ cookie
         const token = req.cookies?.refreshToken;
         if (!token) {
             return res.status(401).json({ message: "Token không tồn tại" });
         }
 
-        //so sánh token với refresh token trong database
-        const session = await Session.findOne({ refreshToken: token });
+        const hashed = hashToken(token);
+        const session = await Session.findOne({
+            $or: [
+                { refreshToken: hashed },
+                { refreshToken: token },
+                { previousRefreshToken: hashed },
+                { previousRefreshToken: token },
+            ],
+        });
+
         if (!session) {
             return res.status(403).json({ message: "Token không hợp lệ hoặc đã hết hạn" });
         }
 
-        //Kiểm tra thời hạn token
-        if (session.expiresAt < new Date()) {
-            return res.status(403).json({ message: "Token đã hết hạn" });   
+        const now = new Date();
+        if (session.expiresAt < now) {
+            await Session.deleteOne({ _id: session._id });
+            res.clearCookie("refreshToken", cookieOptions());
+            return res.status(403).json({ message: "Token đã hết hạn" });
         }
 
-        //Tạo mới access token
-        const accessToken = jwt.sign({ userId: session.userId }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_TOKEN_TTL });
+        // Nếu dùng token cũ trong grace window, vẫn cấp access token mới và rotate tiếp.
+        const isPrevious = session.previousRefreshToken === hashed || session.previousRefreshToken === token;
+        if (isPrevious && (!session.previousExpiresAt || session.previousExpiresAt < now)) {
+            return res.status(403).json({ message: "Token đã bị thay thế" });
+        }
 
+        if (!isObjectId(session.userId)) {
+            return res.status(403).json({ message: "Phiên đăng nhập không hợp lệ" });
+        }
+
+        const user = await User.findOne({ _id: session.userId, status: "active" }).select("_id");
+        if (!user) {
+            await Session.deleteOne({ _id: session._id });
+            res.clearCookie("refreshToken", cookieOptions());
+            return res.status(403).json({ message: "Tài khoản không còn hoạt động" });
+        }
+
+        // Rotate: token cũ chỉ còn giá trị trong REFRESH_GRACE_MS để xử lý refresh đồng thời.
+        const previousHash = normalizeStoredToken(session.refreshToken);
+        const nextRefreshToken = crypto.randomBytes(64).toString("hex");
+
+        session.refreshToken = hashToken(nextRefreshToken);
+        session.previousRefreshToken = previousHash;
+        session.previousExpiresAt = new Date(Date.now() + REFRESH_GRACE_MS);
+        session.expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+        await session.save();
+
+        const accessToken = jwt.sign(
+            { userId: session.userId },
+            process.env.ACCESS_TOKEN_SECRET,
+            { expiresIn: ACCESS_TOKEN_TTL },
+        );
+
+        res.cookie("refreshToken", nextRefreshToken, cookieOptions());
         return res.status(200).json({ accessToken });
     } catch (error) {
         console.error("Làm mới token thất bại", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
     }
 };
-
-

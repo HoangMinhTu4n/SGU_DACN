@@ -37,7 +37,8 @@ export const ChatCard = ({ convoId, name, timestamp, isActive, onSelect, unreadC
                         {onDelete ? (
                             <DropdownMenu>
                                 <DropdownMenuTrigger
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-smooth hover:text-foreground group-hover:opacity-100"
+                                    aria-label="Tùy chọn cuộc trò chuyện"
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-100 transition-smooth hover:text-foreground focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                                     onClick={(event) => event.stopPropagation()}
                                 >
                                     <MoreHorizontal className="size-4" />
@@ -59,9 +60,7 @@ export const ChatCard = ({ convoId, name, timestamp, isActive, onSelect, unreadC
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
-                        ) : (
-                            <MoreHorizontal className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 hover:size-5 transition-smooth" />
-                        )}
+                        ) : null}
                     </div>
                 </div>
             </div>

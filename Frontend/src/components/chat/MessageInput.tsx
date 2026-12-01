@@ -1,26 +1,17 @@
+import { logger } from "@/lib/logger";
 import { useAuthStore } from "@/stores/useAuthStore";
 import type { Conversation } from "@/types/chat";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Paperclip, Send } from "lucide-react";
 import { Input } from "../ui/input";
-import { EmojiPicker } from "./EmojiPicker";
+// emoji-mart khá nặng: chỉ tải khi người dùng mở picker.
+const EmojiPicker = lazy(() =>
+    import("./EmojiPicker").then((m) => ({ default: m.EmojiPicker })),
+);
 import { useChatStore } from "@/stores/useChatStore";
 import { toast } from "sonner";
-
-const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const ALLOWED_FILE_TYPES = new Set([
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-    "video/mp4",
-    "video/webm",
-    "video/quicktime",
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-]);
+import { ALLOWED_FILE_TYPES, FILE_ACCEPT, MAX_FILE_SIZE } from "@/lib/constants";
 
 export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo: Conversation; canMessage?: boolean}) => {
     const {user} = useAuthStore();
@@ -49,7 +40,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
                 await sendGroupMessage(selectedConvo._id, currValue);
             }
         } catch (error) {
-            console.error("Gửi tin nhắn thất bại", error);
+            logger.error("Gửi tin nhắn thất bại", error);
             toast.error("Gửi tin nhắn thất bại. Vui lòng thử lại.");
         }
     }
@@ -98,7 +89,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
             setValue("");
             toast.success("Đã gửi file");
         } catch (error) {
-            console.error("Gửi file thất bại", error);
+            logger.error("Gửi file thất bại", error);
             toast.error("Gửi file thất bại. Vui lòng thử lại.");
         } finally {
             if(fileInputRef.current){
@@ -131,7 +122,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
                 ref={fileInputRef}
                 type="file"
                 className="hidden"
-                accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.doc,.docx"
+                accept={FILE_ACCEPT}
                 onChange={handleFileChange}
             />
 
@@ -146,7 +137,9 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
                 <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
                     <Button asChild variant="ghost" size="icon" className="size-8 hover:bg-primary/10 transition-smooth" >
                         <div>
-                            <EmojiPicker onChange={(emoji: string) => setValue(`${value}${emoji}`)} />
+                            <Suspense fallback={null}>
+                                <EmojiPicker onChange={(emoji: string) => setValue(`${value}${emoji}`)} />
+                            </Suspense>
                         </div>
                     </Button>
                 </div>

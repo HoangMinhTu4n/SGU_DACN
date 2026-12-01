@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
 import { UserPlus } from "lucide-react";
@@ -5,8 +6,8 @@ import type { User } from "@/types/user";
 import { useFriendStore } from "@/stores/useFriendStore";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { SendFriendRequestForm } from "../AddFriendModal/SendFriendRequestForm";
-import  SearchForm  from "../AddFriendModal/SearchForm";
+import { SendFriendRequestForm } from "./SendFriendRequestForm";
+import  SearchForm  from "./SearchForm";
 
 export interface IFormValues{
     username: string;
@@ -49,7 +50,7 @@ export const AddFriendModal = () => {
                 setIsFound(false);
             }
         } catch (error) {
-            console.error("Lỗi khi tìm kiếm user:", error);
+            logger.error("Lỗi khi tìm kiếm user:", error);
             setIsFound(false);
         }
     });
@@ -62,7 +63,8 @@ export const AddFriendModal = () => {
 
             handleCancel();
         } catch (error) {
-            console.error("Lỗi khi thêm bạn:", error);
+            logger.error("Lỗi khi thêm bạn:", error);
+            toast.error("Gửi lời mời kết bạn thất bại. Vui lòng thử lại.");
         }
     });
 

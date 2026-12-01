@@ -5,7 +5,6 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import PersonalInfoForm   from "./PersonalInfoForm";
 import  PreferencesForm from "./PreferencesForm";
-import PrivacySettings from "./PrivacySettings";
 
 interface ProfileDialogProps {
     open: boolean;
@@ -32,7 +31,7 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                         defaultValue="personal"
                         className="my-4 flex flex-col overflow-hidden"
                         >
-                        <TabsList className="grid w-full grid-cols-3 glass-light">
+                        <TabsList className="grid w-full grid-cols-2 glass-light">
                             <TabsTrigger
                             value="personal"
                             className="data-[state=active]:glass-strong"
@@ -45,25 +44,16 @@ export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
                             >
                             Cấu Hình
                             </TabsTrigger>
-                            {/* <TabsTrigger
-                            value="privacy"
-                            className="data-[state=active]:glass-strong"
-                            >
-                            Bảo Mật
-                            </TabsTrigger> */}
                         </TabsList>
 
                         <TabsContent value="personal">
-                            <PersonalInfoForm userInfo={user} />
+                            <PersonalInfoForm key={user?._id ?? "new"} userInfo={user} />
                         </TabsContent>
 
                         <TabsContent value="preferences">
                             <PreferencesForm />
                         </TabsContent>
 
-                        {/* <TabsContent value="privacy">
-                            <PrivacySettings />
-                        </TabsContent> */}
                         </Tabs>
                     </div>
                 </div>

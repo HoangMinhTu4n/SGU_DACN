@@ -6,13 +6,23 @@ import Participant from "../models/Participant.js";
 import Friend from "../models/Friend.js";
 import Block from "../models/Block.js";
 import { io } from "../socket/index.js";
+import { isObjectId, parseLimit } from "../utils/validate.js";
+import { withMongoTransaction } from "../libs/transaction.js";
 
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 
-const getConversationParticipants = async (conversationId) => {
-    const participants = await Participant.find({ conversation: conversationId })
-        .populate({ path: "user", select: "displayName avatarUrl" });
-    return participants;
+const parseCursor = (cursor) => {
+    if (!cursor || typeof cursor !== "string") {
+        return null;
+    }
+
+    const [datePart, id] = cursor.split("|");
+    const date = new Date(datePart);
+    if (Number.isNaN(date.getTime()) || !isObjectId(id)) {
+        return null;
+    }
+
+    return { date, id };
 };
 
 const getCallParticipants = async (callId) => {
@@ -21,6 +31,10 @@ const getCallParticipants = async (callId) => {
 };
 
 const buildCallPayload = async (call) => {
+    if (!call) {
+        return null;
+    }
+
     const participants = await getCallParticipants(call._id);
     return {
         ...call.toObject({ flattenMaps: true }),
@@ -28,13 +42,36 @@ const buildCallPayload = async (call) => {
     };
 };
 
+// Chỉ báo incoming cho người khác trong conversation, không báo lại cho chính người gọi.
+const emitCallIncoming = async (conversationId, callerId, payload) => {
+    const members = await Participant.find({
+        conversation: conversationId,
+        deletedAt: null,
+    }).select("user");
+
+    members.forEach((member) => {
+        const id = member.user.toString();
+        if (id !== callerId.toString()) {
+            io.to(id).emit("call:incoming", payload);
+        }
+    });
+};
+
 const ensureUserInConversation = async (conversationId, userId) => {
-    const participant = await Participant.findOne({ conversation: conversationId, user: userId });
+    const participant = await Participant.findOne({
+        conversation: conversationId,
+        user: userId,
+        deletedAt: null,
+    });
     return Boolean(participant);
 };
 
 const ensurePrivateCallPermission = async (conversationId, userId) => {
-    const participants = await Participant.find({ conversation: conversationId }).select("user");
+    const participants = await Participant.find({
+        conversation: conversationId,
+        deletedAt: null,
+    }).select("user");
+
     const otherUser = participants.find((participant) =>
         participant.user.toString() !== userId.toString()
     )?.user;
@@ -45,8 +82,8 @@ const ensurePrivateCallPermission = async (conversationId, userId) => {
 
     const [userA, userB] = pair(userId.toString(), otherUser.toString());
     const [isFriend, isBlocked] = await Promise.all([
-        Friend.findOne({ userA, userB }),
-        Block.findOne({
+        Friend.exists({ userA, userB }),
+        Block.exists({
             $or: [
                 { blocker: userId, blocked: otherUser },
                 { blocker: otherUser, blocked: userId },
@@ -118,21 +155,16 @@ export const startCall = async (req, res) => {
         const { conversationId, type } = req.body;
         const userId = req.user._id;
 
-        if (!conversationId || !type) {
-            return res.status(400).json({ message: "conversationId và type là bắt buộc" });
+        if (!isObjectId(conversationId) || !["audio", "video"].includes(type)) {
+            return res.status(400).json({ message: "conversationId hoặc type không hợp lệ" });
         }
 
-        if (!['audio', 'video'].includes(type)) {
-            return res.status(400).json({ message: "Loại cuộc gọi không hợp lệ" });
-        }
-
-        const conversation = await Conversation.findById(conversationId);
+        const conversation = await Conversation.findOne({ _id: conversationId, deletedAt: null });
         if (!conversation) {
             return res.status(404).json({ message: "Cuộc hội thoại không tồn tại" });
         }
 
-        const isMember = await ensureUserInConversation(conversationId, userId);
-        if (!isMember) {
+        if (!(await ensureUserInConversation(conversationId, userId))) {
             return res.status(403).json({ message: "Bạn không phải thành viên cuộc hội thoại này" });
         }
 
@@ -185,8 +217,7 @@ export const startCall = async (req, res) => {
                 const updatedCall = await updateCallStatusIfNeeded(existingCall._id);
                 const payload = await buildCallPayload(updatedCall);
 
-                io.to(conversationId.toString()).emit("call:incoming", payload);
-
+                await emitCallIncoming(conversationId, userId, payload);
                 return res.status(200).json({ call: payload });
             }
 
@@ -225,31 +256,43 @@ export const startCall = async (req, res) => {
         }
 
         const roomId = crypto.randomUUID();
-        const call = await Call.create({
-            callBy: userId,
-            ConversationId: conversationId,
-            type,
-            status: "ringing",
-            roomId,
-            startTime: new Date(),
+        const participants = await Participant.find({
+            conversation: conversationId,
+            deletedAt: null,
+        });
+        const now = new Date();
+        let call;
+
+        await withMongoTransaction(async (session) => {
+            const options = session ? { session } : {};
+            const created = await Call.create([{
+                callBy: userId,
+                ConversationId: conversationId,
+                type,
+                status: "ringing",
+                roomId,
+            }], options);
+
+            call = created[0];
+
+            try {
+                await CallParticipant.insertMany(participants.map((participant) => {
+                    const status = participant.user.toString() === userId.toString() ? "joined" : "invited";
+                    return {
+                        callId: call._id,
+                        userId: participant.user,
+                        status,
+                        joinedAt: status === "joined" ? now : undefined,
+                    };
+                }), options);
+            } catch (error) {
+                await Call.deleteOne({ _id: call._id }, options);
+                throw error;
+            }
         });
 
-        const participants = await Participant.find({ conversation: conversationId });
-        const now = new Date();
-        await Promise.all(participants.map((participant) => {
-            const status = participant.user.toString() === userId.toString() ? "joined" : "invited";
-            return CallParticipant.create({
-                callId: call._id,
-                userId: participant.user,
-                status,
-                joinedAt: status === "joined" ? now : undefined,
-            });
-        }));
-
         const payload = await buildCallPayload(call);
-
-        io.to(conversationId.toString()).emit("call:incoming", payload);
-
+        await emitCallIncoming(conversationId, userId, payload);
         return res.status(201).json({ call: payload });
     } catch (error) {
         console.error("Lỗi khi tạo cuộc gọi", error);
@@ -262,12 +305,17 @@ export const joinCall = async (req, res) => {
         const { callId } = req.params;
         const userId = req.user._id;
 
-        const call = await Call.findById(callId);
-        if (!call) {
-            return res.status(404).json({ message: "Cuộc gọi không tồn tại" });
+        if (!isObjectId(callId)) {
+            return res.status(400).json({ message: "callId không hợp lệ" });
         }
-        if (call.status === "ended") {
-            return res.status(400).json({ message: "Cuộc gọi đã kết thúc" });
+
+        const call = await Call.findById(callId);
+        if (!call || call.status === "ended") {
+            return res.status(404).json({ message: "Cuộc gọi không tồn tại hoặc đã kết thúc" });
+        }
+
+        if (!(await ensureUserInConversation(call.ConversationId, userId))) {
+            return res.status(403).json({ message: "Bạn không còn trong cuộc hội thoại này" });
         }
 
         const conversation = await Conversation.findById(call.ConversationId);
@@ -279,21 +327,23 @@ export const joinCall = async (req, res) => {
         }
 
         const callParticipant = await CallParticipant.findOne({ callId, userId });
-        if (!callParticipant) {
+        if (!callParticipant || !["invited", "ringing", "joined"].includes(callParticipant.status)) {
             return res.status(403).json({ message: "Bạn không có quyền tham gia cuộc gọi này" });
         }
 
-        callParticipant.status = "joined";
-        callParticipant.joinedAt = callParticipant.joinedAt || new Date();
-        await callParticipant.save();
+        const alreadyJoined = callParticipant.status === "joined";
+        if (!alreadyJoined) {
+            callParticipant.status = "joined";
+            callParticipant.joinedAt = callParticipant.joinedAt || new Date();
+            await callParticipant.save();
+        }
 
         const updatedCall = await updateCallStatusIfNeeded(callId);
         const payload = await buildCallPayload(updatedCall);
 
-        io.to(call.ConversationId.toString()).emit("call:joined", {
-            callId,
-            userId,
-        });
+        if (!alreadyJoined) {
+            io.to(call.ConversationId.toString()).emit("call:joined", { callId, userId });
+        }
 
         return res.status(200).json({ call: payload });
     } catch (error) {
@@ -307,13 +357,17 @@ export const leaveCall = async (req, res) => {
         const { callId } = req.params;
         const userId = req.user._id;
 
+        if (!isObjectId(callId)) {
+            return res.status(400).json({ message: "callId không hợp lệ" });
+        }
+
         const call = await Call.findById(callId);
-        if (!call) {
-            return res.status(404).json({ message: "Cuộc gọi không tồn tại" });
+        if (!call || call.status === "ended") {
+            return res.status(404).json({ message: "Cuộc gọi không tồn tại hoặc đã kết thúc" });
         }
 
         const callParticipant = await CallParticipant.findOne({ callId, userId });
-        if (!callParticipant) {
+        if (!callParticipant || !["invited", "ringing", "joined"].includes(callParticipant.status)) {
             return res.status(403).json({ message: "Bạn không có quyền rời cuộc gọi này" });
         }
 
@@ -324,10 +378,7 @@ export const leaveCall = async (req, res) => {
         const updatedCall = await closeCallIfNoActiveParticipants(callId);
         const payload = await buildCallPayload(updatedCall);
 
-        io.to(call.ConversationId.toString()).emit("call:left", {
-            callId,
-            userId,
-        });
+        io.to(call.ConversationId.toString()).emit("call:left", { callId, userId });
 
         if (updatedCall.status === "ended") {
             io.to(call.ConversationId.toString()).emit("call:ended", payload);
@@ -345,13 +396,22 @@ export const rejectCall = async (req, res) => {
         const { callId } = req.params;
         const userId = req.user._id;
 
+        if (!isObjectId(callId)) {
+            return res.status(400).json({ message: "callId không hợp lệ" });
+        }
+
         const call = await Call.findById(callId);
-        if (!call) {
-            return res.status(404).json({ message: "Cuộc gọi không tồn tại" });
+        if (!call || call.status === "ended") {
+            return res.status(404).json({ message: "Cuộc gọi không tồn tại hoặc đã kết thúc" });
+        }
+
+        // Không cho reject để kết thúc một cuộc gọi đã ongoing.
+        if (call.status === "ongoing") {
+            return res.status(400).json({ message: "Cuộc gọi đã bắt đầu, hãy rời cuộc gọi" });
         }
 
         const callParticipant = await CallParticipant.findOne({ callId, userId });
-        if (!callParticipant) {
+        if (!callParticipant || !["invited", "ringing", "joined"].includes(callParticipant.status)) {
             return res.status(403).json({ message: "Bạn không có quyền từ chối cuộc gọi này" });
         }
 
@@ -376,17 +436,13 @@ export const rejectCall = async (req, res) => {
             call.status = "ended";
             call.endTime = now;
             await call.save();
-            updatedCall = call;
         } else {
             updatedCall = await closeCallIfNoActiveParticipants(callId);
         }
 
         const payload = await buildCallPayload(updatedCall);
 
-        io.to(call.ConversationId.toString()).emit("call:rejected", {
-            callId,
-            userId,
-        });
+        io.to(call.ConversationId.toString()).emit("call:rejected", { callId, userId });
 
         if (updatedCall.status === "ended") {
             io.to(call.ConversationId.toString()).emit("call:ended", payload);
@@ -404,6 +460,10 @@ export const endCall = async (req, res) => {
         const { callId } = req.params;
         const userId = req.user._id;
 
+        if (!isObjectId(callId)) {
+            return res.status(400).json({ message: "callId không hợp lệ" });
+        }
+
         const call = await Call.findById(callId);
         if (!call) {
             return res.status(404).json({ message: "Cuộc gọi không tồn tại" });
@@ -414,8 +474,7 @@ export const endCall = async (req, res) => {
         }
 
         if (call.status === "ended") {
-            const payload = await buildCallPayload(call);
-            return res.status(200).json({ call: payload });
+            return res.status(200).json({ call: await buildCallPayload(call) });
         }
 
         const now = new Date();
@@ -437,7 +496,6 @@ export const endCall = async (req, res) => {
         await call.save();
 
         const payload = await buildCallPayload(call);
-
         io.to(call.ConversationId.toString()).emit("call:ended", payload);
 
         return res.status(200).json({ call: payload });
@@ -450,32 +508,39 @@ export const endCall = async (req, res) => {
 export const getCallHistory = async (req, res) => {
     try {
         const { conversationId } = req.params;
-        const { limit = 20, cursor } = req.query;
         const userId = req.user._id;
 
-        const isMember = await ensureUserInConversation(conversationId, userId);
-        if (!isMember) {
+        if (!isObjectId(conversationId)) {
+            return res.status(400).json({ message: "conversationId không hợp lệ" });
+        }
+
+        const limit = parseLimit(req.query.limit, 20, { min: 1, max: 100 });
+        const cursor = parseCursor(req.query.cursor);
+
+        if (!(await ensureUserInConversation(conversationId, userId))) {
             return res.status(403).json({ message: "Bạn không phải thành viên cuộc hội thoại này" });
         }
 
         const query = { ConversationId: conversationId };
         if (cursor) {
-            query.createdAt = { $lt: new Date(cursor) };
+            query.$or = [
+                { createdAt: { $lt: cursor.date } },
+                { createdAt: cursor.date, _id: { $lt: cursor.id } },
+            ];
         }
 
         let calls = await Call.find(query)
-            .sort({ createdAt: -1 })
-            .limit(Number(limit) + 1);
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit + 1);
 
         let nextCursor = null;
-        if (calls.length > Number(limit)) {
+        if (calls.length > limit) {
             const nextCall = calls[calls.length - 1];
-            nextCursor = nextCall.createdAt.toISOString();
+            nextCursor = `${nextCall.createdAt.toISOString()}|${nextCall._id.toString()}`;
             calls.pop();
         }
 
         const callsWithParticipants = await Promise.all(calls.map(buildCallPayload));
-
         return res.status(200).json({ calls: callsWithParticipants, nextCursor });
     } catch (error) {
         console.error("Lỗi khi lấy lịch sử cuộc gọi", error);
@@ -488,19 +553,20 @@ export const getCallDetail = async (req, res) => {
         const { callId } = req.params;
         const userId = req.user._id;
 
+        if (!isObjectId(callId)) {
+            return res.status(400).json({ message: "callId không hợp lệ" });
+        }
+
         const call = await Call.findById(callId);
         if (!call) {
             return res.status(404).json({ message: "Cuộc gọi không tồn tại" });
         }
 
-        const isMember = await ensureUserInConversation(call.ConversationId, userId);
-        if (!isMember) {
+        if (!(await ensureUserInConversation(call.ConversationId, userId))) {
             return res.status(403).json({ message: "Bạn không có quyền xem cuộc gọi này" });
         }
 
-        const payload = await buildCallPayload(call);
-
-        return res.status(200).json({ call: payload });
+        return res.status(200).json({ call: await buildCallPayload(call) });
     } catch (error) {
         console.error("Lỗi khi lấy chi tiết cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
