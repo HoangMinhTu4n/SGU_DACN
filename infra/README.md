@@ -88,8 +88,9 @@ infra/
   [`env/frontend.production.example`](./env/frontend.production.example).
 - Preview env theo [`env/frontend.preview.example`](./env/frontend.preview.example).
 - `vercel.json` đã có sẵn trong `Frontend/` (SPA rewrite) — giữ nguyên, không cần định nghĩa lại ở `infra/`.
-- `vercel pull` sẽ ghi `.env.production.local` / `.env.preview.local` vào `Frontend/`
-  (đã bị gitignore qua `*.local`) nên CI không cần copy env từ GitHub.
+- Script chạy CLI Vercel **từ gốc repo** (project đã set Root Directory = `Frontend`,
+  chạy trong `Frontend/` sẽ bị Vercel ghép thành `Frontend/Frontend` và deploy fail).
+  `vercel pull` ghi env vào `.vercel/` (đã gitignore) nên CI không cần copy env từ GitHub.
 
 ## 4. Vận hành
 

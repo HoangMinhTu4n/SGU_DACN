@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Pull env -> build -> deploy lên Vercel bằng CLI, từ thư mục Frontend.
+// Pull env -> build -> deploy lên Vercel bằng CLI, từ GỐC repo.
+// Project Vercel đã set Root Directory = Frontend => chạy CLI trong Frontend/ sẽ bị
+// ghép thành Frontend/Frontend và deploy fail.
 // VERCEL_ENVIRONMENT=production|preview (mặc định production).
 // Token/org/project được truyền qua env nên không lộ trong command line/log.
 
@@ -52,7 +54,7 @@ const cliEnv = {
 const run = (args) => {
     console.log(`> ${npx} ${[...cliArgs, ...args].join(" ")}`);
     const result = spawnSync(npx, [...cliArgs, ...args], {
-        cwd: frontendDir,
+        cwd: repoRoot,
         stdio: "inherit",
         env: cliEnv,
     });
@@ -67,7 +69,7 @@ const run = (args) => {
     }
 };
 
-console.log(`Deploy Vercel [${envName}] từ ${frontendDir}`);
+console.log(`Deploy Vercel [${envName}] từ gốc repo ${repoRoot} (Root Directory = Frontend theo project settings)`);
 
 // Kéo env đã khai báo trên Vercel dashboard xuống .env.<environment>.local (đã gitignore).
 run(["pull", "--yes", "--environment", envName]);
