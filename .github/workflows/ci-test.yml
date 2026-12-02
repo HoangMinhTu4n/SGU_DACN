@@ -1,12 +1,15 @@
 name: Backend CI (reusable)
 
 # Dùng chung cho backend-test.yml và deploy-backend.yml để tránh drift giữa CI và deploy.
+permissions:
+  contents: read
 on:
   workflow_call:
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: Backend

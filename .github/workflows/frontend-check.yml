@@ -1,12 +1,15 @@
 name: Frontend check (reusable)
 
 # Dùng chung cho deploy-frontend.yml và preview-frontend.yml.
+permissions:
+  contents: read
 on:
   workflow_call:
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: Frontend
@@ -25,6 +28,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+      - name: Kiểm tra lỗ hổng dependency production
+        run: npm audit --omit=dev --audit-level=high
+
 
       - name: Type check + build
         run: npm run build
