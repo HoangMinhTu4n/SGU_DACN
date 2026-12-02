@@ -13,10 +13,10 @@ import Conversation from "../src/models/Conversation.js";
 import Participant from "../src/models/Participant.js";
 import Message from "../src/models/Message.js";
 import User from "../src/models/User.js";
+import FriendRequest from "../src/models/FriendRequest.js";
+import { pairKey } from "../src/utils/validate.js";
 
 const apply = process.argv.includes("--apply");
-
-const pairKey = (a, b) => [a.toString(), b.toString()].sort().join(":");
 
 const backfillConversationKeys = async () => {
     const conversations = await Conversation.find({ key: { $exists: false } }).select("_id type");
@@ -101,6 +101,38 @@ const backfillMessageFileIds = async () => {
     console.log(`Message.fileId: ${updated} cần cập nhật, ${skipped} bỏ qua`);
 };
 
+const backfillFriendRequestKeys = async () => {
+    const requests = await FriendRequest.find({ key: { $exists: false } }).select("from to");
+
+    let updated = 0;
+    let skipped = 0;
+    const seen = new Set();
+
+    for (const request of requests) {
+        const key = pairKey(request.from, request.to);
+        if (seen.has(key)) {
+            console.warn(`FriendRequest ${request._id} trùng key ${key} với request cũ — bỏ qua, cần merge tay`);
+            skipped += 1;
+            continue;
+        }
+
+        const duplicate = await FriendRequest.findOne({ key }).select("_id");
+        if (duplicate) {
+            console.warn(`FriendRequest ${request._id} trùng key ${key} với ${duplicate._id} — bỏ qua`);
+            skipped += 1;
+            continue;
+        }
+
+        if (apply) {
+            await FriendRequest.updateOne({ _id: request._id }, { $set: { key } });
+        }
+        seen.add(key);
+        updated += 1;
+    }
+
+    console.log(`FriendRequest.key: ${updated} cần cập nhật, ${skipped} bỏ qua`);
+};
+
 const checkPhoneDuplicates = async () => {
     const duplicates = await User.aggregate([
         { $match: { phone: { $exists: true, $nin: [null, ""] } } },
@@ -127,6 +159,7 @@ const main = async () => {
         console.log(apply ? "MODE: APPLY" : "MODE: DRY-RUN (thêm --apply để ghi)");
         await backfillConversationKeys();
         await backfillMessageFileIds();
+        await backfillFriendRequestKeys();
         await checkPhoneDuplicates();
     } finally {
         await mongoose.disconnect();

@@ -7,12 +7,42 @@ import { isObjectId } from "../utils/validate.js";
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 
 // Cấp phép nếu candidate là bạn của ít nhất một thành viên trong nhóm.
-export const setAllowedFriendIds = (req, _res, next) => {
-    req.allowedFriendIds = new Set([
-        ...(req.body?.memberIds ?? []).map((id) => id?.toString?.() ?? String(id)),
-        ...(req.body?.receiverId ? [String(req.body.receiverId)] : []),
-    ]);
-    next();
+// KHÔNG được copy req.body.memberIds vào allowed — điều đó làm checkFriendship
+// luôn pass và bypass hoàn toàn rule "chỉ thêm bạn bè vào nhóm".
+export const setAllowedFriendIds = async (req, res, next) => {
+    try {
+        const conversationId = req.params.conversationId || req.body?.conversationId;
+        req.allowedFriendIds = new Set();
+
+        if (isObjectId(conversationId)) {
+            const members = await Participant.find({
+                conversation: conversationId,
+                deletedAt: null,
+            }).select("user").lean();
+
+            const memberIds = members.map((member) => member.user.toString());
+            if (memberIds.length > 0) {
+                const friendships = await Friend.find({
+                    $or: [
+                        { userA: { $in: memberIds } },
+                        { userB: { $in: memberIds } },
+                    ],
+                }).select("userA userB").lean();
+
+                friendships.forEach((friendship) => {
+                    const userA = friendship.userA.toString();
+                    const userB = friendship.userB.toString();
+                    if (memberIds.includes(userA)) req.allowedFriendIds.add(userB);
+                    if (memberIds.includes(userB)) req.allowedFriendIds.add(userA);
+                });
+            }
+        }
+
+        return next();
+    } catch (error) {
+        console.error("Lỗi setAllowedFriendIds:", error);
+        return res.status(500).json({ message: "Lỗi server" });
+    }
 };
 
 export const checkFriendship = async (req, res, next) => {
