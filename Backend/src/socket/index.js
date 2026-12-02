@@ -8,13 +8,14 @@ import Participant from "../models/Participant.js";
 import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
 import { isObjectId } from "../utils/validate.js";
+import { config } from "../config/index.js";
 
 const app = express();
 const server = http.createServer(app);
 
 const io = new Server(server, {
     cors: {
-        origin: process.env.CLIENT_URL,
+        origin: config.clientOrigins,
         credentials: true,
     },
 });
@@ -97,11 +98,55 @@ const loadReachableUsers = async (conversationIds) => {
     return new Set(participants.map((item) => item.user.toString()));
 };
 
+// Merge thay vì gán: async init không được xóa các grant đã cấp bởi event handler.
+const mergeReachableUsers = (socket, users) => {
+    users.forEach((id) => socket.data.reachableUsers.add(id));
+};
+
+// Khi rời room, tính lại từ các conversation room còn lại. Generation counter
+// tránh kết quả cũ ghi đè grant mới phát sinh trong lúc query còn pending.
+const recomputeReachableUsers = async (socket, authorizedRooms) => {
+    const generation = (socket.data.reachableGeneration || 0) + 1;
+    socket.data.reachableGeneration = generation;
+
+    const conversationIds = [...authorizedRooms].filter((id) => isObjectId(id));
+    const users = await loadReachableUsers(conversationIds);
+    if (socket.data.reachableGeneration !== generation) {
+        return;
+    }
+    socket.data.reachableUsers = users;
+};
+
+const isValidSignal = ({ roomId, toUserId, data, type } = {}) => {
+    if (typeof type !== "string" || type.length > 64 || !config.call.allowedSignalTypes.includes(type)) {
+        return false;
+    }
+    if (roomId !== undefined && (typeof roomId !== "string" || roomId.length > 200)) {
+        return false;
+    }
+    if (toUserId !== undefined && !isObjectId(toUserId)) {
+        return false;
+    }
+    if (data !== undefined) {
+        let length = 0;
+        try {
+            length = JSON.stringify(data)?.length ?? 0;
+        } catch {
+            return false;
+        }
+        if (length > config.call.maxSignalDataLength) {
+            return false;
+        }
+    }
+
+    return Boolean(roomId || toUserId);
+};
+
 // Fallback cho cuộc gọi đầu tiên của conversation mới: user chưa kịp join room.
 const hasSharedActiveCall = async (fromUserId, toUserId) => {
     const calls = await Call.find({
         status: { $in: ["ringing", "ongoing"] },
-        createdAt: { $gte: new Date(Date.now() - 2 * 60 * 60 * 1000) },
+        createdAt: { $gte: new Date(Date.now() - config.call.sharedCallWindowMs) },
     }).select("_id");
 
     if (calls.length === 0) {
@@ -136,6 +181,7 @@ io.on("connection", (socket) => {
     const authorizedRooms = new Set();
     socket.data.authorizedRooms = authorizedRooms;
     socket.data.reachableUsers = new Set();
+    socket.data.reachableGeneration = 0;
 
     socket.on("join-conversation", async (conversationId) => {
         if (!isObjectId(conversationId)) {
@@ -158,15 +204,25 @@ io.on("connection", (socket) => {
             authorizedRooms.add(id);
 
             const coUsers = await loadReachableUsers([conversationId]);
-            coUsers.forEach((coUserId) => socket.data.reachableUsers.add(coUserId));
+            mergeReachableUsers(socket, coUsers);
         } catch (error) {
             console.error("Lỗi join-conversation:", error);
         }
     });
 
-    socket.on("leave-conversation", (conversationId) => {
-        if (conversationId) {
-            socket.leave(conversationId.toString());
+    socket.on("leave-conversation", async (conversationId) => {
+        if (!isObjectId(conversationId)) {
+            return;
+        }
+
+        const id = conversationId.toString();
+        socket.leave(id);
+        authorizedRooms.delete(id);
+
+        try {
+            await recomputeReachableUsers(socket, authorizedRooms);
+        } catch (error) {
+            console.error("Lỗi leave-conversation:", error);
         }
     });
 
@@ -182,12 +238,28 @@ io.on("connection", (socket) => {
     });
 
     socket.on("call:leave-room", (roomId) => {
-        if (roomId) {
-            socket.leave(roomId);
+        if (typeof roomId !== "string" || !roomId) {
+            return;
         }
+        socket.leave(roomId);
+        authorizedRooms.delete(roomId);
+    });
+
+    // Backend phát khi call kết thúc (REST hoặc timeout job) để mọi socket
+    // trong room xóa cache quyền, không cần đợi reconnect.
+    socket.on("call:room-closed", ({ roomId } = {}) => {
+        if (typeof roomId !== "string" || !roomId) {
+            return;
+        }
+        socket.leave(roomId);
+        authorizedRooms.delete(roomId);
     });
 
     socket.on("call:signal", async ({ roomId, toUserId, data, type } = {}) => {
+        if (!isValidSignal({ roomId, toUserId, data, type })) {
+            return;
+        }
+
         const payload = { fromUserId: userId, type, data, roomId };
 
         if (toUserId) {
@@ -250,7 +322,9 @@ io.on("connection", (socket) => {
                 socket.join(key);
             });
 
-            socket.data.reachableUsers = await loadReachableUsers(conversationIds);
+            // Merge thay vì gán: client có thể đã emit signal/grant trước khi
+            // query này xong (đúng thứ tự frontend emit ngay sau connect).
+            mergeReachableUsers(socket, await loadReachableUsers(conversationIds));
         } catch (error) {
             console.error("Lỗi khởi tạo socket state:", error);
         }

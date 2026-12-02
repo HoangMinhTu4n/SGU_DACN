@@ -1,5 +1,5 @@
-import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { verifyAccessToken } from "../utils/token.js";
 
 // Xác thực access token. Dùng jwt.verify dạng sync trong try/catch:
 // nếu dùng callback async, lỗi từ DB query sẽ thoát khỏi try/catch này.
@@ -12,7 +12,7 @@ export const protectedRoute = async (req, res, next) => {
             return res.status(401).json({ message: "Không tìm thấy access token" });
         }
 
-        const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+        const decoded = verifyAccessToken(token);
         if (!decoded?.userId) {
             return res.status(403).json({ message: "Access token không hợp lệ" });
         }

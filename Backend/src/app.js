@@ -10,6 +10,7 @@ import { protectedRoute } from "./middlewares/authMiddleware.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js";
 import { cookieOriginGuard } from "./middlewares/csrfMiddleware.js";
 import { createRateLimiter } from "./utils/rateLimiter.js";
+import { config } from "./config/index.js";
 import authRoute from "./routes/authRoute.js";
 import userRoute from "./routes/userRoute.js";
 import friendRoute from "./routes/friendRoute.js";
@@ -27,40 +28,41 @@ export const configureApp = () => {
     }
     configured = true;
 
+    // Render/Vercel đứng sau reverse proxy: nếu không khai báo, req.ip sẽ là IP proxy
+    // → mọi user dùng chung một bucket rate limit.
+    app.set("trust proxy", config.trustProxy);
+
     app.use(helmet());
     app.use(express.json());
     app.use(cookieParser());
-    app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+    app.use(cors({ origin: config.corsOrigin, credentials: true }));
 
     cloudinary.config({
-        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-        api_key: process.env.CLOUDINARY_API_KEY,
-        api_secret: process.env.CLOUDINARY_API_SECRET,
-        timeout: 120000,
-        secure: true,
+        cloud_name: config.cloudinary.cloudName,
+        api_key: config.cloudinary.apiKey,
+        api_secret: config.cloudinary.apiSecret,
+        timeout: config.cloudinary.timeoutMs,
+        secure: config.cloudinary.secure,
     });
 
-    // Giới hạn số lượt thử đăng nhập / refresh / gửi lời mời theo IP.
+    // Giới hạn số lượt thử đăng nhập / refresh theo IP (chưa có req.user).
     app.post("/api/auth/sign-in", createRateLimiter({
-        windowMs: 15 * 60 * 1000,
-        max: 10,
-        keyPrefix: "sign-in",
+        ...config.rateLimits.signIn,
         message: "Quá nhiều lần đăng nhập thất bại, thử lại sau 15 phút",
     }));
     app.post("/api/auth/refresh", createRateLimiter({
-        windowMs: 60 * 1000,
-        max: 30,
-        keyPrefix: "refresh",
+        ...config.rateLimits.refresh,
+        message: "Quá nhiều yêu cầu, vui lòng thử lại sau",
     }));
-    app.post("/api/friends/requests", createRateLimiter({
-        windowMs: 60 * 1000,
-        max: 10,
-        keyPrefix: "friend-request",
-        message: "Gửi lời mời quá nhanh, vui lòng thử lại sau",
-    }));
+    // Rate limit gửi lời mời nằm trong friendRoute (sau protectedRoute) để
+    // có thể lấy key theo userId thay vì chỉ theo IP.
 
     app.get("/health", (_req, res) => {
-        res.status(200).json({ status: "ok", mongo: mongoose.connection.readyState === 1 });
+        const mongoReady = mongoose.connection.readyState === 1;
+        res.status(mongoReady ? 200 : 503).json({
+            status: mongoReady ? "ok" : "degraded",
+            mongo: mongoReady,
+        });
     });
 
     // Refresh/sign-out dùng cookie → cần guard chống CSRF cross-origin.

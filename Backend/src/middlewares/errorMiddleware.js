@@ -2,12 +2,14 @@ export const notFoundHandler = (_req, res) => {
     return res.status(404).json({ message: "API không tồn tại" });
 };
 
-export const errorHandler = (error, _req, res, _next) => {
+export const errorHandler = (error, _req, res, next) => {
     // Luôn log đầy đủ ở server để debug, nhưng không trả chi tiết nội bộ cho client.
     console.error("[UnhandledError]", error);
 
     if (res.headersSent) {
-        return;
+        // Đã gửi response/stream: không thể sửa status, chuyển cho Express kết
+        // nối dở dang thay vì nuốt lỗi làm socket treo.
+        return next(error);
     }
 
     if (error?.name === "ValidationError") {
