@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import { io } from "../src/socket/index.js";
 import Conversation from "../src/models/Conversation.js";
+import Participant from "../src/models/Participant.js";
 import { bearer, connectSocket, makePrivateConversation, makeUser, wait } from "./helpers.js";
 import { api } from "./helpers.js";
 
@@ -20,6 +21,49 @@ describe("conversation", () => {
         const fresh = await Conversation.findById(conversation._id);
         expect(fresh.seenby).toHaveLength(0);
         expect(fresh.unreadCount.get(outsider._id.toString()) ?? 0).toBe(0);
+    });
+
+    it("markAsSeen reset unreadCount về 0", async () => {
+        const a = await makeUser("seenx");
+        const b = await makeUser("seeny");
+        const conversation = await makePrivateConversation(a, b);
+
+        await Conversation.updateOne(
+            { _id: conversation._id },
+            { $set: { [`unreadCount.${b._id}`]: 3, lastMessage: { _id: conversation._id, senderId: a._id, content: "hi", createdAt: new Date() } } },
+        );
+
+        const res = await api()
+            .patch(`/api/conversations/${conversation._id}/seen`)
+            .set("Authorization", bearer(b));
+
+        expect(res.status).toBe(200);
+        const fresh = await Conversation.findById(conversation._id);
+        expect(fresh.unreadCount.get(b._id.toString()) ?? 0).toBe(0);
+    });
+
+    it("không cho thêm thành viên lạ vào nhóm qua checkFriendship bypass", async () => {
+        const admin = await makeUser("gadmin");
+        const member = await makeUser("gmember");
+        const stranger = await makeUser("gstranger");
+
+        const conversation = await Conversation.create({
+            type: "group",
+            group: { name: "G", createdBy: admin._id },
+            lastMessageAt: new Date(),
+        });
+        await Participant.insertMany([
+            { user: admin._id, conversation: conversation._id, role: "admin" },
+            { user: member._id, conversation: conversation._id },
+        ]);
+
+        const res = await api()
+            .patch(`/api/conversations/${conversation._id}/members`)
+            .set("Authorization", bearer(member))
+            .send({ conversationId: conversation._id.toString(), memberIds: [stranger._id.toString()] });
+
+        expect(res.status).toBe(403);
+        expect(await Participant.findOne({ conversation: conversation._id, user: stranger._id })).toBeNull();
     });
 
     it("chặn socket join-conversation vào room của người khác", async () => {

@@ -3,7 +3,7 @@ import Friend from '../models/Friend.js';
 import FriendRequest from '../models/FriendRequest.js';
 import Block from '../models/Block.js';
 import { io } from '../socket/index.js';
-import { isObjectId } from '../utils/validate.js';
+import { isObjectId, pairKey } from '../utils/validate.js';
 
 export const sendFriendRequest = async (req, res) => {
     try {
@@ -19,28 +19,20 @@ export const sendFriendRequest = async (req, res) => {
             return res.status(404).json({ message: "Người dùng không tồn tại" });
         }
 
-        let userA = from.toString();
-        let userB = to.toString();
+        const [userA, userB] = pairKey(from, to).split(":");
+        const requestKey = `${userA}:${userB}`;
 
-        if (userA > userB) { // Đảm bảo userA luôn có ID nhỏ hơn userB để tránh trùng lặp trong việc lưu trữ bạn bè
-            [userA, userB] = [userB, userA]; // Hoán đổi nếu userA có ID lớn hơn userB
-        }
-
-        // Kiểm tra xem đã là bạn bè hoặc đã có yêu cầu kết bạn nào giữa hai người chưa
+        // Kiểm tra xem đã là bạn bè hoặc đã có yêu cầu kết bạn nào giữa hai người chưa.
+        // Dùng key min:max để chặn cả hai chiều, kể cả khi hai request chạy đồng thời.
         const [alreadyFriends, existingRequest, isBlocked] = await Promise.all([
-            Friend.findOne({userA, userB}), // Kiểm tra nếu đã là bạn bè
-            FriendRequest.findOne({ // Kiểm tra nếu đã có yêu cầu kết bạn nào giữa hai người
-                $or: [ // Kiểm tra cả hai hướng của yêu cầu kết bạn
-                    {from, to}, // Yêu cầu từ người gửi đến người nhận
-                    {from: to, to: from} // Yêu cầu từ người nhận đến người gửi (trường hợp người nhận đã gửi yêu cầu trước đó)
-                ]
-             }),
-             Block.exists({
+            Friend.findOne({ userA, userB }),
+            FriendRequest.findOne({ key: requestKey }),
+            Block.exists({
                 $or: [
                     { blocker: from, blocked: to },
                     { blocker: to, blocked: from },
                 ],
-             }),
+            }),
         ]);
 
         if (isBlocked) {
@@ -55,10 +47,11 @@ export const sendFriendRequest = async (req, res) => {
             return res.status(400).json({ message: "Đã tồn tại yêu cầu kết bạn giữa hai người" });
         }
 
-        const request = await FriendRequest.create({ from, to, message });
+        const request = await FriendRequest.create({ from, to, message, key: requestKey });
+        // Lấy theo _id vừa tạo: user có thể đã có nhiều request khác trong DB.
         const [sent, receiver] = await Promise.all([
-            FriendRequest.findOne({ from }).populate("to", "_id displayName avatarUrl username"),
-            FriendRequest.findOne({ to }).populate("from", "_id displayName avatarUrl username")
+            FriendRequest.findById(request._id).populate("to", "_id displayName avatarUrl username").lean(),
+            FriendRequest.findById(request._id).populate("from", "_id displayName avatarUrl username").lean(),
         ]);
         io.to(to.toString()).emit("new-friend-request", receiver);
         return res.status(201).json({ message: "Yêu cầu kết bạn đã được gửi", sent });
@@ -91,7 +84,7 @@ export const acceptFriendRequest = async (req, res) => {
             return res.status(403).json({ message: "Bạn không có quyền chấp nhận yêu cầu này" });
         }
 
-        const [userA, userB] = [request.from.toString(), request.to.toString()].sort();
+        const [userA, userB] = pairKey(request.from, request.to).split(":");
         if (await Block.exists({
             $or: [
                 { blocker: userA, blocked: userB },
