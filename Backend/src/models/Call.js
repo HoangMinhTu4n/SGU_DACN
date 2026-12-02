@@ -27,6 +27,7 @@ const callSchema = new mongoose.Schema({
     roomId: {
         type: String,
         required: true,
+        unique: true,
     },
     startTime: {
         type: Date,
@@ -43,6 +44,9 @@ callSchema.index({ ConversationId: 1, createdAt: -1 });
 
 // Index này giúp tối ưu hóa việc truy vấn cuộc gọi theo người gọi (callBy)
 callSchema.index({ callBy: 1 });
+
+// Call timeout job và hasSharedActiveCall lọc theo status + createdAt.
+callSchema.index({ status: 1, createdAt: -1 });
 
 const Call = mongoose.model("Call", callSchema);
 export default Call;

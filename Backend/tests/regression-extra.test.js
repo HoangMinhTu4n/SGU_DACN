@@ -130,6 +130,40 @@ describe("regression bổ sung", () => {
         }
     });
 
+    it("call:signal với type không hợp lệ bị bỏ qua", async () => {
+        const a = await makeUser("sigtypea");
+        const b = await makeUser("sigtypeb");
+        await makeFriends(a, b);
+        const conversation = await makePrivateConversation(a, b);
+
+        const started = await api()
+            .post("/api/calls/start")
+            .set("Authorization", bearer(a))
+            .send({ conversationId: conversation._id.toString(), type: "audio" });
+        const roomId = started.body.call.roomId;
+
+        const caller = await connectSocket(a);
+        const callee = await connectSocket(b);
+        const received = [];
+        callee.on("call:signal", (payload) => received.push(payload));
+
+        try {
+            caller.emit("call:join-room", roomId);
+            callee.emit("call:join-room", roomId);
+            await wait(300);
+
+            caller.emit("call:signal", { roomId, type: "bogus-type", data: {} });
+            caller.emit("call:signal", { roomId, type: "offer", data: { sdp: "x" } });
+
+            await wait(400);
+            expect(received.some((item) => item.type === "bogus-type")).toBe(false);
+            expect(received.some((item) => item.type === "offer")).toBe(true);
+        } finally {
+            caller.disconnect();
+            callee.disconnect();
+        }
+    });
+
     it("call:incoming chỉ gửi cho người nhận, không gửi lại cho người gọi", async () => {
         const a = await makeUser("incominga");
         const b = await makeUser("incomingb");
