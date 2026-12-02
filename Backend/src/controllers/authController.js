@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import User from "../models/User.js";
 import { hashPassword, comparePassword, hashToken } from "../utils/hash.js";
 import Session from "../models/Session.js";
@@ -80,7 +81,7 @@ export const signUp = async (req, res) => {
             return res.status(409).json({ message: "Username hoặc email đã tồn tại" });
         }
 
-        console.error("Lỗi khi đăng ký:", error);
+        logger.error("Lỗi khi đăng ký:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -126,7 +127,7 @@ export const signIn = async (req, res) => {
             accessToken,
         });
     } catch (error) {
-        console.error("Lỗi khi đăng nhập:", error);
+        logger.error("Lỗi khi đăng nhập:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -160,7 +161,7 @@ export const signOut = async (req, res) => {
         res.clearCookie("refreshToken", cookieOptions());
         return res.sendStatus(204);
     } catch (error) {
-        console.error("Lỗi khi đăng xuất:", error);
+        logger.error("Lỗi khi đăng xuất:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -225,7 +226,7 @@ export const refreshToken = async (req, res) => {
         res.cookie("refreshToken", nextRefreshToken, cookieOptions());
         return res.status(200).json({ accessToken });
     } catch (error) {
-        console.error("Làm mới token thất bại", error);
+        logger.error("Làm mới token thất bại", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
     }
 };

@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import User from "../models/User.js";
 import { verifyAccessToken } from "../utils/token.js";
 
@@ -32,7 +33,7 @@ export const protectedRoute = async (req, res, next) => {
             return res.status(403).json({ message: "Access token không hợp lệ hoặc hết hạn" });
         }
 
-        console.error("Lỗi khi xác thực JWT trong authMiddleware:", error);
+        logger.error("Lỗi khi xác thực JWT trong authMiddleware:", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
     }
 };

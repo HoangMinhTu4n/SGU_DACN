@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import User from '../models/User.js';
 import Friend from '../models/Friend.js';
 import FriendRequest from '../models/FriendRequest.js';
@@ -59,7 +60,7 @@ export const sendFriendRequest = async (req, res) => {
         if (error?.code === 11000) {
             return res.status(409).json({ message: "Đã tồn tại yêu cầu kết bạn giữa hai người" });
         }
-        console.error("Lỗi khi gửi yêu cầu kết bạn", error);
+        logger.error("Lỗi khi gửi yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -67,7 +68,7 @@ export const sendFriendRequest = async (req, res) => {
 export const acceptFriendRequest = async (req, res) => {
     try {
         const { requestId } = req.params;
-        // console.log("Request ID:", requestId);
+        // logger.info("Request ID:", requestId);
         const userId = req.user._id; // Lấy ID người nhận từ token đã xác thực
 
         if (!isObjectId(requestId)) {
@@ -131,7 +132,7 @@ export const acceptFriendRequest = async (req, res) => {
             requestAcceptedBy,
         });
     } catch (error) {
-        console.error("Lỗi khi chấp nhận yêu cầu kết bạn", error);
+        logger.error("Lỗi khi chấp nhận yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -157,7 +158,7 @@ export const rejectFriendRequest = async (req, res) => {
         await FriendRequest.findByIdAndDelete(requestId);
         return res.status(200).json({ message: "Yêu cầu kết bạn đã được từ chối" });
     } catch (error) {
-        console.error("Lỗi khi từ chối yêu cầu kết bạn", error);
+        logger.error("Lỗi khi từ chối yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -184,7 +185,7 @@ export const cancelFriendRequest = async (req, res) => {
         io.to(request.to.toString()).emit("cancel-friend-request", { requestId });
         return res.status(200).json({ message: "Yêu cầu kết bạn đã được hủy" });
     } catch (error) {
-        console.error("Lỗi khi hủy yêu cầu kết bạn", error);
+        logger.error("Lỗi khi hủy yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -209,7 +210,7 @@ export const getFriendsList = async (req, res) => {
 
         return res.status(200).json({ message: "Lấy danh sách bạn bè thành công", friends });
     } catch (error) {
-        console.error("Lỗi khi lấy danh sách bạn bè", error);
+        logger.error("Lỗi khi lấy danh sách bạn bè", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -227,7 +228,7 @@ export const getFriendRequests = async (req, res) => {
 
         return res.status(200).json({ sent, received });
     } catch (error) {
-        console.error("Lỗi khi lấy danh sách yêu cầu kết bạn", error);
+        logger.error("Lỗi khi lấy danh sách yêu cầu kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -256,7 +257,7 @@ export const removeFriend = async (req, res) => {
         io.to(userId).emit("friend:removed", { friendId });
         return res.status(200).json({ message: "Đã hủy kết bạn" });
     } catch (error) {
-        console.error("Lỗi khi hủy kết bạn", error);
+        logger.error("Lỗi khi hủy kết bạn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -293,7 +294,7 @@ export const blockUser = async (req, res) => {
 
         return res.status(200).json({ message: "Đã chặn người dùng" });
     } catch (error) {
-        console.error("Lỗi khi chặn người dùng", error);
+        logger.error("Lỗi khi chặn người dùng", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -314,7 +315,7 @@ export const unblockUser = async (req, res) => {
 
         return res.status(200).json({ message: "Đã bỏ chặn người dùng" });
     } catch (error) {
-        console.error("Lỗi khi bỏ chặn người dùng", error);
+        logger.error("Lỗi khi bỏ chặn người dùng", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
@@ -333,7 +334,7 @@ export const getBlockedUsers = async (req, res) => {
             blockedBy: blockedBy.map((item) => item.blocker.toString()),
         });
     } catch (error) {
-        console.error("Lỗi khi lấy danh sách chặn", error);
+        logger.error("Lỗi khi lấy danh sách chặn", error);
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };

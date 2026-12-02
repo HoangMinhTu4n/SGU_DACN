@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import { getRedis } from "../libs/redis.js";
 
 // Fallback in-memory cho môi trường không có Redis (dev/test/single instance).
@@ -79,7 +80,7 @@ export const createRateLimiter = ({
             try {
                 return await redisLimit(redis, req, res, next, options);
             } catch (error) {
-                console.error("Redis rate limiter lỗi, fallback memory:", error?.message);
+                logger.error("Redis rate limiter lỗi, fallback memory:", error?.message);
             }
         }
 

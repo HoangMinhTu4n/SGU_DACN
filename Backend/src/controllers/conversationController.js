@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import Participant from "../models/Participant.js";
@@ -120,7 +121,7 @@ export const createConversation = async (req, res) => {
             conversation: sanitizeConversationForUser(conversationData, userId),
         });
     } catch (error) {
-        console.error("Lỗi khi tạo cuộc hội thoại", error);
+        logger.error("Lỗi khi tạo cuộc hội thoại", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -187,7 +188,7 @@ export const getConversations = async (req, res) => {
 
         return res.status(200).json({ conversations: formatted });
     } catch (error) {
-        console.error("Lỗi khi lấy danh sách cuộc hội thoại", error);
+        logger.error("Lỗi khi lấy danh sách cuộc hội thoại", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -239,7 +240,7 @@ export const getMessages = async (req, res) => {
         messages = messages.reverse();
         return res.status(200).json({ messages, nextCursor });
     } catch (error) {
-        console.error("Lỗi khi lấy tin nhắn", error);
+        logger.error("Lỗi khi lấy tin nhắn", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -273,7 +274,7 @@ export const deleteConversationForMe = async (req, res) => {
 
         return res.status(200).json({ conversationId, deletedAt });
     } catch (error) {
-        console.error("Lỗi khi xóa cuộc hội thoại", error);
+        logger.error("Lỗi khi xóa cuộc hội thoại", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -336,7 +337,7 @@ export const markAsSeen = async (req, res) => {
             myUnreadCount: updated?.unreadCount?.get?.(userId) ?? updated?.unreadCount?.[userId] ?? 0,
         });
     } catch (error) {
-        console.error("Lỗi khi đánh dấu tin nhắn đã xem", error);
+        logger.error("Lỗi khi đánh dấu tin nhắn đã xem", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -429,7 +430,7 @@ export const addGroupMembers = async (req, res) => {
             addedMemberIds: newMemberIds,
         });
     } catch (error) {
-        console.error("Lỗi khi thêm thành viên vào nhóm", error);
+        logger.error("Lỗi khi thêm thành viên vào nhóm", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -514,7 +515,7 @@ export const leaveGroup = async (req, res) => {
             deleted: false,
         });
     } catch (error) {
-        console.error("Lỗi khi rời nhóm", error);
+        logger.error("Lỗi khi rời nhóm", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };

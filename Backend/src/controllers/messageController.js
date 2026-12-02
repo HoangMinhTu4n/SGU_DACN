@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import Participant from "../models/Participant.js";
@@ -153,7 +154,7 @@ export const sendPrivateMessage = async (req, res) => {
 
         return res.status(201).json({ message });
     } catch (error) {
-        console.error("Lỗi xảy ra khi gửi tin nhắn", error);
+        logger.error("Lỗi xảy ra khi gửi tin nhắn", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -203,7 +204,7 @@ export const sendGroupMessage = async (req, res) => {
 
         return res.status(201).json({ message });
     } catch (error) {
-        console.error("Lỗi xảy ra khi gửi tin nhắn nhóm", error);
+        logger.error("Lỗi xảy ra khi gửi tin nhắn nhóm", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -290,7 +291,7 @@ export const recallMessage = async (req, res) => {
 
         return res.status(200).json({ message, conversation: conversationPayload });
     } catch (error) {
-        console.error("Lỗi xảy ra khi thu hồi tin nhắn", error);
+        logger.error("Lỗi xảy ra khi thu hồi tin nhắn", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };

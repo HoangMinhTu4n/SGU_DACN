@@ -40,6 +40,25 @@ const redact = (value, seen = new WeakSet()) => {
     return out;
 };
 
+const isPlainObject = (value) => value !== null
+    && typeof value === "object"
+    && !Array.isArray(value)
+    && !(value instanceof Error);
+
+// meta phải spread an toàn: chỉ plain object mới merge; Error serialize; còn lại wrap {value}.
+const metaFields = (meta) => {
+    if (meta === undefined) {
+        return {};
+    }
+    if (meta instanceof Error) {
+        return redact(meta);
+    }
+    if (isPlainObject(meta)) {
+        return redact(meta);
+    }
+    return { value: redact(meta) };
+};
+
 const write = (level, message, meta = {}) => {
     if (LEVELS[level] < activeLevel) {
         return;
@@ -52,7 +71,7 @@ const write = (level, message, meta = {}) => {
         msg: message,
         pid: process.pid,
         ...(store?.requestId ? { requestId: store.requestId } : {}),
-        ...redact(meta),
+        ...metaFields(meta),
     };
 
     const line = JSON.stringify(record) + "\n";

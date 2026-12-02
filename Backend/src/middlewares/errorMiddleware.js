@@ -39,5 +39,13 @@ export const errorHandler = (error, _req, res, next) => {
         return res.status(400).json({ message: "Upload file thất bại" });
     }
 
+    if (error?.name === "AppError") {
+        return res.status(error.status || 500).json({
+            message: error.message,
+            ...(error.code ? { code: error.code } : {}),
+            ...(error.details ? { details: error.details } : {}),
+        });
+    }
+
     return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
 };

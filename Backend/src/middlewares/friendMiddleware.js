@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import Conversation from "../models/Conversation.js";
 import Friend from "../models/Friend.js";
 import Block from "../models/Block.js";
@@ -40,7 +41,7 @@ export const setAllowedFriendIds = async (req, res, next) => {
 
         return next();
     } catch (error) {
-        console.error("Lỗi setAllowedFriendIds:", error);
+        logger.error("Lỗi setAllowedFriendIds:", error);
         return res.status(500).json({ message: "Lỗi server" });
     }
 };
@@ -109,7 +110,7 @@ export const checkFriendship = async (req, res, next) => {
 
         return next();
     } catch (error) {
-        console.error("Lỗi kiểm tra bạn bè: ", error);
+        logger.error("Lỗi kiểm tra bạn bè: ", error);
         return res.status(500).json({ message: "Lỗi server" });
     }
 };
@@ -142,7 +143,7 @@ export const checkGroupMembership = async (req, res, next) => {
         req.members = members;
         return next();
     } catch (error) {
-        console.error("Lỗi kiểm tra thành viên nhóm: ", error);
+        logger.error("Lỗi kiểm tra thành viên nhóm: ", error);
         return res.status(500).json({ message: "Lỗi server" });
     }
 };
