@@ -8,7 +8,7 @@ import { signAccessToken } from "../utils/token.js";
 import { config } from "../config/index.js";
 import { io } from "../socket/index.js";
 
-const { accessTokenTtl, refreshTokenTtlMs, refreshGraceMs, maxSessionsPerUser } = config.auth;
+const { refreshTokenTtlMs, refreshGraceMs, maxSessionsPerUser } = config.auth;
 const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HASHED_TOKEN_REGEX = /^[a-f0-9]{64}$/;
