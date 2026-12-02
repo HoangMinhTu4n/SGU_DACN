@@ -1,5 +1,7 @@
 name: Deploy backend (Render production)
 
+permissions:
+  contents: read
 on:
   push:
     branches: [master]
@@ -21,6 +23,7 @@ jobs:
   deploy:
     needs: ci
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
