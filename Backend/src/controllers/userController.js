@@ -1,9 +1,11 @@
-import { logger } from '../libs/logger.js';
 import { uploadImageFromBuffer, deleteCloudinaryFile } from "../middlewares/uploadMiddleware.js";
 import User from "../models/User.js";
 import Participant from "../models/Participant.js";
 import { io } from "../socket/index.js";
 import { escapeRegex } from "../utils/validate.js";
+import { AppError } from "../libs/errors.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { config } from "../config/index.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
@@ -21,225 +23,206 @@ const emitUserProfileUpdatedToConversations = async ({ userId, userPayload }) =>
     });
 };
 
-export const authMe = async (req, res) => {
-    try {
-        const user = req.user; // Đã được xác thực bởi middleware
-        return res.status(200).json({ user });
-    } catch (error) {
-        logger.error('Lỗi khi lấy thông tin người dùng:', error);
-        return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
+export const authMe = asyncHandler(async (req, res) => {
+    const user = req.user; // Đã được xác thực bởi middleware
+    return res.status(200).json({ user });
+});
+
+export const searchUserByUsername = asyncHandler(async (req, res) => {
+    const { username } = req.query;
+
+    if (!username || String(username).trim() === "") {
+        throw AppError.badRequest("Tham số username không được để trống");
     }
-};
 
+    const normalized = String(username).trim().toLowerCase();
+    const user = await User.find({
+        username: { $regex: `^${escapeRegex(normalized)}`, $options: "i" },
+        status: "active",
+    })
+        .select("_id displayName username avatarUrl")
+        .limit(config.searchLimit);
 
-export const searchUserByUsername = async (req, res) => {
-    try {
-        const { username } = req.query;
+    // Giữ `user` để tương thích client hiện tại, `users` cho kết quả prefix.
+    return res.status(200).json({ user: user[0] ?? null, users: user });
+});
 
-        if(!username || username.trim() === "") {
-            return res.status(400).json({ message: "Tham số username không được để trống" });
-        }
+export const uploadAvatar = asyncHandler(async (req, res) => {
+    const file = req.file;
+    const userId = req.user._id;
 
-        const normalized = String(username).trim().toLowerCase();
-        const user = await User.find({
-            username: { $regex: `^${escapeRegex(normalized)}`, $options: "i" },
-            status: "active",
-        })
-            .select("_id displayName username avatarUrl")
-            .limit(20);
-
-        // Giữ `user` để tương thích client hiện tại, `users` cho kết quả prefix.
-        return res.status(200).json({ user: user[0] ?? null, users: user });
-    } catch (error) {
-        logger.error('Lỗi khi tìm kiếm người dùng:', error);
-        return res.status(500).json({ message: "Đã xảy ra lỗi hệ thống" });
+    if (!file) {
+        throw AppError.badRequest("Không có file nào được tải lên");
     }
-}
 
-export const uploadAvatar = async (req, res) => {
+    let result;
     try {
-        const file = req.file;
-        const userId = req.user._id;
-
-        if(!file) {
-            return res.status(400).json({ message: "Không có file nào được tải lên" });
-        }
-
-        const result = await uploadImageFromBuffer(file.buffer);
-
-        // returnDocument: "before" trả về avatarId đang có ngay trước khi ghi.
-        // Hai upload đồng thời sẽ mỗi lần xóa đúng avatar của chính nó, không xóa nhầm.
-        const previousUser = await User.findByIdAndUpdate(
-            userId,
-            {
-                avatarUrl: result.secure_url,
-                avatarId: result.public_id,
-            },
-            { returnDocument: "before" }
-        ).select("avatarId");
-
-        if (!previousUser) {
-            if (result?.public_id) {
-                await deleteCloudinaryFile(result.public_id);
-            }
-            return res.status(404).json({ message: "Người dùng không tồn tại" });
-        }
-
-        if (previousUser.avatarId && previousUser.avatarId !== result.public_id) {
-            await deleteCloudinaryFile(previousUser.avatarId);
-        }
-
-        await emitUserProfileUpdatedToConversations({
-            userId,
-            userPayload: {
-                _id: userId.toString(),
-                avatarUrl: result.secure_url,
-            },
-        });
-
-        return res.status(200).json({ avatarUrl: result.secure_url });
+        result = await uploadImageFromBuffer(file.buffer);
     } catch (error) {
-        logger.error('Lỗi khi cập nhật avatar:', error);
-
         if (error?.name === "TimeoutError" || error?.http_code === 499) {
-            return res.status(504).json({ message: "Upload avatar bị timeout, vui lòng thử lại" });
+            throw new AppError("Upload avatar bị timeout, vui lòng thử lại", 504);
         }
-
-        return res.status(500).json({ message: "Upload avatar thất bại" });
+        throw error;
     }
-};
 
-export const updateUserProfile = async (req, res) => {
-    try {
-        const userId = req.user._id;
-        const { displayName, username, email, phone, bio } = req.body;
+    // returnDocument: "before" trả về avatarId đang có ngay trước khi ghi.
+    // Hai upload đồng thời sẽ mỗi lần xóa đúng avatar của chính nó, không xóa nhầm.
+    const previousUser = await User.findByIdAndUpdate(
+        userId,
+        {
+            avatarUrl: result.secure_url,
+            avatarId: result.public_id,
+        },
+        { returnDocument: "before" },
+    ).select("avatarId");
 
-        const hasPayload = [displayName, username, email, phone, bio].some((field) => field !== undefined);
-        if (!hasPayload) {
-            return res.status(400).json({ message: "Không có dữ liệu hợp lệ để cập nhật" });
+    if (!previousUser) {
+        if (result?.public_id) {
+            await deleteCloudinaryFile(result.public_id);
+        }
+        throw AppError.notFound("Người dùng không tồn tại");
+    }
+
+    if (previousUser.avatarId && previousUser.avatarId !== result.public_id) {
+        await deleteCloudinaryFile(previousUser.avatarId);
+    }
+
+    await emitUserProfileUpdatedToConversations({
+        userId,
+        userPayload: {
+            _id: userId.toString(),
+            avatarUrl: result.secure_url,
+        },
+    });
+
+    return res.status(200).json({ avatarUrl: result.secure_url });
+});
+
+export const updateUserProfile = asyncHandler(async (req, res) => {
+    const userId = req.user._id;
+    const { displayName, username, email, phone, bio } = req.body;
+
+    const hasPayload = [displayName, username, email, phone, bio].some((field) => field !== undefined);
+    if (!hasPayload) {
+        throw AppError.badRequest("Không có dữ liệu hợp lệ để cập nhật");
+    }
+
+    const setData = {};
+    const unsetData = {};
+
+    if (displayName !== undefined) {
+        const normalizedDisplayName = String(displayName).trim();
+        if (!normalizedDisplayName) {
+            throw AppError.badRequest("Tên hiển thị không được để trống");
         }
 
-        const setData = {};
-        const unsetData = {};
+        setData.displayName = normalizedDisplayName;
+    }
 
-        if (displayName !== undefined) {
-            const normalizedDisplayName = String(displayName).trim();
-            if (!normalizedDisplayName) {
-                return res.status(400).json({ message: "Tên hiển thị không được để trống" });
-            }
-
-            setData.displayName = normalizedDisplayName;
+    if (username !== undefined) {
+        const normalizedUsername = String(username).trim().toLowerCase();
+        if (!USERNAME_REGEX.test(normalizedUsername)) {
+            throw AppError.badRequest("Tên người dùng chỉ gồm chữ thường, số, dấu gạch dưới và dài 3-30 ký tự");
         }
 
-        if (username !== undefined) {
-            const normalizedUsername = String(username).trim().toLowerCase();
-            if (!USERNAME_REGEX.test(normalizedUsername)) {
-                return res.status(400).json({ message: "Tên người dùng chỉ gồm chữ thường, số, dấu gạch dưới và dài 3-30 ký tự" });
+        const existedUsername = await User.findOne({
+            username: normalizedUsername,
+            _id: { $ne: userId },
+        }).select("_id");
+
+        if (existedUsername) {
+            throw AppError.conflict("Tên người dùng đã tồn tại");
+        }
+
+        setData.username = normalizedUsername;
+    }
+
+    if (email !== undefined) {
+        const normalizedEmail = String(email).trim().toLowerCase();
+        if (!EMAIL_REGEX.test(normalizedEmail)) {
+            throw AppError.badRequest("Email không hợp lệ");
+        }
+
+        const existedEmail = await User.findOne({
+            email: normalizedEmail,
+            _id: { $ne: userId },
+        }).select("_id");
+
+        if (existedEmail) {
+            throw AppError.conflict("Email đã được sử dụng");
+        }
+
+        setData.email = normalizedEmail;
+    }
+
+    if (phone !== undefined) {
+        const normalizedPhone = String(phone).trim();
+
+        if (!normalizedPhone) {
+            unsetData.phone = 1;
+        } else {
+            if (!PHONE_REGEX.test(normalizedPhone)) {
+                throw AppError.badRequest("Số điện thoại không hợp lệ");
             }
 
-            const existedUsername = await User.findOne({
-                username: normalizedUsername,
+            const existedPhone = await User.findOne({
+                phone: normalizedPhone,
                 _id: { $ne: userId },
             }).select("_id");
 
-            if (existedUsername) {
-                return res.status(409).json({ message: "Tên người dùng đã tồn tại" });
+            if (existedPhone) {
+                throw AppError.conflict("Số điện thoại đã được sử dụng");
             }
 
-            setData.username = normalizedUsername;
+            setData.phone = normalizedPhone;
         }
-
-        if (email !== undefined) {
-            const normalizedEmail = String(email).trim().toLowerCase();
-            if (!EMAIL_REGEX.test(normalizedEmail)) {
-                return res.status(400).json({ message: "Email không hợp lệ" });
-            }
-
-            const existedEmail = await User.findOne({
-                email: normalizedEmail,
-                _id: { $ne: userId },
-            }).select("_id");
-
-            if (existedEmail) {
-                return res.status(409).json({ message: "Email đã được sử dụng" });
-            }
-
-            setData.email = normalizedEmail;
-        }
-
-        if (phone !== undefined) {
-            const normalizedPhone = String(phone).trim();
-
-            if (!normalizedPhone) {
-                unsetData.phone = 1;
-            } else {
-                if (!PHONE_REGEX.test(normalizedPhone)) {
-                    return res.status(400).json({ message: "Số điện thoại không hợp lệ" });
-                }
-
-                const existedPhone = await User.findOne({
-                    phone: normalizedPhone,
-                    _id: { $ne: userId },
-                }).select("_id");
-
-                if (existedPhone) {
-                    return res.status(409).json({ message: "Số điện thoại đã được sử dụng" });
-                }
-
-                setData.phone = normalizedPhone;
-            }
-        }
-
-        if (bio !== undefined) {
-            const normalizedBio = String(bio).trim();
-
-            if (normalizedBio.length > 500) {
-                return res.status(400).json({ message: "Giới thiệu không được vượt quá 500 ký tự" });
-            }
-
-            setData.bio = normalizedBio;
-        }
-
-        const updateQuery = {};
-        if (Object.keys(setData).length > 0) {
-            updateQuery.$set = setData;
-        }
-
-        if (Object.keys(unsetData).length > 0) {
-            updateQuery.$unset = unsetData;
-        }
-
-        if (Object.keys(updateQuery).length === 0) {
-            return res.status(400).json({ message: "Không có dữ liệu hợp lệ để cập nhật" });
-        }
-
-        const updatedUser = await User.findByIdAndUpdate(
-            userId,
-            updateQuery,
-            { returnDocument: "after", runValidators: true }
-        ).select("-hashedPassword");
-
-        if (!updatedUser) {
-            return res.status(404).json({ message: "Người dùng không tồn tại" });
-        }
-
-        await emitUserProfileUpdatedToConversations({
-            userId,
-            userPayload: {
-                _id: updatedUser._id.toString(),
-                displayName: updatedUser.displayName,
-                username: updatedUser.username,
-                avatarUrl: updatedUser.avatarUrl,
-            },
-        });
-
-        return res.status(200).json({
-            message: "Cập nhật thông tin thành công",
-            user: updatedUser,
-        });
-    } catch (error) {
-        logger.error("Lỗi khi cập nhật thông tin user:", error);
-        return res.status(500).json({ message: "Cập nhật thông tin thất bại" });
     }
-};
 
+    if (bio !== undefined) {
+        const normalizedBio = String(bio).trim();
+
+        if (normalizedBio.length > config.maxBioLength) {
+            throw AppError.badRequest(`Giới thiệu không được vượt quá ${config.maxBioLength} ký tự`);
+        }
+
+        setData.bio = normalizedBio;
+    }
+
+    const updateQuery = {};
+    if (Object.keys(setData).length > 0) {
+        updateQuery.$set = setData;
+    }
+
+    if (Object.keys(unsetData).length > 0) {
+        updateQuery.$unset = unsetData;
+    }
+
+    if (Object.keys(updateQuery).length === 0) {
+        throw AppError.badRequest("Không có dữ liệu hợp lệ để cập nhật");
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+        userId,
+        updateQuery,
+        { returnDocument: "after", runValidators: true },
+    ).select("-hashedPassword");
+
+    if (!updatedUser) {
+        throw AppError.notFound("Người dùng không tồn tại");
+    }
+
+    await emitUserProfileUpdatedToConversations({
+        userId,
+        userPayload: {
+            _id: updatedUser._id.toString(),
+            displayName: updatedUser.displayName,
+            username: updatedUser.username,
+            avatarUrl: updatedUser.avatarUrl,
+        },
+    });
+
+    return res.status(200).json({
+        message: "Cập nhật thông tin thành công",
+        user: updatedUser,
+    });
+});
