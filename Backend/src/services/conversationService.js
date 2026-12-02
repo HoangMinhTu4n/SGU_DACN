@@ -1,7 +1,8 @@
 import Conversation from "../models/Conversation.js";
 import Participant from "../models/Participant.js";
+import { pairKey } from "../utils/validate.js";
 
-export const privateConversationKey = (a, b) => [a.toString(), b.toString()].sort().join(":");
+export const privateConversationKey = (a, b) => pairKey(a, b);
 
 // Tạo/lấy conversation 1-1 bằng khóa deterministic. Upsert + unique index
 // giúp hai request đồng thời không tạo ra hai conversation trùng.

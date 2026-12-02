@@ -1,33 +1,72 @@
-// Phải load env trước mọi import khác: socket/index.js đọc CLIENT_URL lúc module được evaluate.
+// Phải load env trước mọi import khác: socket/index.js đọc cấu hình CORS lúc module được evaluate.
 import "dotenv/config";
 
-import { server } from "./socket/index.js";
+import { server, io } from "./socket/index.js";
 import { configureApp } from "./app.js";
+import { config, assertConfig } from "./config/index.js";
 import { connectDB, disconnectDB } from "./libs/db.js";
 import { closeRedis } from "./libs/redis.js";
-import { startCallTimeoutJob } from "./jobs/callTimeout.js";
+import { startCallTimeoutJob, stopCallTimeoutJob } from "./jobs/callTimeout.js";
 
-const PORT = process.env.PORT || 5001;
+assertConfig();
 
 configureApp();
 
+const { port } = config;
+let callTimeoutInterval = null;
+
+server.on("error", (error) => {
+    console.error(`Lỗi server listen trên port ${port}:`, error);
+    process.exit(1);
+});
+
 connectDB().then(() => {
-    server.listen(PORT, () => {
-        console.log(`Server is running on port ${PORT}`);
-        startCallTimeoutJob();
+    server.listen(port, () => {
+        console.log(`Server is running on port ${port}`);
+        callTimeoutInterval = startCallTimeoutJob();
     });
 });
 
-const shutdown = (signal) => {
+let shuttingDown = false;
+const shutdown = async (signal) => {
+    if (shuttingDown) {
+        return;
+    }
+    shuttingDown = true;
     console.log(`${signal} received, shutting down...`);
-    server.close(async () => {
+
+    stopCallTimeoutJob(callTimeoutInterval);
+
+    const hardExit = setTimeout(() => process.exit(1), 10000);
+    hardExit.unref();
+
+    try {
+        // Đóng socket trước: nếu không, connection WebSocket dài hạn có thể làm
+        // server.close() không bao giờ gọi callback.
+        await new Promise((resolve) => io.close(resolve));
+        await new Promise((resolve) => {
+            if (!server.listening) {
+                resolve();
+                return;
+            }
+            server.close(resolve);
+        });
         await disconnectDB();
         await closeRedis();
+        clearTimeout(hardExit);
         process.exit(0);
-    });
-
-    setTimeout(() => process.exit(1), 10000).unref();
+    } catch (error) {
+        console.error("Lỗi khi shutting down:", error);
+        process.exit(1);
+    }
 };
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("unhandledRejection", (reason) => {
+    console.error("[UnhandledRejection]", reason);
+});
+process.on("uncaughtException", (error) => {
+    console.error("[UncaughtException]", error);
+    shutdown("uncaughtException");
+});
