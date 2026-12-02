@@ -1,3 +1,5 @@
+import Conversation from "../models/Conversation.js";
+
 const readUnreadCount = (unreadCount, userId) => {
     if (!unreadCount) {
         return 0;
@@ -10,30 +12,52 @@ const readUnreadCount = (unreadCount, userId) => {
     return Number(unreadCount[userId] || 0);
 };
 
-export const updateConversationAfterCreateMessage = (conversation, message, senderId, participants) => {
-    conversation.set({
-        seenby: [],
-        lastMessageAt: message.createdAt,
-        lastMessage: {
-            _id: message._id,
-            content: message.content,
-            senderId: senderId,
-            createdAt: message.createdAt,
-        },
-    });
+const participantUserId = (participant) => (
+    participant.user?._id ?? participant.user ?? participant.userId
+)?.toString();
 
-    participants.forEach((participant) => {
-        const userId = (participant.user?._id ?? participant.user ?? participant.userId)?.toString();
+// Đồng bộ lastMessage + unreadCount bằng một atomic updateOne, KHÔNG dùng
+// read-modify-write + conversation.save(). Tránh lost update khi nhiều tin
+// nhắn trong cùng conversation được ghi đồng thời (unreadCount không bị clobber).
+// Trả về conversation đã cập nhật (đã fetch lại) cho việc emit/trả response.
+export const persistMessageToConversation = async (conversation, message, senderId, participants) => {
+    const senderKey = senderId.toString();
+    const inc = {};
+    const setSender = {};
+
+    for (const participant of participants) {
+        const userId = participantUserId(participant);
         if (!userId) {
-            return;
+            continue;
         }
 
-        const currentCount = readUnreadCount(conversation.unreadCount, userId);
-        const nextCount = userId === senderId.toString() ? 0 : currentCount + 1;
-        conversation.unreadCount.set
-            ? conversation.unreadCount.set(userId, nextCount)
-            : (conversation.unreadCount[userId] = nextCount);
-    });
+        if (userId === senderKey) {
+            setSender[`unreadCount.${userId}`] = 0;
+        } else {
+            inc[`unreadCount.${userId}`] = 1;
+        }
+    }
+
+    const update = {
+        $set: {
+            seenby: [],
+            lastMessageAt: message.createdAt,
+            lastMessage: {
+                _id: message._id,
+                content: message.content,
+                senderId,
+                createdAt: message.createdAt,
+            },
+            ...setSender,
+        },
+    };
+
+    if (Object.keys(inc).length > 0) {
+        update.$inc = inc;
+    }
+
+    await Conversation.updateOne({ _id: conversation._id }, update);
+    return Conversation.findById(conversation._id);
 };
 
 // Mỗi user chỉ nhận unreadCount của chính mình, không nhận map của cả room.

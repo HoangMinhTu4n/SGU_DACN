@@ -2,7 +2,7 @@ import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import Participant from "../models/Participant.js";
 import {
-    updateConversationAfterCreateMessage,
+    persistMessageToConversation,
     emitNewMessage,
     sanitizeConversationForUser,
 } from "../utils/messageHelper.js";
@@ -16,6 +16,7 @@ import {
 import { isObjectId } from "../utils/validate.js";
 
 const ALLOWED_TYPES = new Set(["text", "image", "file", "video", "audio"]);
+const MAX_MESSAGE_CONTENT_LENGTH = 4000;
 
 const resolveMessageTypeFromMime = (mimeType = "") => {
     if (mimeType.startsWith("image/")) {
@@ -76,6 +77,10 @@ export const sendPrivateMessage = async (req, res) => {
             return res.status(400).json({ message: "Nội dung tin nhắn hoặc file không được để trống" });
         }
 
+        if (trimmedContent.length > MAX_MESSAGE_CONTENT_LENGTH) {
+            return res.status(400).json({ message: `Nội dung tin nhắn tối đa ${MAX_MESSAGE_CONTENT_LENGTH} ký tự` });
+        }
+
         if (type && !ALLOWED_TYPES.has(type)) {
             return res.status(400).json({ message: "Loại tin nhắn không hợp lệ" });
         }
@@ -124,19 +129,18 @@ export const sendPrivateMessage = async (req, res) => {
         const message = await createMessageWithCleanup({
             conversationId: conversation._id,
             senderId,
-            content: trimmedContent || (file ? file.originalname : null),
+            content: trimmedContent || (file ? String(file.originalname ?? "").slice(0, MAX_MESSAGE_CONTENT_LENGTH) || null : null),
             type: fileData?.messageType ?? type ?? "text",
             fileUrl: fileData?.fileUrl ?? null,
             fileId: fileData?.fileId ?? null,
             mimeType: fileData?.mimeType ?? null,
         }, fileData);
 
-        updateConversationAfterCreateMessage(conversation, message, senderId, participants);
-        await conversation.save();
+        const savedConversation = await persistMessageToConversation(conversation, message, senderId, participants);
 
         if (isNewConversation) {
             const conversationData = {
-                ...conversation.toObject({ flattenMaps: true }),
+                ...savedConversation.toObject({ flattenMaps: true }),
                 participants,
             };
             io.to(receiverId.toString()).emit(
@@ -145,7 +149,7 @@ export const sendPrivateMessage = async (req, res) => {
             );
         }
 
-        emitNewMessage(io, conversation, message, recipientIds);
+        emitNewMessage(io, savedConversation, message, recipientIds);
 
         return res.status(201).json({ message });
     } catch (error) {
@@ -171,6 +175,10 @@ export const sendGroupMessage = async (req, res) => {
             return res.status(400).json({ message: "Nội dung tin nhắn hoặc file không được để trống" });
         }
 
+        if (trimmedContent.length > MAX_MESSAGE_CONTENT_LENGTH) {
+            return res.status(400).json({ message: `Nội dung tin nhắn tối đa ${MAX_MESSAGE_CONTENT_LENGTH} ký tự` });
+        }
+
         if (type && !ALLOWED_TYPES.has(type)) {
             return res.status(400).json({ message: "Loại tin nhắn không hợp lệ" });
         }
@@ -183,16 +191,15 @@ export const sendGroupMessage = async (req, res) => {
         const message = await createMessageWithCleanup({
             conversationId: conversation._id,
             senderId,
-            content: trimmedContent || (file ? file.originalname : null),
+            content: trimmedContent || (file ? String(file.originalname ?? "").slice(0, MAX_MESSAGE_CONTENT_LENGTH) || null : null),
             type: fileData?.messageType ?? type ?? "text",
             fileUrl: fileData?.fileUrl ?? null,
             fileId: fileData?.fileId ?? null,
             mimeType: fileData?.mimeType ?? null,
         }, fileData);
 
-        updateConversationAfterCreateMessage(conversation, message, senderId, members);
-        await conversation.save();
-        emitNewMessage(io, conversation, message, members.map((member) => member.user.toString()));
+        const savedConversation = await persistMessageToConversation(conversation, message, senderId, members);
+        emitNewMessage(io, savedConversation, message, members.map((member) => member.user.toString()));
 
         return res.status(201).json({ message });
     } catch (error) {
