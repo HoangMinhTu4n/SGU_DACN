@@ -7,6 +7,7 @@ import { configureApp } from "./app.js";
 import { config, assertConfig } from "./config/index.js";
 import { connectDB, disconnectDB } from "./libs/db.js";
 import { closeRedis } from "./libs/redis.js";
+import { closeSocketRedisAdapter } from "./libs/socketAdapter.js";
 import { startCallTimeoutJob, stopCallTimeoutJob } from "./jobs/callTimeout.js";
 
 assertConfig();
@@ -44,6 +45,7 @@ const shutdown = async (signal) => {
     try {
         // Đóng socket trước: nếu không, connection WebSocket dài hạn có thể làm
         // server.close() không bao giờ gọi callback.
+        await closeSocketRedisAdapter(io);
         await new Promise((resolve) => io.close(resolve));
         await new Promise((resolve) => {
             if (!server.listening) {

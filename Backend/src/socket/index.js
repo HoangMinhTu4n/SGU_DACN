@@ -10,6 +10,7 @@ import CallParticipant from "../models/CallParticipant.js";
 import { isObjectId } from "../utils/validate.js";
 import { config } from "../config/index.js";
 import { logger } from "../libs/logger.js";
+import { setupSocketRedisAdapter } from "../libs/socketAdapter.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -22,6 +23,9 @@ const io = new Server(server, {
 });
 
 io.use(socketAuthMiddleware);
+
+// Scale ngang: đồng bộ room + broadcast qua Redis khi có REDIS_URL.
+setupSocketRedisAdapter(io);
 
 // userId -> Set<socketId>, hỗ trợ nhiều tab cùng 1 user.
 const onlineUsers = new Map();
@@ -47,8 +51,19 @@ const removeOnline = (userId, socketId) => {
     }
 };
 
-const broadcastOnlineUsers = () => {
-    io.emit("online-users", Array.from(onlineUsers.keys()));
+const broadcastOnlineUsers = async () => {
+    let ids;
+    try {
+        // fetchSockets cluster-wide khi có Redis adapter; fallback local map.
+        const sockets = await io.fetchSockets();
+        ids = [...new Set(sockets.map((socket) => socket.data?.userId).filter(Boolean))];
+        if (ids.length === 0) {
+            ids = Array.from(onlineUsers.keys());
+        }
+    } catch {
+        ids = Array.from(onlineUsers.keys());
+    }
+    io.emit("online-users", ids);
 };
 
 // Frontend emit `call:join-room` rồi emit ngay `call:signal` / `call:media`.
@@ -174,6 +189,7 @@ io.on("connection", (socket) => {
     logger.debug(`${user.displayName} online với ${socket.id}`);
 
     socket.join(userId);
+    socket.data.userId = userId;
     addOnline(user._id, socket.id);
     broadcastOnlineUsers();
 

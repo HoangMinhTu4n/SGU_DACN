@@ -22,7 +22,7 @@ Nguồn: review kiến trúc的全 repo (`Frontend`, `Backend`, `infra`). File n
 | B0.5 | [x] | Graceful shutdown: `io.close()` trước `server.close`, clear interval call-timeout, đóng DB/Redis, xử lý `unhandledRejection`/`uncaughtException`, `server.on("error")`. | `server.js:21-33`, `callTimeout.js:60-90` | `npm test` + inspect code path; không test auto restart được | Deploy chậm hơn; client phải reconnect |
 | B0.6 | [x] | Distributed lock call-timeout: release bằng Lua compare-and-del thay vì GET rồi DEL; interval có `stopCallTimeoutJob()`. | `callTimeout.js:37-58,60-90` | Review code; test unit Lua nếu thêm được | Redis unavailable → vẫn chạy mọi instance (đã ghi chú) |
 | B0.7 | [~] | Rotate TURN credential + gỡ `Frontend/.env.development` khỏi git + phát credential ngắn hạn từ backend thay vì `VITE_*`. | ngoài repo / frontend | — | **Không implement trong đợt này** (thao tác external + frontend) |
-| B0.8 | [~] | Redis adapter cho Socket.IO + sticky session; pin commit SHA khi deploy; `environment: production` + required reviewer. | `package.json`, `.github/workflows` | — | **Không implement trong đợt này** (cần cài dependency + đổi hạ tầng) |
+| B0.8 | [~] | **Phase 2:** `@socket.io/redis-adapter` (pub/sub riêng), presence `online-users` cluster-wide qua `io.fetchSockets`, đóng adapter khi shutdown. Sticky session + pin commit deploy + `environment: production` (hạ tầng) chưa. | | Redis adapter cho Socket.IO + sticky session; pin commit SHA khi deploy; `environment: production` + required reviewer. | `package.json`, `.github/workflows` | — | **Không implement trong đợt này** (cần cài dependency + đổi hạ tầng) |
 
 ---
 
