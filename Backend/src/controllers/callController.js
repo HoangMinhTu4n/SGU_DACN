@@ -526,7 +526,23 @@ export const getCallHistory = async (req, res) => {
             calls.pop();
         }
 
-        const callsWithParticipants = await Promise.all(calls.map(buildCallPayload));
+        // Giảm N+1: một query participants cho tất cả call, nhóm theo callId.
+        const callIds = calls.map((call) => call._id);
+        const participantDocs = callIds.length > 0
+            ? await CallParticipant.find({ callId: { $in: callIds } })
+                .populate({ path: "userId", select: "displayName avatarUrl" })
+            : [];
+        const participantsByCall = new Map();
+        for (const participant of participantDocs) {
+            const key = participant.callId.toString();
+            if (!participantsByCall.has(key)) participantsByCall.set(key, []);
+            participantsByCall.get(key).push(participant);
+        }
+
+        const callsWithParticipants = calls.map((call) => ({
+            ...call.toObject({ flattenMaps: true }),
+            participants: participantsByCall.get(call._id.toString()) || [],
+        }));
         return res.status(200).json({ calls: callsWithParticipants, nextCursor });
     } catch (error) {
         logger.error("Lỗi khi lấy lịch sử cuộc gọi", error);
