@@ -1,22 +1,22 @@
 import User from "../models/User.js";
 import { hashPassword, comparePassword, hashToken } from "../utils/hash.js";
-import jwt from "jsonwebtoken";
 import Session from "../models/Session.js";
 import crypto from "crypto";
 import { isObjectId } from "../utils/validate.js";
+import { signAccessToken } from "../utils/token.js";
+import { config } from "../config/index.js";
+import { io } from "../socket/index.js";
 
-const ACCESS_TOKEN_TTL = "15m";
-const REFRESH_TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-const REFRESH_GRACE_MS = 60 * 1000;
+const { accessTokenTtl, refreshTokenTtlMs, refreshGraceMs, maxSessionsPerUser } = config.auth;
 const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HASHED_TOKEN_REGEX = /^[a-f0-9]{64}$/;
 
 const cookieOptions = () => ({
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    maxAge: REFRESH_TOKEN_TTL_MS,
+    secure: config.cookie.secure,
+    sameSite: config.cookie.sameSite,
+    maxAge: refreshTokenTtlMs,
     path: "/",
 });
 
@@ -26,7 +26,7 @@ const createSession = async (userId) => {
     await Session.create({
         userId,
         refreshToken: hashToken(refreshToken),
-        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
+        expiresAt: new Date(Date.now() + refreshTokenTtlMs),
     });
 
     return refreshToken;
@@ -106,20 +106,16 @@ export const signIn = async (req, res) => {
             return res.status(401).json(invalidMessage);
         }
 
-        const accessToken = jwt.sign(
-            { userId: existingUser._id },
-            process.env.ACCESS_TOKEN_SECRET,
-            { expiresIn: ACCESS_TOKEN_TTL },
-        );
+        const accessToken = signAccessToken(existingUser._id);
         const refreshToken = await createSession(existingUser._id);
 
         // Giới hạn số session hoạt động/user (giữ 10 session gần nhất).
         const sessions = await Session.find({ userId: existingUser._id })
             .sort({ createdAt: -1 })
             .select("_id");
-        if (sessions.length > 10) {
+        if (sessions.length > maxSessionsPerUser) {
             await Session.deleteMany({
-                _id: { $in: sessions.slice(10).map((item) => item._id) },
+                _id: { $in: sessions.slice(maxSessionsPerUser).map((item) => item._id) },
             });
         }
 
@@ -141,14 +137,24 @@ export const signOut = async (req, res) => {
 
         if (token) {
             const hashed = hashToken(token);
-            await Session.deleteOne({
+            const filter = {
                 $or: [
                     { refreshToken: hashed },
                     { refreshToken: token },
                     { previousRefreshToken: hashed },
                     { previousRefreshToken: token },
                 ],
-            });
+            };
+
+            // Lấy userId trước khi xóa để thu hồi luôn socket đang sống.
+            const session = await Session.findOne(filter).select("userId");
+            await Session.deleteOne(filter);
+
+            if (session?.userId) {
+                const room = session.userId.toString();
+                io.to(room).emit("force-logout", { reason: "signed-out" });
+                io.in(room).disconnectSockets(true);
+            }
         }
 
         res.clearCookie("refreshToken", cookieOptions());
@@ -204,21 +210,17 @@ export const refreshToken = async (req, res) => {
             return res.status(403).json({ message: "Tài khoản không còn hoạt động" });
         }
 
-        // Rotate: token cũ chỉ còn giá trị trong REFRESH_GRACE_MS để xử lý refresh đồng thời.
+        // Rotate: token cũ chỉ còn giá trị trong refreshGraceMs để xử lý refresh đồng thời.
         const previousHash = normalizeStoredToken(session.refreshToken);
         const nextRefreshToken = crypto.randomBytes(64).toString("hex");
 
         session.refreshToken = hashToken(nextRefreshToken);
         session.previousRefreshToken = previousHash;
-        session.previousExpiresAt = new Date(Date.now() + REFRESH_GRACE_MS);
-        session.expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+        session.previousExpiresAt = new Date(Date.now() + refreshGraceMs);
+        session.expiresAt = new Date(Date.now() + refreshTokenTtlMs);
         await session.save();
 
-        const accessToken = jwt.sign(
-            { userId: session.userId },
-            process.env.ACCESS_TOKEN_SECRET,
-            { expiresIn: ACCESS_TOKEN_TTL },
-        );
+        const accessToken = signAccessToken(session.userId);
 
         res.cookie("refreshToken", nextRefreshToken, cookieOptions());
         return res.status(200).json({ accessToken });
