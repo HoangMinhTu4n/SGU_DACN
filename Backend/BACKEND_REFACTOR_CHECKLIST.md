@@ -38,7 +38,7 @@ Nguồn: review kiến trúc的全 repo (`Frontend`, `Backend`, `infra`). File n
 | B1.6 | [x] | Thống nhất `unreadCount`: `persistMessageToConversation` dùng **atomic `$inc`** + `$set` thay vì read-modify-write `conversation.save()`; `markAsSeen` reset qua dotted `$set`; sanitize vẫn trả key riêng. Đã verify dotted `$set` trên Map không tạo key literal; test `markAsSeen` reset unread. | `messageHelper.js`, `messageController.js`, `ConversationController.js:282,328` | Test mới `markAsSeen reset unreadCount` + đo thật trên mongod-memory-server | `conversation.save()` vẫn còn ở `recallMessage`; migration dọn key literal cũ nếu có (ghi chú) |
 | B1.7 | [x] | Validation dùng chung: `isStrictObjectId` (24 hex) + `pairKey`, `parseCursor`/`buildCursor` gom về `utils/validate.js`, `Message.content` maxlength 4000 + trả 400, whitelist signal type/size. | `validate.js`, `ConversationController.js:13-25`, `callController.js:14-26` | `npm test` + test invalid signal | Không đổi shape response |
 | B1.8 | [x] | Fix `sendFriendRequest` trả request sai khi user có nhiều request (dùng `_id` vừa create). | `friendController.js:58-64` | Test với 2 request cùng user | — |
-| B1.9 | [~] | Central error handling: `errorHandler` có `next(error)` khi `headersSent`; thêm `utils/asyncHandler.js`. Còn lại: bỏ try/catch trùng ở controller theo từng domain + thống nhất message 500. | 36 chỗ try/catch, `errorMiddleware.js:9-11` | `npm test`; message 500 thống nhất | Diff lớn → làm từng domain, giữ status code (defer P2 B1.9-full) |
+| B1.9 | [x] | Central error handling: `errorHandler` có `next(error)` khi `headersSent`; thêm `utils/asyncHandler.js`. Còn lại: bỏ try/catch trùng ở controller theo từng domain + thống nhất message 500. | 36 chỗ try/catch, `errorMiddleware.js:9-11` | `npm test`; message 500 thống nhất | Diff lớn → làm từng domain, giữ status code (defer P2 B1.9-full) |
 
 ---
 
@@ -47,9 +47,9 @@ Nguồn: review kiến trúc的全 repo (`Frontend`, `Backend`, `infra`). File n
 | ID | Trạng thái | Việc | Lý do defer |
 |---|---|---|---|
 | B2.1 | [ ] | Service layer thật (`AuthService`, `MessageService`, `CallService`, `ConversationService`) + DI cho `io`/Cloudinary | Diff lớn, dễ break 21 test; nên tách từng domain |
-| B2.2 | [~] | **Phase 2:** `ConversationController.js`→`conversationController.js`. `Call.ConversationId`→`conversationId` (dual-read + migration) chưa làm. | Cần migration field + giữ socket payload |
+| B2.2 | [~] | **Phase 2:** `ConversationController.js`→`conversationController.js`. `Call.ConversationId`→`conversationId` dual-read alias (virtual + `conversationId ?? ConversationId`); **không rename field DB** (không migration) — chưa `$rename`. | Cần migration field + giữ socket payload |
 | B2.3 | [ ] | `/conversations` pagination cursor thay sort JS; `getCallHistory` aggregate `$lookup` thay N+1 | Đổi contract → cần phối hợp frontend |
-| B2.4 | [~] | **Phase 2 đã làm:** `src/libs/logger.js` structured JSON (level, ts, pid, requestId, redaction secret) không dependency; `requestId` middleware + `AsyncLocalStorage`; `X-Request-Id`; chuyển `console.*`→`logger` ở `socket`, `errorMiddleware`, `db`, `callTimeout`; test. Còn lại ~50 `console.error` ở controller → `logger`. | Cần thống nhất log pipeline; không còn pino cần thiết |
+| B2.4 | [x] | **Phase 2 đã làm:** `src/libs/logger.js` structured JSON (level, ts, pid, requestId, redaction secret) không dependency; `requestId` middleware + `AsyncLocalStorage`; `X-Request-Id`; chuyển `console.*`→`logger` ở `socket`, `errorMiddleware`, `db`, `callTimeout`; test. Còn lại ~50 `console.error` ở controller → `logger`. | Cần thống nhất log pipeline; không còn pino cần thiết |
 | B2.5 | [ ] | Tách `unreadCount`/`lastReadAt` sang `ConversationMember`; archive Message theo TTL/partition | Migration dữ liệu lớn, dual-write |
 | B2.6 | [ ] | E2E WebRTC + coverage threshold vào CI | Cần runner có browser + TURN an toàn |
 

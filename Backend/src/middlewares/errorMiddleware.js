@@ -5,14 +5,18 @@ export const notFoundHandler = (_req, res) => {
 };
 
 export const errorHandler = (error, _req, res, next) => {
-    // Luôn log đầy đủ ở server để debug, nhưng không trả chi tiết nội bộ cho client.
-    logger.error("UnhandledError", {
-        requestId: _req.id,
-        name: error?.name,
-        message: error?.message,
-        code: error?.code,
-        stack: error?.stack,
-    });
+    // Log đầy đủ ở server để debug, nhưng không trả chi tiết nội bộ cho client.
+    // Lỗi nghiệp vụ (AppError 4xx) không cần log như "UnhandledError".
+    const isExpectedAppError = error?.name === "AppError" && (error.status || 500) < 500;
+    if (!isExpectedAppError) {
+        logger.error("UnhandledError", {
+            requestId: _req.id,
+            name: error?.name,
+            message: error?.message,
+            code: error?.code,
+            stack: error?.stack,
+        });
+    }
 
     if (res.headersSent) {
         // Đã gửi response/stream: không thể sửa status, chuyển cho Express kết
