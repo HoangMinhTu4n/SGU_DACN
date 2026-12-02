@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import crypto from "crypto";
 import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
@@ -280,7 +281,7 @@ export const startCall = async (req, res) => {
         await emitCallIncoming(conversationId, userId, payload);
         return res.status(201).json({ call: payload });
     } catch (error) {
-        console.error("Lỗi khi tạo cuộc gọi", error);
+        logger.error("Lỗi khi tạo cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -332,7 +333,7 @@ export const joinCall = async (req, res) => {
 
         return res.status(200).json({ call: payload });
     } catch (error) {
-        console.error("Lỗi khi tham gia cuộc gọi", error);
+        logger.error("Lỗi khi tham gia cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -371,7 +372,7 @@ export const leaveCall = async (req, res) => {
 
         return res.status(200).json({ call: payload });
     } catch (error) {
-        console.error("Lỗi khi rời cuộc gọi", error);
+        logger.error("Lỗi khi rời cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -435,7 +436,7 @@ export const rejectCall = async (req, res) => {
 
         return res.status(200).json({ call: payload });
     } catch (error) {
-        console.error("Lỗi khi từ chối cuộc gọi", error);
+        logger.error("Lỗi khi từ chối cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -485,7 +486,7 @@ export const endCall = async (req, res) => {
 
         return res.status(200).json({ call: payload });
     } catch (error) {
-        console.error("Lỗi khi kết thúc cuộc gọi", error);
+        logger.error("Lỗi khi kết thúc cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -525,10 +526,26 @@ export const getCallHistory = async (req, res) => {
             calls.pop();
         }
 
-        const callsWithParticipants = await Promise.all(calls.map(buildCallPayload));
+        // Giảm N+1: một query participants cho tất cả call, nhóm theo callId.
+        const callIds = calls.map((call) => call._id);
+        const participantDocs = callIds.length > 0
+            ? await CallParticipant.find({ callId: { $in: callIds } })
+                .populate({ path: "userId", select: "displayName avatarUrl" })
+            : [];
+        const participantsByCall = new Map();
+        for (const participant of participantDocs) {
+            const key = participant.callId.toString();
+            if (!participantsByCall.has(key)) participantsByCall.set(key, []);
+            participantsByCall.get(key).push(participant);
+        }
+
+        const callsWithParticipants = calls.map((call) => ({
+            ...call.toObject({ flattenMaps: true }),
+            participants: participantsByCall.get(call._id.toString()) || [],
+        }));
         return res.status(200).json({ calls: callsWithParticipants, nextCursor });
     } catch (error) {
-        console.error("Lỗi khi lấy lịch sử cuộc gọi", error);
+        logger.error("Lỗi khi lấy lịch sử cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };
@@ -553,7 +570,7 @@ export const getCallDetail = async (req, res) => {
 
         return res.status(200).json({ call: await buildCallPayload(call) });
     } catch (error) {
-        console.error("Lỗi khi lấy chi tiết cuộc gọi", error);
+        logger.error("Lỗi khi lấy chi tiết cuộc gọi", error);
         return res.status(500).json({ message: "Đã xảy ra lỗi" });
     }
 };

@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -92,7 +93,7 @@ const uploadWithRetry = async (buffer, options, maxAttempts = 2) => {
                 break;
             }
 
-            console.warn(`Cloudinary upload timeout (attempt ${attempt}), retrying...`);
+            logger.warn(`Cloudinary upload timeout (attempt ${attempt}), retrying...`);
         }
     }
 
@@ -124,6 +125,6 @@ export const deleteCloudinaryFile = async (publicId, resourceType = "image") => 
     try {
         await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
     } catch (error) {
-        console.warn("Không thể xóa file Cloudinary:", publicId, error?.message);
+        logger.warn("Không thể xóa file Cloudinary:", publicId, error?.message);
     }
 };

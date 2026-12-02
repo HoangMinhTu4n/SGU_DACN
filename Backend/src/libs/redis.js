@@ -1,3 +1,4 @@
+import { logger } from './logger.js';
 import Redis from "ioredis";
 
 let client = null;
@@ -16,7 +17,7 @@ export const getRedis = () => {
         });
 
         client.on("error", (error) => {
-            console.error("Redis error:", error?.message);
+            logger.error("Redis error:", error?.message);
         });
     }
 

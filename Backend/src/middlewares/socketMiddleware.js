@@ -1,3 +1,4 @@
+import { logger } from '../libs/logger.js';
 import User from "../models/User.js";
 import { verifyAccessToken } from "../utils/token.js";
 
@@ -22,7 +23,7 @@ export const socketAuthMiddleware = async (socket, next) => {
         socket.user = user;
         return next();
     } catch (error) {
-        console.error("Lỗi xác thực jwt trong socketMiddleware:", error);
+        logger.error("Lỗi xác thực jwt trong socketMiddleware:", error);
         return next(new Error("Unauthorized: Lỗi xác thực token"));
     }
 };

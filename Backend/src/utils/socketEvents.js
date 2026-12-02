@@ -6,7 +6,7 @@ export const emitCallEnded = (io, call, payload) => {
         return;
     }
 
-    const conversationId = call.ConversationId ?? call.conversationId;
+    const conversationId = call.conversationId ?? call.ConversationId;
     if (conversationId) {
         io.to(conversationId.toString()).emit("call:ended", payload);
     }

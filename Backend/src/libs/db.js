@@ -1,11 +1,12 @@
 import mongoose from "mongoose";
+import { logger } from "./logger.js";
 
 export const connectDB = async () => {
     try {
         await mongoose.connect(process.env.MONGODB_CONNECTION_STRING);
-        console.log("MongoDB connected");
+        logger.info("MongoDB connected");
     } catch (error) {
-        console.error("MongoDB connection error:", error);
+        logger.error("MongoDB connection error", { error });
         process.exit(1);
     }
 };
@@ -13,8 +14,8 @@ export const connectDB = async () => {
 export const disconnectDB = async () => {
     try {
         await mongoose.disconnect();
-        console.log("MongoDB disconnected");
+        logger.info("MongoDB disconnected");
     } catch (error) {
-        console.error("MongoDB disconnect error:", error);
+        logger.error("MongoDB disconnect error", { error });
     }
 };

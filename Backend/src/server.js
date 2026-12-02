@@ -1,3 +1,4 @@
+import { logger } from './libs/logger.js';
 // Phải load env trước mọi import khác: socket/index.js đọc cấu hình CORS lúc module được evaluate.
 import "dotenv/config";
 
@@ -6,6 +7,7 @@ import { configureApp } from "./app.js";
 import { config, assertConfig } from "./config/index.js";
 import { connectDB, disconnectDB } from "./libs/db.js";
 import { closeRedis } from "./libs/redis.js";
+import { closeSocketRedisAdapter } from "./libs/socketAdapter.js";
 import { startCallTimeoutJob, stopCallTimeoutJob } from "./jobs/callTimeout.js";
 
 assertConfig();
@@ -16,13 +18,13 @@ const { port } = config;
 let callTimeoutInterval = null;
 
 server.on("error", (error) => {
-    console.error(`Lỗi server listen trên port ${port}:`, error);
+    logger.error(`Lỗi server listen trên port ${port}:`, error);
     process.exit(1);
 });
 
 connectDB().then(() => {
     server.listen(port, () => {
-        console.log(`Server is running on port ${port}`);
+        logger.info(`Server is running on port ${port}`);
         callTimeoutInterval = startCallTimeoutJob();
     });
 });
@@ -33,7 +35,7 @@ const shutdown = async (signal) => {
         return;
     }
     shuttingDown = true;
-    console.log(`${signal} received, shutting down...`);
+    logger.info(`${signal} received, shutting down...`);
 
     stopCallTimeoutJob(callTimeoutInterval);
 
@@ -43,6 +45,7 @@ const shutdown = async (signal) => {
     try {
         // Đóng socket trước: nếu không, connection WebSocket dài hạn có thể làm
         // server.close() không bao giờ gọi callback.
+        await closeSocketRedisAdapter(io);
         await new Promise((resolve) => io.close(resolve));
         await new Promise((resolve) => {
             if (!server.listening) {
@@ -56,7 +59,7 @@ const shutdown = async (signal) => {
         clearTimeout(hardExit);
         process.exit(0);
     } catch (error) {
-        console.error("Lỗi khi shutting down:", error);
+        logger.error("Lỗi khi shutting down:", error);
         process.exit(1);
     }
 };
@@ -64,9 +67,9 @@ const shutdown = async (signal) => {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("unhandledRejection", (reason) => {
-    console.error("[UnhandledRejection]", reason);
+    logger.error("[UnhandledRejection]", reason);
 });
 process.on("uncaughtException", (error) => {
-    console.error("[UncaughtException]", error);
+    logger.error("[UncaughtException]", error);
     shutdown("uncaughtException");
 });
