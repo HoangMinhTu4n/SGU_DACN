@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js"
 import { cookieOriginGuard } from "./middlewares/csrfMiddleware.js";
 import { createRateLimiter } from "./utils/rateLimiter.js";
 import { config } from "./config/index.js";
+import { requestId } from "./middlewares/requestId.js";
 import authRoute from "./routes/authRoute.js";
 import userRoute from "./routes/userRoute.js";
 import friendRoute from "./routes/friendRoute.js";
@@ -32,6 +33,7 @@ export const configureApp = () => {
     // → mọi user dùng chung một bucket rate limit.
     app.set("trust proxy", config.trustProxy);
 
+    app.use(requestId);
     app.use(helmet());
     app.use(express.json());
     app.use(cookieParser());

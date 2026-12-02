@@ -1,10 +1,18 @@
+import { logger } from "../libs/logger.js";
+
 export const notFoundHandler = (_req, res) => {
     return res.status(404).json({ message: "API không tồn tại" });
 };
 
 export const errorHandler = (error, _req, res, next) => {
     // Luôn log đầy đủ ở server để debug, nhưng không trả chi tiết nội bộ cho client.
-    console.error("[UnhandledError]", error);
+    logger.error("UnhandledError", {
+        requestId: _req.id,
+        name: error?.name,
+        message: error?.message,
+        code: error?.code,
+        stack: error?.stack,
+    });
 
     if (res.headersSent) {
         // Đã gửi response/stream: không thể sửa status, chuyển cho Express kết

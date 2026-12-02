@@ -49,7 +49,7 @@ Nguồn: review kiến trúc的全 repo (`Frontend`, `Backend`, `infra`). File n
 | B2.1 | [ ] | Service layer thật (`AuthService`, `MessageService`, `CallService`, `ConversationService`) + DI cho `io`/Cloudinary | Diff lớn, dễ break 21 test; nên tách từng domain |
 | B2.2 | [ ] | Đổi tên `ConversationController.js` → thường; `Call.ConversationId` → `conversationId` (dual-read 1 release) | Cần migration field + giữ socket payload |
 | B2.3 | [ ] | `/conversations` pagination cursor thay sort JS; `getCallHistory` aggregate `$lookup` thay N+1 | Đổi contract → cần phối hợp frontend |
-| B2.4 | [ ] | Structured logger (pino) requestId/redaction; bỏ 58 `console.*` hot path | Cần thống nhất log pipeline |
+| B2.4 | [~] | **Phase 2 đã làm:** `src/libs/logger.js` structured JSON (level, ts, pid, requestId, redaction secret) không dependency; `requestId` middleware + `AsyncLocalStorage`; `X-Request-Id`; chuyển `console.*`→`logger` ở `socket`, `errorMiddleware`, `db`, `callTimeout`; test. Còn lại ~50 `console.error` ở controller → `logger`. | Cần thống nhất log pipeline; không còn pino cần thiết |
 | B2.5 | [ ] | Tách `unreadCount`/`lastReadAt` sang `ConversationMember`; archive Message theo TTL/partition | Migration dữ liệu lớn, dual-write |
 | B2.6 | [ ] | E2E WebRTC + coverage threshold vào CI | Cần runner có browser + TURN an toàn |
 

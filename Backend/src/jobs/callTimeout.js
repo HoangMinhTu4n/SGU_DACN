@@ -5,6 +5,7 @@ import { io } from "../socket/index.js";
 import { getRedis } from "../libs/redis.js";
 import { config } from "../config/index.js";
 import { emitCallEnded } from "../utils/socketEvents.js";
+import { logger } from "../libs/logger.js";
 
 const { ringingTtlMs, initiatedTtlMs, tickMs, lockKey } = config.call;
 
@@ -87,7 +88,7 @@ export const startCallTimeoutJob = () => {
                 await closeStaleCall(call, now);
             }
         } catch (error) {
-            console.error("Lỗi call timeout job:", error);
+            logger.error("Lỗi call timeout job", { error });
         } finally {
             await releaseLock(lockToken);
         }

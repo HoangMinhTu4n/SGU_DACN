@@ -9,6 +9,7 @@ import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
 import { isObjectId } from "../utils/validate.js";
 import { config } from "../config/index.js";
+import { logger } from "../libs/logger.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -170,7 +171,7 @@ const hasSharedActiveCall = async (fromUserId, toUserId) => {
 io.on("connection", (socket) => {
     const user = socket.user;
     const userId = user._id.toString();
-    console.log(`${user.displayName} online với ${socket.id}`);
+    logger.debug(`${user.displayName} online với ${socket.id}`);
 
     socket.join(userId);
     addOnline(user._id, socket.id);
@@ -206,7 +207,7 @@ io.on("connection", (socket) => {
             const coUsers = await loadReachableUsers([conversationId]);
             mergeReachableUsers(socket, coUsers);
         } catch (error) {
-            console.error("Lỗi join-conversation:", error);
+            logger.error("Lỗi join-conversation:", error);
         }
     });
 
@@ -222,7 +223,7 @@ io.on("connection", (socket) => {
         try {
             await recomputeReachableUsers(socket, authorizedRooms);
         } catch (error) {
-            console.error("Lỗi leave-conversation:", error);
+            logger.error("Lỗi leave-conversation:", error);
         }
     });
 
@@ -233,7 +234,7 @@ io.on("connection", (socket) => {
                 socket.join(roomId);
             }
         } catch (error) {
-            console.error("Lỗi call:join-room:", error);
+            logger.error("Lỗi call:join-room:", error);
         }
     });
 
@@ -278,7 +279,7 @@ io.on("connection", (socket) => {
                     io.to(targetId).emit("call:signal", payload);
                 }
             } catch (error) {
-                console.error("Lỗi call:signal:", error);
+                logger.error("Lỗi call:signal:", error);
             }
             return;
         }
@@ -289,7 +290,7 @@ io.on("connection", (socket) => {
                     io.to(roomId).emit("call:signal", payload);
                 }
             } catch (error) {
-                console.error("Lỗi call:signal room:", error);
+                logger.error("Lỗi call:signal room:", error);
             }
         }
     });
@@ -302,14 +303,14 @@ io.on("connection", (socket) => {
 
             io.to(roomId).emit("call:media", { roomId, userId, micOn, cameraOn });
         } catch (error) {
-            console.error("Lỗi call:media:", error);
+            logger.error("Lỗi call:media:", error);
         }
     });
 
     socket.on("disconnect", () => {
         removeOnline(user._id, socket.id);
         broadcastOnlineUsers();
-        console.log(`socket disconnected: ${socket.id}`);
+        logger.debug(`socket disconnected: ${socket.id}`);
     });
 
     // Load state bất đồng bộ sau khi listener đã sẵn sàng.
@@ -326,7 +327,7 @@ io.on("connection", (socket) => {
             // query này xong (đúng thứ tự frontend emit ngay sau connect).
             mergeReachableUsers(socket, await loadReachableUsers(conversationIds));
         } catch (error) {
-            console.error("Lỗi khởi tạo socket state:", error);
+            logger.error("Lỗi khởi tạo socket state:", error);
         }
     })();
 });
