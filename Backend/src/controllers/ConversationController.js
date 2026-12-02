@@ -5,24 +5,11 @@ import User from "../models/User.js";
 import { io } from "../socket/index.js";
 import { sanitizeConversationForUser } from "../utils/messageHelper.js";
 import { getOrCreatePrivateConversation, privateConversationKey } from "../services/conversationService.js";
-import { isObjectId, parseLimit } from "../utils/validate.js";
+import { isObjectId, parseLimit, parseCursor, buildCursor } from "../utils/validate.js";
 import { withMongoTransaction } from "../libs/transaction.js";
+import { config } from "../config/index.js";
 
 const PUBLIC_USER_FIELDS = "displayName avatarUrl bio username";
-
-const parseCursor = (cursor) => {
-    if (!cursor || typeof cursor !== "string") {
-        return null;
-    }
-
-    const [datePart, id] = cursor.split("|");
-    const date = new Date(datePart);
-    if (Number.isNaN(date.getTime()) || !isObjectId(id)) {
-        return null;
-    }
-
-    return { date, id };
-};
 
 const getActiveParticipants = async (conversationId) => {
     return Participant.find({ conversation: conversationId, deletedAt: null })
@@ -245,7 +232,7 @@ export const getMessages = async (req, res) => {
         let nextCursor = null;
         if (messages.length > limit) {
             const nextMessage = messages[messages.length - 1];
-            nextCursor = `${nextMessage.createdAt.toISOString()}|${nextMessage._id.toString()}`;
+            nextCursor = buildCursor(nextMessage);
             messages.pop();
         }
 
@@ -384,7 +371,7 @@ export const addGroupMembers = async (req, res) => {
         }
 
         const isAdmin = requester.role === "admin" || conversation.group?.createdBy?.toString() === userId.toString();
-        if (process.env.GROUP_ADMIN_ONLY === "true" && !isAdmin) {
+        if (config.groupAdminOnly && !isAdmin) {
             return res.status(403).json({ message: "Chỉ quản trị viên nhóm được thêm thành viên" });
         }
 
