@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { io } from "../src/socket/index.js";
 import Conversation from "../src/models/Conversation.js";
 import Participant from "../src/models/Participant.js";
-import { bearer, connectSocket, makePrivateConversation, makeUser, wait } from "./helpers.js";
+import { bearer, connectSocket, makeFriends, makePrivateConversation, makeUser, wait } from "./helpers.js";
 import { api } from "./helpers.js";
 
 describe("conversation", () => {
@@ -64,6 +64,31 @@ describe("conversation", () => {
 
         expect(res.status).toBe(403);
         expect(await Participant.findOne({ conversation: conversation._id, user: stranger._id })).toBeNull();
+    });
+
+    it("thêm được bạn bè vào nhóm (Block đã import, không 500)", async () => {
+        const admin = await makeUser("gaddadmin");
+        const member = await makeUser("gaddmember");
+        const friend = await makeUser("gaddfriend");
+        await makeFriends(member, friend);
+
+        const conversation = await Conversation.create({
+            type: "group",
+            group: { name: "G2", createdBy: admin._id },
+            lastMessageAt: new Date(),
+        });
+        await Participant.insertMany([
+            { user: admin._id, conversation: conversation._id, role: "admin" },
+            { user: member._id, conversation: conversation._id },
+        ]);
+
+        const res = await api()
+            .patch(`/api/conversations/${conversation._id}/members`)
+            .set("Authorization", bearer(member))
+            .send({ conversationId: conversation._id.toString(), memberIds: [friend._id.toString()] });
+
+        expect(res.status).toBe(200);
+        expect(await Participant.findOne({ conversation: conversation._id, user: friend._id })).not.toBeNull();
     });
 
     it("chặn socket join-conversation vào room của người khác", async () => {
