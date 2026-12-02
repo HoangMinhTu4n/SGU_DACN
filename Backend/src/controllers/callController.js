@@ -6,24 +6,9 @@ import Participant from "../models/Participant.js";
 import Friend from "../models/Friend.js";
 import Block from "../models/Block.js";
 import { io } from "../socket/index.js";
-import { isObjectId, parseLimit } from "../utils/validate.js";
+import { isObjectId, parseLimit, parseCursor, buildCursor, pairKey } from "../utils/validate.js";
 import { withMongoTransaction } from "../libs/transaction.js";
-
-const pair = (a, b) => (a < b ? [a, b] : [b, a]);
-
-const parseCursor = (cursor) => {
-    if (!cursor || typeof cursor !== "string") {
-        return null;
-    }
-
-    const [datePart, id] = cursor.split("|");
-    const date = new Date(datePart);
-    if (Number.isNaN(date.getTime()) || !isObjectId(id)) {
-        return null;
-    }
-
-    return { date, id };
-};
+import { emitCallEnded } from "../utils/socketEvents.js";
 
 const getCallParticipants = async (callId) => {
     return CallParticipant.find({ callId })
@@ -80,7 +65,7 @@ const ensurePrivateCallPermission = async (conversationId, userId) => {
         return { allowed: false, status: 400, message: "Không tìm thấy người nhận" };
     }
 
-    const [userA, userB] = pair(userId.toString(), otherUser.toString());
+    const [userA, userB] = pairKey(userId, otherUser).split(":");
     const [isFriend, isBlocked] = await Promise.all([
         Friend.exists({ userA, userB }),
         Block.exists({
@@ -381,7 +366,7 @@ export const leaveCall = async (req, res) => {
         io.to(call.ConversationId.toString()).emit("call:left", { callId, userId });
 
         if (updatedCall.status === "ended") {
-            io.to(call.ConversationId.toString()).emit("call:ended", payload);
+            emitCallEnded(io, call, payload);
         }
 
         return res.status(200).json({ call: payload });
@@ -445,7 +430,7 @@ export const rejectCall = async (req, res) => {
         io.to(call.ConversationId.toString()).emit("call:rejected", { callId, userId });
 
         if (updatedCall.status === "ended") {
-            io.to(call.ConversationId.toString()).emit("call:ended", payload);
+            emitCallEnded(io, call, payload);
         }
 
         return res.status(200).json({ call: payload });
@@ -496,7 +481,7 @@ export const endCall = async (req, res) => {
         await call.save();
 
         const payload = await buildCallPayload(call);
-        io.to(call.ConversationId.toString()).emit("call:ended", payload);
+        emitCallEnded(io, call, payload);
 
         return res.status(200).json({ call: payload });
     } catch (error) {
@@ -536,7 +521,7 @@ export const getCallHistory = async (req, res) => {
         let nextCursor = null;
         if (calls.length > limit) {
             const nextCall = calls[calls.length - 1];
-            nextCursor = `${nextCall.createdAt.toISOString()}|${nextCall._id.toString()}`;
+            nextCursor = buildCursor(nextCall);
             calls.pop();
         }
 
