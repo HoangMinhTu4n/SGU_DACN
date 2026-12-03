@@ -292,14 +292,7 @@ export const rejectCall = asyncHandler(async (req, res) => {
     let updatedCall = call;
     if (conversation?.type === "private") {
         const now = new Date();
-        await CallParticipant.updateMany(
-            { callId, status: "joined" },
-            { $set: { status: "left", leftAt: now } },
-        );
-        await CallParticipant.updateMany(
-            { callId, status: { $in: ["invited", "ringing"] } },
-            { $set: { status: "missed", leftAt: now } },
-        );
+        await endCallCleanup(callId, now);
 
         call.status = "ended";
         call.endTime = now;

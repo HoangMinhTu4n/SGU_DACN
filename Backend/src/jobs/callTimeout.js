@@ -6,18 +6,12 @@ import { getRedis } from "../libs/redis.js";
 import { config } from "../config/index.js";
 import { emitCallEnded } from "../utils/socketEvents.js";
 import { logger } from "../libs/logger.js";
+import { endCallCleanup } from "../services/callService.js";
 
 const { ringingTtlMs, initiatedTtlMs, tickMs, lockKey } = config.call;
 
 const closeStaleCall = async (call, now) => {
-    await CallParticipant.updateMany(
-        { callId: call._id, status: "joined" },
-        { $set: { status: "left", leftAt: now } },
-    );
-    await CallParticipant.updateMany(
-        { callId: call._id, status: { $in: ["invited", "ringing"] } },
-        { $set: { status: "missed", leftAt: now } },
-    );
+    await endCallCleanup(call._id, now);
 
     call.status = "ended";
     call.endTime = now;
