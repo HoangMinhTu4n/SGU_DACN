@@ -5,7 +5,12 @@ import User from "../models/User.js";
 import Block from "../models/Block.js";
 import { io } from "../socket/index.js";
 import { sanitizeConversationForUser } from "../utils/messageHelper.js";
-import { getOrCreatePrivateConversation, privateConversationKey } from "../services/conversationService.js";
+import {
+    getOrCreatePrivateConversation,
+    privateConversationKey,
+    getActiveParticipants,
+    buildConversationData,
+} from "../services/conversationService.js";
 import { isObjectId, parseLimit, parseCursor, buildCursor } from "../utils/validate.js";
 import { withMongoTransaction } from "../libs/transaction.js";
 import { config } from "../config/index.js";
@@ -13,25 +18,6 @@ import { AppError } from "../libs/errors.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
 const PUBLIC_USER_FIELDS = "displayName avatarUrl bio username";
-
-const getActiveParticipants = async (conversationId) => {
-    return Participant.find({ conversation: conversationId, deletedAt: null })
-        .populate({ path: "user", select: PUBLIC_USER_FIELDS });
-};
-
-const buildConversationData = async (conversation) => {
-    const participants = await getActiveParticipants(conversation._id);
-
-    await conversation.populate([
-        { path: "seenby", select: "displayName avatarUrl" },
-        { path: "lastMessage.senderId", select: "displayName avatarUrl" },
-    ]);
-
-    return {
-        ...conversation.toObject({ flattenMaps: true }),
-        participants,
-    };
-};
 
 const emitConversationToUser = (userId, event, payload) => {
     io.to(userId.toString()).emit(event, payload);

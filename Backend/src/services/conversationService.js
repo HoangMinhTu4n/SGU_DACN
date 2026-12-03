@@ -56,3 +56,24 @@ export const reactivatePrivateParticipants = async (conversationId, userId, othe
         { $set: { deletedAt: null } },
     );
 };
+
+const PUBLIC_USER_FIELDS = "displayName avatarUrl bio username";
+
+export const getActiveParticipants = async (conversationId) => {
+    return Participant.find({ conversation: conversationId, deletedAt: null })
+        .populate({ path: "user", select: PUBLIC_USER_FIELDS });
+};
+
+export const buildConversationData = async (conversation) => {
+    const participants = await getActiveParticipants(conversation._id);
+
+    await conversation.populate([
+        { path: "seenby", select: "displayName avatarUrl" },
+        { path: "lastMessage.senderId", select: "displayName avatarUrl" },
+    ]);
+
+    return {
+        ...conversation.toObject({ flattenMaps: true }),
+        participants,
+    };
+};
