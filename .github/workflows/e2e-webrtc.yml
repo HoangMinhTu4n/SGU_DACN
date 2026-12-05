@@ -38,7 +38,7 @@ jobs:
 
       - name: Cài browser cho E2E WebRTC
         working-directory: Backend
-        run: npx playwright install --with-deps edge
+        run: npx playwright install --with-deps msedge
 
       - name: Integration tests
         working-directory: Backend
