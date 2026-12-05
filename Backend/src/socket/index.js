@@ -254,22 +254,36 @@ io.on("connection", (socket) => {
         }
     });
 
-    socket.on("call:leave-room", (roomId) => {
+    // Rời room call cũng phải thu hồi grant fallback từ hasSharedActiveCall,
+    // nếu không toUserId vẫn signal được sau khi call đã kết thúc.
+    socket.on("call:leave-room", async (roomId) => {
         if (typeof roomId !== "string" || !roomId) {
             return;
         }
         socket.leave(roomId);
         authorizedRooms.delete(roomId);
+
+        try {
+            await recomputeReachableUsers(socket, authorizedRooms);
+        } catch (error) {
+            logger.error("Lỗi call:leave-room:", error);
+        }
     });
 
-    // Backend phát khi call kết thúc (REST hoặc timeout job) để mọi socket
+    // Backend phát khi call kết thúc (REST, logout hoặc timeout job) để mọi socket
     // trong room xóa cache quyền, không cần đợi reconnect.
-    socket.on("call:room-closed", ({ roomId } = {}) => {
+    socket.on("call:room-closed", async ({ roomId } = {}) => {
         if (typeof roomId !== "string" || !roomId) {
             return;
         }
         socket.leave(roomId);
         authorizedRooms.delete(roomId);
+
+        try {
+            await recomputeReachableUsers(socket, authorizedRooms);
+        } catch (error) {
+            logger.error("Lỗi call:room-closed:", error);
+        }
     });
 
     socket.on("call:signal", async ({ roomId, toUserId, data, type } = {}) => {

@@ -2,10 +2,11 @@
 // JSON một dòng/event, có level, timestamp, requestId (qua AsyncLocalStorage),
 // và redaction secret. Thay cho console.* rải rác.
 import { requestContext } from "./requestContext.js";
+import { config } from "../config/index.js";
 
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
 
-const activeLevel = LEVELS[String(process.env.LOG_LEVEL || "info").toLowerCase()] ?? LEVELS.info;
+const activeLevel = LEVELS[config.logLevel] ?? LEVELS.info;
 
 const REDACT_KEYS = new Set([
     "password", "hashedPassword", "hashedpassword",

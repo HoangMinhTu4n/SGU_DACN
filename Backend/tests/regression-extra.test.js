@@ -193,4 +193,39 @@ describe("regression bổ sung", () => {
             calleeSocket.disconnect();
         }
     });
+
+    it("sign-out báo call:ended cho peer trước khi disconnect socket", async () => {
+        const a = await makeUser("logoutcalla");
+        const b = await makeUser("logoutcallb");
+        await makeFriends(a, b);
+        const conversation = await makePrivateConversation(a, b);
+
+        const signed = await api().post("/api/auth/sign-in")
+            .send({ username: "logoutcalla", password: TEST_PASSWORD });
+        expect(signed.status).toBe(200);
+        const cookie = cookieToken(signed);
+
+        const started = await api()
+            .post("/api/calls/start")
+            .set("Authorization", bearer(a))
+            .send({ conversationId: conversation._id.toString(), type: "audio" });
+        expect(started.status).toBe(201);
+
+        const callerSocket = await connectSocket(a);
+        const calleeSocket = await connectSocket(b);
+        const ended = [];
+        calleeSocket.on("call:ended", (payload) => ended.push(payload));
+
+        try {
+            const res = await api().post("/api/auth/sign-out")
+                .set("Cookie", `refreshToken=${cookie}`);
+            expect(res.status).toBe(204);
+
+            await wait(500);
+            expect(ended.some((item) => item.reason === "force-logout")).toBe(true);
+        } finally {
+            callerSocket.disconnect();
+            calleeSocket.disconnect();
+        }
+    });
 });
