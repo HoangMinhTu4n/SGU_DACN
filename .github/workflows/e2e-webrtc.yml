@@ -1,0 +1,50 @@
+name: E2E WebRTC
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "Backend/**"
+      - "Frontend/**"
+      - ".github/workflows/e2e-webrtc.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            Backend/package-lock.json
+            Frontend/package-lock.json
+
+      - name: Install backend
+        working-directory: Backend
+        run: npm ci --legacy-peer-deps
+
+      - name: Install frontend
+        working-directory: Frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Cài browser cho E2E WebRTC
+        working-directory: Backend
+        run: npx playwright install --with-deps edge
+
+      - name: Integration tests
+        working-directory: Backend
+        run: npm test
+
+      # E2E tự chạy mongod tạm + backend + Vite frontend + fake media; KHÔNG dùng TURN thật.
+      - name: E2E WebRTC
+        working-directory: Backend
+        run: npm run test:e2e
