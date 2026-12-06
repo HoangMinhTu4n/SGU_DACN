@@ -12,6 +12,7 @@ import { cookieOriginGuard } from "./middlewares/csrfMiddleware.js";
 import { createRateLimiter } from "./utils/rateLimiter.js";
 import { config } from "./config/index.js";
 import { requestId } from "./middlewares/requestId.js";
+import { setCloudinary } from "./libs/runtime.js";
 import authRoute from "./routes/authRoute.js";
 import userRoute from "./routes/userRoute.js";
 import friendRoute from "./routes/friendRoute.js";
@@ -46,6 +47,7 @@ export const configureApp = () => {
         timeout: config.cloudinary.timeoutMs,
         secure: config.cloudinary.secure,
     });
+    setCloudinary(cloudinary);
 
     // Giới hạn số lượt thử đăng nhập / refresh theo IP (chưa có req.user).
     app.post("/api/auth/sign-in", createRateLimiter({

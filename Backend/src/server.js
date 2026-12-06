@@ -69,6 +69,7 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("unhandledRejection", (reason) => {
     logger.error("[UnhandledRejection]", reason);
+    shutdown("unhandledRejection");
 });
 process.on("uncaughtException", (error) => {
     logger.error("[UncaughtException]", error);

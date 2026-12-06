@@ -3,7 +3,8 @@ import Message from "../models/Message.js";
 import Participant from "../models/Participant.js";
 import User from "../models/User.js";
 import Block from "../models/Block.js";
-import { io } from "../socket/index.js";
+import ConversationMember from "../models/ConversationMember.js";
+import { io } from "../libs/runtime.js";
 import { sanitizeConversationForUser } from "../utils/messageHelper.js";
 import {
     getOrCreatePrivateConversation,
@@ -120,18 +121,21 @@ export const createConversation = asyncHandler(async (req, res) => {
 export const getConversations = asyncHandler(async (req, res) => {
     const userId = req.user._id;
 
-    const participantDocs = await Participant.find({ user: userId }).populate({
-        path: "conversation",
-        match: { deletedAt: null },
-        populate: [
-            { path: "lastMessage.senderId", select: "displayName avatarUrl" },
-            { path: "seenby", select: "displayName avatarUrl" },
-        ],
-    });
-
+    const participantDocs = await Participant.find({ user: userId })
+        .select("conversation deletedAt");
     const conversationIds = participantDocs
-        .map((doc) => doc.conversation?._id)
+        .map((doc) => doc.conversation)
         .filter(Boolean);
+
+    // B2.3: sort ở DB thay vì sort JS trên toàn bộ kết quả.
+    const conversations = conversationIds.length > 0
+        ? await Conversation.find({ _id: { $in: conversationIds }, deletedAt: null })
+            .sort({ lastMessageAt: -1, createdAt: -1, _id: -1 })
+            .populate([
+                { path: "lastMessage.senderId", select: "displayName avatarUrl" },
+                { path: "seenby", select: "displayName avatarUrl" },
+            ])
+        : [];
 
     const participantsByConversation = new Map();
     if (conversationIds.length > 0) {
@@ -149,12 +153,16 @@ export const getConversations = asyncHandler(async (req, res) => {
         });
     }
 
-    const formatted = participantDocs
-        .filter((doc) => Boolean(doc.conversation) && !doc.conversation.deletedAt)
-        .map((doc) => {
-            const conversation = doc.conversation;
-            const deletedAt = doc.deletedAt ? new Date(doc.deletedAt) : null;
+    const deletedByConversation = new Map();
+    participantDocs.forEach((doc) => {
+        if (doc.deletedAt) {
+            deletedByConversation.set(doc.conversation.toString(), new Date(doc.deletedAt));
+        }
+    });
 
+    const formatted = conversations
+        .map((conversation) => {
+            const deletedAt = deletedByConversation.get(conversation._id.toString());
             if (
                 deletedAt &&
                 (!conversation.lastMessageAt || new Date(conversation.lastMessageAt) <= deletedAt)
@@ -170,11 +178,7 @@ export const getConversations = asyncHandler(async (req, res) => {
 
             return sanitizeConversationForUser(convObj, userId);
         })
-        .filter(Boolean)
-        .sort((a, b) => {
-            const byLastMessage = new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0);
-            return byLastMessage || new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-        });
+        .filter(Boolean);
 
     // B2.3 backward-compatible pagination: mặc định KHÔNG paginate (trả tất cả,
     // không phá contract hiện tại). Có `limit`+`cursor` thì paginate + `nextCursor`.
@@ -201,6 +205,29 @@ export const getConversations = asyncHandler(async (req, res) => {
             results = sliced.slice(0, limit);
         } else {
             results = sliced;
+        }
+    }
+
+    // B2.5 dual-read: ưu tiên ConversationMember, fallback về Conversation map cũ.
+    if (results.length > 0) {
+        const memberRows = await ConversationMember.find({
+            user: userId,
+            conversation: { $in: results.map((item) => item._id.toString()) },
+        }).select("conversation unreadCount lastReadAt").lean();
+
+        if (memberRows.length > 0) {
+            const memberByConversation = new Map(
+                memberRows.map((member) => [member.conversation.toString(), member]),
+            );
+            results = results.map((item) => {
+                const member = memberByConversation.get(item._id.toString());
+                if (!member) return item;
+                return {
+                    ...item,
+                    unreadCount: { [userId.toString()]: member.unreadCount || 0 },
+                    lastReadAt: member.lastReadAt || null,
+                };
+            });
         }
     }
 
@@ -279,6 +306,14 @@ export const deleteConversationForMe = asyncHandler(async (req, res) => {
         },
         { returnDocument: "after" },
     );
+    await ConversationMember.updateOne(
+        { conversation: conversationId, user: userId },
+        {
+            $set: { unreadCount: 0 },
+            $setOnInsert: { conversation: conversationId, user: userId },
+        },
+        { upsert: true },
+    );
 
     return res.status(200).json({ conversationId, deletedAt });
 });
@@ -318,6 +353,14 @@ export const markAsSeen = asyncHandler(async (req, res) => {
         $addToSet: { seenby: userId },
         $set: { [`unreadCount.${userId}`]: 0 },
     }, { returnDocument: "after" });
+    await ConversationMember.updateOne(
+        { conversation: conversationId, user: userId },
+        {
+            $set: { unreadCount: 0, lastReadAt: new Date() },
+            $setOnInsert: { conversation: conversationId, user: userId },
+        },
+        { upsert: true },
+    );
 
     const lastMessage = {
         _id: updated?.lastMessage?._id,

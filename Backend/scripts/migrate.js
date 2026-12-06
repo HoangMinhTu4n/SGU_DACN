@@ -18,6 +18,7 @@ import path from "node:path";
 import mongoose from "mongoose";
 
 import Conversation from "../src/models/Conversation.js";
+import ConversationMember from "../src/models/ConversationMember.js";
 import Participant from "../src/models/Participant.js";
 import Message from "../src/models/Message.js";
 import User from "../src/models/User.js";
@@ -273,6 +274,61 @@ const cleanupUnreadCountLiteralKeys = async () => {
     console.log(`Conversation.unreadCount key literal: ${updated} cần dọn, ${skipped} bỏ qua`);
 };
 
+// B2.5: backfill ConversationMember từ Participant + Conversation.unreadCount.
+// $setOnInsert → chạy lại lần 2 không ghi đè state đã tách.
+const backfillConversationMembers = async () => {
+    let updated = 0;
+    let skipped = 0;
+
+    for await (const docs of batches("conversationMember", Participant, {}, "_id user conversation")) {
+        const conversationIds = docs.map((doc) => doc.conversation).filter(Boolean);
+        const conversations = conversationIds.length > 0
+            ? await Conversation.find({ _id: { $in: conversationIds } })
+                .select("unreadCount seenby updatedAt").lean()
+            : [];
+        const conversationById = new Map(conversations.map((item) => [item._id.toString(), item]));
+
+        const ops = [];
+        for (const doc of docs) {
+            const conversation = conversationById.get(doc.conversation?.toString());
+            if (!conversation) {
+                skipped += 1;
+                continue;
+            }
+
+            const map = conversation.unreadCount instanceof Map
+                ? conversation.unreadCount
+                : (conversation.unreadCount && typeof conversation.unreadCount === "object"
+                    ? new Map(Object.entries(conversation.unreadCount))
+                    : new Map());
+            const userKey = doc.user.toString();
+            const unreadCount = Number(map.get(userKey) || 0);
+            const hasSeen = (conversation.seenby || []).some((id) => id.toString() === userKey);
+
+            ops.push({
+                updateOne: {
+                    filter: { conversation: doc.conversation, user: doc.user },
+                    update: {
+                        $setOnInsert: {
+                            conversation: doc.conversation,
+                            user: doc.user,
+                            unreadCount,
+                            lastReadAt: hasSeen ? (conversation.updatedAt || null) : null,
+                        },
+                    },
+                    upsert: true,
+                },
+            });
+        }
+
+        const result = await bulkApply(ConversationMember, ops);
+        updated += result.applied;
+        skipped += result.conflicts;
+    }
+
+    console.log(`ConversationMember: ${updated} cần backfill, ${skipped} bỏ qua`);
+};
+
 const checkPhoneDuplicates = async () => {
     const duplicates = await User.aggregate([
         { $match: { phone: { $exists: true, $nin: [null, ""] } } },
@@ -304,6 +360,7 @@ const main = async () => {
         await backfillMessageFileIds();
         await backfillFriendRequestKeys();
         await cleanupUnreadCountLiteralKeys();
+        await backfillConversationMembers();
         await checkPhoneDuplicates();
     } finally {
         await mongoose.disconnect();

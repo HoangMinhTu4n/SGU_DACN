@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import Conversation from "../src/models/Conversation.js";
 import Message from "../src/models/Message.js";
+import ConversationMember from "../src/models/ConversationMember.js";
 import { api, bearer, makeFriends, makePrivateConversation, makeUser } from "./helpers.js";
 
 describe("message", () => {
@@ -53,6 +54,28 @@ describe("message", () => {
         const convA = forA.body.conversations.find((c) => c._id === conversation._id.toString());
         expect(Object.keys(convA.unreadCount)).toEqual([a._id.toString()]);
         expect(convA.unreadCount[a._id.toString()]).toBe(0);
+    });
+
+    it("dual-write ConversationMember khi gửi tin", async () => {
+        const a = await makeUser("dualwritea");
+        const b = await makeUser("dualwriteb");
+        await makeFriends(a, b);
+
+        await api()
+            .post("/api/messages/private")
+            .set("Authorization", bearer(a))
+            .send({ receiverId: b._id.toString(), content: "dual-write" })
+            .expect(201);
+
+        const rows = await ConversationMember.find({ user: { $in: [a._id, b._id] } }).lean();
+        const mine = rows.find((row) => row.user.toString() === a._id.toString());
+        const theirs = rows.find((row) => row.user.toString() === b._id.toString());
+
+        expect(mine).toBeTruthy();
+        expect(theirs).toBeTruthy();
+        expect(mine.unreadCount).toBe(0);
+        expect(theirs.unreadCount).toBe(1);
+        expect(mine.lastReadAt).toBeTruthy();
     });
 
     it("không cho người ngoài nhóm gửi tin nhóm", async () => {

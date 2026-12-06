@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "test": "vitest run tests",
     "test:watch": "vitest tests",
+    "test:coverage": "vitest run tests --coverage",
     "test:e2e": "node tests/e2e-webrtc.js",
     "migrate:check": "node scripts/migrate.js",
     "migrate": "node scripts/migrate.js --apply"

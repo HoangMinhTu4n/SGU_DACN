@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 
+import Call from "../src/models/Call.js";
+import CallParticipant from "../src/models/CallParticipant.js";
 import Friend from "../src/models/Friend.js";
 import FriendRequest from "../src/models/FriendRequest.js";
+import Participant from "../src/models/Participant.js";
 import Session from "../src/models/Session.js";
 import { hashToken } from "../src/utils/hash.js";
 import {
@@ -158,6 +161,70 @@ describe("regression bổ sung", () => {
             await wait(400);
             expect(received.some((item) => item.type === "bogus-type")).toBe(false);
             expect(received.some((item) => item.type === "offer")).toBe(true);
+        } finally {
+            caller.disconnect();
+            callee.disconnect();
+        }
+    });
+
+    it("call:room-closed thu hồi grant fallback: không signal được sau khi call kết thúc", async () => {
+        const a = await makeUser("stalegranta");
+        const b = await makeUser("stalegrantb");
+        await makeFriends(a, b);
+        const conversation = await makePrivateConversation(a, b);
+        // B rời conversation: hai user chỉ còn chia sẻ active call, không còn
+        // conversation room chung. Grant duy nhất đến từ fallback hasSharedActiveCall.
+        await Participant.deleteOne({ conversation: conversation._id, user: b._id });
+
+        const roomId = `stale-room-${a._id.toString()}`;
+        const call = await Call.create({
+            callBy: a._id,
+            ConversationId: conversation._id,
+            type: "audio",
+            status: "ringing",
+            roomId,
+        });
+        await CallParticipant.insertMany([
+            { callId: call._id, userId: a._id, status: "joined", joinedAt: new Date() },
+            { callId: call._id, userId: b._id, status: "invited" },
+        ]);
+
+        const caller = await connectSocket(a);
+        const callee = await connectSocket(b);
+        const received = [];
+        callee.on("call:signal", (payload) => received.push(payload));
+
+        try {
+            // Vào room rồi rời đi như frontend cleanup sau khi call kết thúc.
+            caller.emit("call:join-room", roomId);
+            await wait(500);
+
+            // Lần đầu: chưa có grant từ conversation, fallback active-call cấp quyền.
+            caller.emit("call:signal", {
+                toUserId: b._id.toString(),
+                type: "offer",
+                data: { sdp: "before-close" },
+            });
+            await wait(500);
+            expect(received.filter((item) => item.type === "offer")).toHaveLength(1);
+
+            // Kết thúc call rồi rời room: server recompute reachableUsers.
+            const ended = await api()
+                .post(`/api/calls/${call._id}/end`)
+                .set("Authorization", bearer(a));
+            expect(ended.status).toBe(200);
+            caller.emit("call:leave-room", roomId);
+            await wait(600);
+
+            received.length = 0;
+            caller.emit("call:signal", {
+                toUserId: b._id.toString(),
+                type: "answer",
+                data: { sdp: "after-close" },
+            });
+            await wait(600);
+            // Grant cũ đã bị thu hồi và call không còn active nên fallback cũng từ chối.
+            expect(received).toHaveLength(0);
         } finally {
             caller.disconnect();
             callee.disconnect();

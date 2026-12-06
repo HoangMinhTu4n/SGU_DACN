@@ -1,6 +1,6 @@
 import { logger } from '../libs/logger.js';
 import multer from "multer";
-import { v2 as cloudinary } from "cloudinary";
+import { cloudinary } from "../libs/runtime.js";
 
 const MAX_MESSAGE_FILE_SIZE = 25 * 1024 * 1024;
 const allowedMessageMimeTypes = new Set([

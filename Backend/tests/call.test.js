@@ -55,4 +55,31 @@ describe("call", () => {
 
         expect(res.status).toBe(403);
     });
+
+    it("lịch sử call trả participants qua $lookup và giữ alias conversationId", async () => {
+        const a = await makeUser("hista");
+        const b = await makeUser("histb");
+        await makeFriends(a, b);
+        const conversation = await makePrivateConversation(a, b);
+
+        await api()
+            .post("/api/calls/start")
+            .set("Authorization", bearer(a))
+            .send({ conversationId: conversation._id.toString(), type: "audio" })
+            .expect(201);
+
+        const res = await api()
+            .get(`/api/calls/conversation/${conversation._id.toString()}?limit=1`)
+            .set("Authorization", bearer(a));
+
+        expect(res.status).toBe(200);
+        expect(res.body.calls).toHaveLength(1);
+        expect(res.body.calls[0].participants.length).toBeGreaterThan(0);
+        expect(res.body.calls[0].participants[0].userId.displayName).toBeDefined();
+        expect(res.body.calls[0].ConversationId).toBe(conversation._id.toString());
+        expect(res.body.calls[0]._id).toBeDefined();
+
+        const doc = await Call.findOne({ ConversationId: conversation._id });
+        expect(doc.conversationId.toString()).toBe(conversation._id.toString());
+    });
 });

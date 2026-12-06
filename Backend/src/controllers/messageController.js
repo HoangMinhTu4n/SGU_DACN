@@ -6,7 +6,7 @@ import {
     emitNewMessage,
     sanitizeConversationForUser,
 } from "../utils/messageHelper.js";
-import { io } from "../socket/index.js";
+import { io } from "../libs/runtime.js";
 import { uploadMessageFileFromBuffer, deleteCloudinaryFile } from "../middlewares/uploadMiddleware.js";
 import {
     getOrCreatePrivateConversation,

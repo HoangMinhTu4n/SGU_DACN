@@ -11,6 +11,7 @@ import { isObjectId } from "../utils/validate.js";
 import { config } from "../config/index.js";
 import { logger } from "../libs/logger.js";
 import { setupSocketRedisAdapter } from "../libs/socketAdapter.js";
+import { setIo } from "../libs/runtime.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -21,6 +22,9 @@ const io = new Server(server, {
         credentials: true,
     },
 });
+
+// DI: controller lấy io qua runtime thay vì import trực tiếp module socket.
+setIo(io);
 
 io.use(socketAuthMiddleware);
 
@@ -361,5 +365,24 @@ io.on("connection", (socket) => {
         }
     })();
 });
+
+// Backend kết thúc call: thu hồi quyền ngay trên các socket LOCAL của room.
+// Socket ở instance khác (Redis adapter) không sửa được từ đây — chúng nhận
+// event `call:room-closed` và tự recompute khi client emit lại, hoặc reconnect.
+export const clearCallRoomAccess = async (roomId) => {
+    const sockets = await io.in(roomId).fetchSockets();
+    await Promise.all(sockets.map(async (remote) => {
+        const local = io.sockets.sockets.get(remote.id);
+        if (!local?.data?.authorizedRooms) return;
+
+        local.leave(roomId);
+        local.data.authorizedRooms.delete(roomId);
+        try {
+            await recomputeReachableUsers(local, local.data.authorizedRooms);
+        } catch (error) {
+            logger.error("Lỗi clearCallRoomAccess:", error);
+        }
+    }));
+};
 
 export { io, app, server };
