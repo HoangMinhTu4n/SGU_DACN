@@ -26,9 +26,10 @@ const emitConversationToUser = (userId, event, payload) => {
 
 const emitConversationToMembers = async (conversationId, event, buildPayload) => {
     const members = await getActiveParticipants(conversationId);
-    members.forEach((member) => {
-        emitConversationToUser(member.user._id, event, buildPayload(member.user._id));
-    });
+    for (const member of members) {
+        const payload = await buildPayload(member.user._id);
+        emitConversationToUser(member.user._id, event, payload);
+    }
 };
 
 const normalizeMemberIds = (memberIds, userId) => {
@@ -92,29 +93,35 @@ export const createConversation = asyncHandler(async (req, res) => {
         });
     }
 
+    // B2.5: tạo row member cho mọi participant để read path không cần fallback Map.
+    await ConversationMember.bulkWrite(
+        normalizedMemberIds.map((id) => ({
+            updateOne: {
+                filter: { conversation: conversation._id, user: id },
+                update: { $setOnInsert: { conversation: conversation._id, user: id, unreadCount: 0 } },
+                upsert: true,
+            },
+        })),
+        { ordered: false },
+    );
+
     // Build MỘT lần, dùng cho emit + response (không gọi trùng).
     const conversationData = await buildConversationData(conversation);
 
     if (type === "private") {
         if (conversation._emitPrivateCreated) {
-            emitConversationToUser(
-                normalizedMemberIds[0],
-                "new-group",
-                sanitizeConversationForUser(conversationData, normalizedMemberIds[0]),
-            );
+            const payload = await sanitizeConversationForUser(conversationData, normalizedMemberIds[0]);
+            emitConversationToUser(normalizedMemberIds[0], "new-group", payload);
         }
     } else {
-        normalizedMemberIds.forEach((memberId) => {
-            emitConversationToUser(
-                memberId,
-                "new-group",
-                sanitizeConversationForUser(conversationData, memberId),
-            );
-        });
+        for (const memberId of normalizedMemberIds) {
+            const payload = await sanitizeConversationForUser(conversationData, memberId);
+            emitConversationToUser(memberId, "new-group", payload);
+        }
     }
 
     return res.status(201).json({
-        conversation: sanitizeConversationForUser(conversationData, userId),
+        conversation: await sanitizeConversationForUser(conversationData, userId),
     });
 });
 
@@ -160,25 +167,23 @@ export const getConversations = asyncHandler(async (req, res) => {
         }
     });
 
-    const formatted = conversations
-        .map((conversation) => {
-            const deletedAt = deletedByConversation.get(conversation._id.toString());
-            if (
-                deletedAt &&
-                (!conversation.lastMessageAt || new Date(conversation.lastMessageAt) <= deletedAt)
-            ) {
-                return null;
-            }
+    const formatted = [];
+    for (const conversation of conversations) {
+        const deletedAt = deletedByConversation.get(conversation._id.toString());
+        if (
+            deletedAt &&
+            (!conversation.lastMessageAt || new Date(conversation.lastMessageAt) <= deletedAt)
+        ) {
+            continue;
+        }
 
-            const key = conversation._id.toString();
-            const convObj = {
-                ...conversation.toObject({ flattenMaps: true }),
-                participants: participantsByConversation.get(key) || [],
-            };
-
-            return sanitizeConversationForUser(convObj, userId);
-        })
-        .filter(Boolean);
+        const key = conversation._id.toString();
+        const convObj = {
+            ...conversation.toObject({ flattenMaps: true }),
+            participants: participantsByConversation.get(key) || [],
+        };
+        formatted.push(await sanitizeConversationForUser(convObj, userId));
+    }
 
     // B2.3 backward-compatible pagination: mặc định KHÔNG paginate (trả tất cả,
     // không phá contract hiện tại). Có `limit`+`cursor` thì paginate + `nextCursor`.
@@ -205,29 +210,6 @@ export const getConversations = asyncHandler(async (req, res) => {
             results = sliced.slice(0, limit);
         } else {
             results = sliced;
-        }
-    }
-
-    // B2.5 dual-read: ưu tiên ConversationMember, fallback về Conversation map cũ.
-    if (results.length > 0) {
-        const memberRows = await ConversationMember.find({
-            user: userId,
-            conversation: { $in: results.map((item) => item._id.toString()) },
-        }).select("conversation unreadCount lastReadAt").lean();
-
-        if (memberRows.length > 0) {
-            const memberByConversation = new Map(
-                memberRows.map((member) => [member.conversation.toString(), member]),
-            );
-            results = results.map((item) => {
-                const member = memberByConversation.get(item._id.toString());
-                if (!member) return item;
-                return {
-                    ...item,
-                    unreadCount: { [userId.toString()]: member.unreadCount || 0 },
-                    lastReadAt: member.lastReadAt || null,
-                };
-            });
         }
     }
 
@@ -302,7 +284,6 @@ export const deleteConversationForMe = asyncHandler(async (req, res) => {
         conversationId,
         {
             $pull: { seenby: userId },
-            $set: { [`unreadCount.${userId}`]: 0 },
         },
         { returnDocument: "after" },
     );
@@ -351,7 +332,6 @@ export const markAsSeen = asyncHandler(async (req, res) => {
 
     const updated = await Conversation.findByIdAndUpdate(conversationId, {
         $addToSet: { seenby: userId },
-        $set: { [`unreadCount.${userId}`]: 0 },
     }, { returnDocument: "after" });
     await ConversationMember.updateOne(
         { conversation: conversationId, user: userId },
@@ -372,7 +352,7 @@ export const markAsSeen = asyncHandler(async (req, res) => {
     // Chỉ thông báo cho người gửi tin cuối cùng, kèm unreadCount của chính họ.
     if (last.senderId) {
         emitConversationToUser(last.senderId, "read-message", {
-            conversation: sanitizeConversationForUser(updated, last.senderId),
+            conversation: await sanitizeConversationForUser(updated, last.senderId),
             lastMessage,
         });
     }
@@ -449,22 +429,31 @@ export const addGroupMembers = asyncHandler(async (req, res) => {
         { conversation: conversationId, user: { $in: uniqueMemberIds } },
         { $set: { deletedAt: null } },
     );
+    if (newMemberIds.length > 0) {
+        await ConversationMember.bulkWrite(
+            newMemberIds.map((id) => ({
+                updateOne: {
+                    filter: { conversation: conversation._id, user: id },
+                    update: { $setOnInsert: { conversation: conversation._id, user: id, unreadCount: 0 } },
+                    upsert: true,
+                },
+            })),
+            { ordered: false },
+        );
+    }
 
     const conversationData = await buildConversationData(conversation);
-    newMemberIds.forEach((memberId) => {
-        emitConversationToUser(
-            memberId,
-            "new-group",
-            sanitizeConversationForUser(conversationData, memberId),
-        );
-    });
+    for (const memberId of newMemberIds) {
+        const payload = await sanitizeConversationForUser(conversationData, memberId);
+        emitConversationToUser(memberId, "new-group", payload);
+    }
 
     await emitConversationToMembers(conversationId, "group-members-updated", (memberId) =>
         sanitizeConversationForUser(conversationData, memberId));
 
     return res.status(200).json({
         message: newMemberIds.length > 0 ? "Đã thêm thành viên vào nhóm" : "Không có thành viên mới",
-        conversation: sanitizeConversationForUser(conversationData, userId),
+        conversation: await sanitizeConversationForUser(conversationData, userId),
         addedMemberIds: newMemberIds,
     });
 });
@@ -518,7 +507,6 @@ export const leaveGroup = asyncHandler(async (req, res) => {
 
     const updates = {
         $pull: { seenby: userId },
-        $unset: { [`unreadCount.${userId}`]: "" },
     };
 
     if (conversation.group?.createdBy?.toString() === userId.toString()) {
@@ -536,6 +524,10 @@ export const leaveGroup = asyncHandler(async (req, res) => {
     }
 
     const updatedConversation = await Conversation.findByIdAndUpdate(conversationId, updates, { returnDocument: "after" });
+    await ConversationMember.updateOne(
+        { conversation: conversationId, user: userId },
+        { $set: { unreadCount: 0 } },
+    );
     const conversationData = await buildConversationData(updatedConversation);
 
     await emitConversationToMembers(conversationId, "group-members-updated", (memberId) =>

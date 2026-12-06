@@ -134,13 +134,11 @@ export const sendPrivateMessage = asyncHandler(async (req, res) => {
             ...savedConversation.toObject({ flattenMaps: true }),
             participants,
         };
-        io.to(receiverId.toString()).emit(
-            "new-group",
-            sanitizeConversationForUser(conversationData, receiverId),
-        );
+        const payloadForReceiver = await sanitizeConversationForUser(conversationData, receiverId);
+        io.to(receiverId.toString()).emit("new-group", payloadForReceiver);
     }
 
-    emitNewMessage(io, savedConversation, message, recipientIds);
+    await emitNewMessage(io, savedConversation, message, recipientIds);
 
     return res.status(201).json({ message });
 });
@@ -170,7 +168,7 @@ export const sendGroupMessage = asyncHandler(async (req, res) => {
     );
 
     const savedConversation = await persistMessageToConversation(conversation, message, senderId, members);
-    emitNewMessage(io, savedConversation, message, members.map((member) => member.user.toString()));
+    await emitNewMessage(io, savedConversation, message, members.map((member) => member.user.toString()));
 
     return res.status(201).json({ message });
 });

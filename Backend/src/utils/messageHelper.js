@@ -2,45 +2,31 @@ import Conversation from "../models/Conversation.js";
 import ConversationMember from "../models/ConversationMember.js";
 import { logger } from "../libs/logger.js";
 
-const readUnreadCount = (unreadCount, userId) => {
-    if (!unreadCount) {
-        return 0;
-    }
-
-    if (typeof unreadCount.get === "function") {
-        return Number(unreadCount.get(userId) || 0);
-    }
-
-    return Number(unreadCount[userId] || 0);
-};
-
 const participantUserId = (participant) => (
     participant.user?._id ?? participant.user ?? participant.userId
 )?.toString();
 
-// Đồng bộ lastMessage + unreadCount bằng một atomic updateOne, KHÔNG dùng
-// read-modify-write + conversation.save(). Tránh lost update khi nhiều tin
-// nhắn trong cùng conversation được ghi đồng thời (unreadCount không bị clobber).
-// Trả về conversation đã cập nhật (đã fetch lại) cho việc emit/trả response.
+// B2.5:ConversationMember là nguồn đọc duy nhất cho unreadCount/lastReadAt.
+const readMemberState = async (conversationId, userId) => {
+    if (!conversationId) {
+        return { unreadCount: 0, lastReadAt: null };
+    }
+    const member = await ConversationMember.findOne({
+        conversation: conversationId,
+        user: userId,
+    }).select("unreadCount lastReadAt").lean();
+    return {
+        unreadCount: member?.unreadCount || 0,
+        lastReadAt: member?.lastReadAt || null,
+    };
+};
+
+// lastMessage vẫn nằm ở Conversation; state per-user nằm ở ConversationMember.
+// Mỗi update là atomic; không transaction (chạy được Atlas M0).
 export const persistMessageToConversation = async (conversation, message, senderId, participants) => {
     const senderKey = senderId.toString();
-    const inc = {};
-    const setSender = {};
 
-    for (const participant of participants) {
-        const userId = participantUserId(participant);
-        if (!userId) {
-            continue;
-        }
-
-        if (userId === senderKey) {
-            setSender[`unreadCount.${userId}`] = 0;
-        } else {
-            inc[`unreadCount.${userId}`] = 1;
-        }
-    }
-
-    const update = {
+    await Conversation.updateOne({ _id: conversation._id }, {
         $set: {
             seenby: [],
             lastMessageAt: message.createdAt,
@@ -50,18 +36,9 @@ export const persistMessageToConversation = async (conversation, message, sender
                 senderId,
                 createdAt: message.createdAt,
             },
-            ...setSender,
         },
-    };
+    });
 
-    if (Object.keys(inc).length > 0) {
-        update.$inc = inc;
-    }
-
-    await Conversation.updateOne({ _id: conversation._id }, update);
-
-    // B2.5 dual-write: cùng state ghi sang ConversationMember. Không để lỗi collection
-    // mới làm gãy luồng gửi tin — Conversation vẫn là nguồn đọc tương thích.
     try {
         const ops = participants
             .map((participant) => participantUserId(participant))
@@ -81,39 +58,49 @@ export const persistMessageToConversation = async (conversation, message, sender
             await ConversationMember.bulkWrite(ops, { ordered: false });
         }
     } catch (error) {
-        logger.error("Dual-write ConversationMember thất bại:", error);
+        logger.error("Ghi ConversationMember thất bại:", error);
     }
 
     return Conversation.findById(conversation._id);
 };
 
 // Mỗi user chỉ nhận unreadCount của chính mình, không nhận map của cả room.
-export const emitNewMessage = (io, conversation, message, recipientUserIds = []) => {
+export const emitNewMessage = async (io, conversation, message, recipientUserIds = []) => {
     const conversationPayload = {
         _id: conversation._id,
         lastMessage: conversation.lastMessage,
         lastMessageAt: conversation.lastMessageAt,
     };
 
-    recipientUserIds.forEach((userId) => {
-        const id = userId.toString();
+    const ids = recipientUserIds.map((userId) => userId.toString());
+    const rows = ids.length > 0
+        ? await ConversationMember.find({
+            conversation: conversation._id,
+            user: { $in: ids },
+        }).select("user unreadCount").lean()
+        : [];
+    const countByUser = new Map(rows.map((row) => [row.user.toString(), row.unreadCount || 0]));
+
+    ids.forEach((id) => {
         io.to(id).emit("new-message", {
             message,
             conversation: conversationPayload,
-            unreadCount: { [id]: readUnreadCount(conversation.unreadCount, id) },
+            unreadCount: { [id]: countByUser.get(id) || 0 },
         });
     });
 };
 
 // Giữ nguyên shape Record<userId, number> cho frontend, nhưng chỉ chứa key của user hiện tại.
-export const sanitizeConversationForUser = (conversation, userId) => {
+export const sanitizeConversationForUser = async (conversation, userId) => {
     const data = conversation?.toObject
         ? conversation.toObject({ flattenMaps: true })
         : { ...conversation };
     const id = userId.toString();
+    const { unreadCount, lastReadAt } = await readMemberState(data._id, userId);
 
     return {
         ...data,
-        unreadCount: { [id]: readUnreadCount(data.unreadCount, id) },
+        unreadCount: { [id]: unreadCount },
+        lastReadAt,
     };
 };

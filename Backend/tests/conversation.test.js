@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { io } from "../src/socket/index.js";
 import Conversation from "../src/models/Conversation.js";
 import Participant from "../src/models/Participant.js";
+import ConversationMember from "../src/models/ConversationMember.js";
 import { bearer, connectSocket, makeFriends, makePrivateConversation, makeUser, wait } from "./helpers.js";
 import { api } from "./helpers.js";
 
@@ -30,16 +31,22 @@ describe("conversation", () => {
 
         await Conversation.updateOne(
             { _id: conversation._id },
-            { $set: { [`unreadCount.${b._id}`]: 3, lastMessage: { _id: conversation._id, senderId: a._id, content: "hi", createdAt: new Date() } } },
+            { $set: { lastMessage: { _id: conversation._id, senderId: a._id, content: "hi", createdAt: new Date() } } },
         );
+        await ConversationMember.create({
+            conversation: conversation._id,
+            user: b._id,
+            unreadCount: 3,
+        });
 
         const res = await api()
             .patch(`/api/conversations/${conversation._id}/seen`)
             .set("Authorization", bearer(b));
 
         expect(res.status).toBe(200);
-        const fresh = await Conversation.findById(conversation._id);
-        expect(fresh.unreadCount.get(b._id.toString()) ?? 0).toBe(0);
+        const member = await ConversationMember.findOne({ conversation: conversation._id, user: b._id });
+        expect(member.unreadCount).toBe(0);
+        expect(member.lastReadAt).toBeTruthy();
     });
 
     it("không cho thêm thành viên lạ vào nhóm qua checkFriendship bypass", async () => {
