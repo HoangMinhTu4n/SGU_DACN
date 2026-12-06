@@ -1,6 +1,7 @@
-import { logger } from './libs/logger.js';
-// Phải load env trước mọi import khác: socket/index.js đọc cấu hình CORS lúc module được evaluate.
+// Phải load env trước mọi import khác: socket/index.js đọc CORS, logger đọc LOG_LEVEL
+// và config đọc env lúc module được evaluate.
 import "dotenv/config";
+import { logger } from "./libs/logger.js";
 
 import { server, io } from "./socket/index.js";
 import { configureApp } from "./app.js";

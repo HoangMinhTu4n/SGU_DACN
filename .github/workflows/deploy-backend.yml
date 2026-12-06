@@ -33,6 +33,11 @@ jobs:
         with:
           node-version: 24
 
+      - name: Đảm bảo master HEAD khớp commit đã CI
+        run: |
+          git fetch origin master
+          test "$(git rev-parse origin/master)" = "${{ github.sha }}" || { echo 'master đã advance; bỏ deploy để không deploy bản chưa test'; exit 1; }
+
       - name: Kích hoạt Render deploy qua Deploy Hook
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}

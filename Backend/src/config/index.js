@@ -46,6 +46,7 @@ export const config = Object.freeze({
     mongoUri: process.env.MONGODB_CONNECTION_STRING || "",
     accessTokenSecret: process.env.ACCESS_TOKEN_SECRET || "",
     redisUrl: process.env.REDIS_URL || "",
+    logLevel: String(process.env.LOG_LEVEL || "info").toLowerCase(),
 
     clientOrigins,
     // Express/socket.io nhận string cho 1 origin, mảng cho nhiều origin.

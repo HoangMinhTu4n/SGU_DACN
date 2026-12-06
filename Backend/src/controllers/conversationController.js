@@ -176,7 +176,35 @@ export const getConversations = asyncHandler(async (req, res) => {
             return byLastMessage || new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
         });
 
-    return res.status(200).json({ conversations: formatted });
+    // B2.3 backward-compatible pagination: mặc định KHÔNG paginate (trả tất cả,
+    // không phá contract hiện tại). Có `limit`+`cursor` thì paginate + `nextCursor`.
+    const limit = req.query.limit === undefined ? null : parseLimit(req.query.limit, 20, { min: 1, max: 100 });
+    const cursor = parseCursor(req.query.cursor);
+    let results = formatted;
+    let nextCursor = null;
+
+    if (cursor) {
+        const cursorKey = cursor.date.getTime();
+        const cursorId = cursor.id;
+        results = results.filter((item) => {
+            const itemDate = new Date(item.lastMessageAt || item.createdAt || 0).getTime();
+            return itemDate < cursorKey
+                || (itemDate === cursorKey && item._id.toString() < cursorId);
+        });
+    }
+
+    if (limit !== null) {
+        const sliced = results.slice(0, limit + 1);
+        if (sliced.length > limit) {
+            const last = sliced[limit - 1];
+            nextCursor = `${new Date(last.lastMessageAt || last.createdAt || 0).toISOString()}|${last._id.toString()}`;
+            results = sliced.slice(0, limit);
+        } else {
+            results = sliced;
+        }
+    }
+
+    return res.status(200).json({ conversations: results, nextCursor });
 });
 
 export const getMessages = asyncHandler(async (req, res) => {

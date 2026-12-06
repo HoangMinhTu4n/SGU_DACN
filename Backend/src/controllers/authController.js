@@ -1,11 +1,14 @@
 import User from "../models/User.js";
 import { hashPassword, comparePassword, hashToken } from "../utils/hash.js";
 import Session from "../models/Session.js";
+import Call from "../models/Call.js";
+import CallParticipant from "../models/CallParticipant.js";
 import crypto from "crypto";
 import { isObjectId } from "../utils/validate.js";
 import { signAccessToken } from "../utils/token.js";
 import { config } from "../config/index.js";
 import { io } from "../socket/index.js";
+import { emitCallEnded } from "../utils/socketEvents.js";
 import { AppError } from "../libs/errors.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
@@ -146,6 +149,28 @@ export const signOut = asyncHandler(async (req, res) => {
 
         if (session?.userId) {
             const room = session.userId.toString();
+
+            // Báo kết thúc các call đang active trước khi disconnect để peer dọn UI/room.
+            const activeCallIds = await CallParticipant.distinct("callId", {
+                userId: session.userId,
+                status: { $in: ["invited", "ringing", "joined"] },
+            });
+            if (activeCallIds.length > 0) {
+                const calls = await Call.find({
+                    _id: { $in: activeCallIds },
+                    status: { $in: ["initiated", "ringing", "ongoing"] },
+                });
+                await Promise.all(calls.map(async (call) => {
+                    const participants = await CallParticipant.find({ callId: call._id })
+                        .populate({ path: "userId", select: "displayName avatarUrl" });
+                    emitCallEnded(io, call, {
+                        ...call.toObject({ flattenMaps: true }),
+                        participants,
+                        reason: "force-logout",
+                    });
+                }));
+            }
+
             io.to(room).emit("force-logout", { reason: "signed-out" });
             io.in(room).disconnectSockets(true);
         }
