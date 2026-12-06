@@ -11,7 +11,8 @@
     "test:coverage": "vitest run tests --coverage",
     "test:e2e": "node tests/e2e-webrtc.js",
     "migrate:check": "node scripts/migrate.js",
-    "migrate": "node scripts/migrate.js --apply"
+    "migrate": "node scripts/migrate.js --apply",
+    "archive:messages": "node scripts/archive-messages.js"
   },
   "type": "module",
   "keywords": [],
