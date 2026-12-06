@@ -1,21 +1,29 @@
 import User from "../models/User.js";
 import { hashPassword, comparePassword, hashToken } from "../utils/hash.js";
-import Session from "../models/Session.js";
 import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
-import crypto from "crypto";
 import { isObjectId } from "../utils/validate.js";
 import { signAccessToken } from "../utils/token.js";
 import { config } from "../config/index.js";
-import { io } from "../socket/index.js";
+import { io } from "../libs/runtime.js";
 import { emitCallEnded } from "../utils/socketEvents.js";
 import { AppError } from "../libs/errors.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import {
+    createSession,
+    findSessionByToken,
+    deleteSessionByToken,
+    deleteSessionById,
+    trimSessions,
+    isExpired,
+    isPreviousUsable,
+    rotateSession,
+    findActiveUserById,
+} from "../services/authService.js";
 
-const { refreshTokenTtlMs, refreshGraceMs, maxSessionsPerUser } = config.auth;
+const { refreshTokenTtlMs } = config.auth;
 const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const HASHED_TOKEN_REGEX = /^[a-f0-9]{64}$/;
 
 const cookieOptions = () => ({
     httpOnly: true,
@@ -24,22 +32,6 @@ const cookieOptions = () => ({
     maxAge: refreshTokenTtlMs,
     path: "/",
 });
-
-const createSession = async (userId) => {
-    const refreshToken = crypto.randomBytes(64).toString("hex");
-
-    await Session.create({
-        userId,
-        refreshToken: hashToken(refreshToken),
-        expiresAt: new Date(Date.now() + refreshTokenTtlMs),
-    });
-
-    return refreshToken;
-};
-
-const normalizeStoredToken = (value) => (
-    HASHED_TOKEN_REGEX.test(value) ? value : hashToken(value)
-);
 
 export const signUp = asyncHandler(async (req, res) => {
     const { username, password, email, firstName, lastName } = req.body;
@@ -112,14 +104,7 @@ export const signIn = asyncHandler(async (req, res) => {
     const refreshToken = await createSession(existingUser._id);
 
     // Giới hạn số session hoạt động/user (giữ session gần nhất).
-    const sessions = await Session.find({ userId: existingUser._id })
-        .sort({ createdAt: -1 })
-        .select("_id");
-    if (sessions.length > maxSessionsPerUser) {
-        await Session.deleteMany({
-            _id: { $in: sessions.slice(maxSessionsPerUser).map((item) => item._id) },
-        });
-    }
+    await trimSessions(existingUser._id);
 
     res.cookie("refreshToken", refreshToken, cookieOptions());
 
@@ -133,19 +118,9 @@ export const signOut = asyncHandler(async (req, res) => {
     const token = req.cookies?.refreshToken;
 
     if (token) {
-        const hashed = hashToken(token);
-        const filter = {
-            $or: [
-                { refreshToken: hashed },
-                { refreshToken: token },
-                { previousRefreshToken: hashed },
-                { previousRefreshToken: token },
-            ],
-        };
-
         // Lấy userId trước khi xóa để thu hồi luôn socket đang sống.
-        const session = await Session.findOne(filter).select("userId");
-        await Session.deleteOne(filter);
+        const session = await findSessionByToken(token).select("userId");
+        await deleteSessionByToken(token);
 
         if (session?.userId) {
             const room = session.userId.toString();
@@ -186,30 +161,22 @@ export const refreshToken = asyncHandler(async (req, res) => {
         throw new AppError("Token không tồn tại", 401);
     }
 
-    const hashed = hashToken(token);
-    const session = await Session.findOne({
-        $or: [
-            { refreshToken: hashed },
-            { refreshToken: token },
-            { previousRefreshToken: hashed },
-            { previousRefreshToken: token },
-        ],
-    });
-
+    const session = await findSessionByToken(token);
     if (!session) {
         throw AppError.forbidden("Token không hợp lệ hoặc đã hết hạn");
     }
 
     const now = new Date();
-    if (session.expiresAt < now) {
-        await Session.deleteOne({ _id: session._id });
+    if (isExpired(session, now)) {
+        await deleteSessionById(session._id);
         res.clearCookie("refreshToken", cookieOptions());
         throw AppError.forbidden("Token đã hết hạn");
     }
 
     // Nếu dùng token cũ trong grace window, vẫn cấp access token mới và rotate tiếp.
-    const isPrevious = session.previousRefreshToken === hashed || session.previousRefreshToken === token;
-    if (isPrevious && (!session.previousExpiresAt || session.previousExpiresAt < now)) {
+    const hashed = hashToken(token);
+    if (!isPreviousUsable(session, { hashed, raw: token }, now)
+        && (session.previousRefreshToken === hashed || session.previousRefreshToken === token)) {
         throw AppError.forbidden("Token đã bị thay thế");
     }
 
@@ -217,23 +184,14 @@ export const refreshToken = asyncHandler(async (req, res) => {
         throw AppError.forbidden("Phiên đăng nhập không hợp lệ");
     }
 
-    const user = await User.findOne({ _id: session.userId, status: "active" }).select("_id");
+    const user = await findActiveUserById(session.userId);
     if (!user) {
-        await Session.deleteOne({ _id: session._id });
+        await deleteSessionById(session._id);
         res.clearCookie("refreshToken", cookieOptions());
         throw AppError.forbidden("Tài khoản không còn hoạt động");
     }
 
-    // Rotate: token cũ chỉ còn giá trị trong refreshGraceMs để xử lý refresh đồng thời.
-    const previousHash = normalizeStoredToken(session.refreshToken);
-    const nextRefreshToken = crypto.randomBytes(64).toString("hex");
-
-    session.refreshToken = hashToken(nextRefreshToken);
-    session.previousRefreshToken = previousHash;
-    session.previousExpiresAt = new Date(Date.now() + refreshGraceMs);
-    session.expiresAt = new Date(Date.now() + refreshTokenTtlMs);
-    await session.save();
-
+    const nextRefreshToken = await rotateSession(session);
     const accessToken = signAccessToken(session.userId);
 
     res.cookie("refreshToken", nextRefreshToken, cookieOptions());

@@ -1,12 +1,13 @@
 import crypto from "crypto";
+import mongoose from "mongoose";
 import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
 import Conversation from "../models/Conversation.js";
 import Participant from "../models/Participant.js";
-import { io } from "../socket/index.js";
+import { io } from "../libs/runtime.js";
 import { isObjectId, parseLimit, parseCursor, buildCursor } from "../utils/validate.js";
 import { withMongoTransaction } from "../libs/transaction.js";
-import { emitCallEnded } from "../utils/socketEvents.js";
+import { emitCallEnded, getCallConversationId } from "../utils/socketEvents.js";
 import { AppError } from "../libs/errors.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ensureUserInConversation, assertPrivateCallPermission, updateCallStatusIfNeeded, closeCallIfNoActiveParticipants, endCallCleanup } from "../services/callService.js";
@@ -195,13 +196,13 @@ export const joinCall = asyncHandler(async (req, res) => {
         throw AppError.notFound("Cuộc gọi không tồn tại hoặc đã kết thúc");
     }
 
-    if (!(await ensureUserInConversation(call.ConversationId, userId))) {
+    if (!(await ensureUserInConversation(getCallConversationId(call), userId))) {
         throw AppError.forbidden("Bạn không còn trong cuộc hội thoại này");
     }
 
-    const conversation = await Conversation.findById(call.ConversationId);
+    const conversation = await Conversation.findById(getCallConversationId(call));
     if (conversation?.type === "private") {
-        await assertPrivateCallPermission(call.ConversationId, userId);
+        await assertPrivateCallPermission(getCallConversationId(call), userId);
     }
 
     const callParticipant = await CallParticipant.findOne({ callId, userId });
@@ -220,7 +221,7 @@ export const joinCall = asyncHandler(async (req, res) => {
     const payload = await buildCallPayload(updatedCall);
 
     if (!alreadyJoined) {
-        io.to(call.ConversationId.toString()).emit("call:joined", { callId, userId });
+        io.to(getCallConversationId(call).toString()).emit("call:joined", { callId, userId });
     }
 
     return res.status(200).json({ call: payload });
@@ -251,7 +252,7 @@ export const leaveCall = asyncHandler(async (req, res) => {
     const updatedCall = await closeCallIfNoActiveParticipants(callId);
     const payload = await buildCallPayload(updatedCall);
 
-    io.to(call.ConversationId.toString()).emit("call:left", { callId, userId });
+    io.to(getCallConversationId(call).toString()).emit("call:left", { callId, userId });
 
     if (updatedCall.status === "ended") {
         emitCallEnded(io, call, payload);
@@ -287,7 +288,7 @@ export const rejectCall = asyncHandler(async (req, res) => {
     callParticipant.leftAt = new Date();
     await callParticipant.save();
 
-    const conversation = await Conversation.findById(call.ConversationId);
+    const conversation = await Conversation.findById(getCallConversationId(call));
 
     let updatedCall = call;
     if (conversation?.type === "private") {
@@ -303,7 +304,7 @@ export const rejectCall = asyncHandler(async (req, res) => {
 
     const payload = await buildCallPayload(updatedCall);
 
-    io.to(call.ConversationId.toString()).emit("call:rejected", { callId, userId });
+    io.to(getCallConversationId(call).toString()).emit("call:rejected", { callId, userId });
 
     if (updatedCall.status === "ended") {
         emitCallEnded(io, call, payload);
@@ -361,43 +362,51 @@ export const getCallHistory = asyncHandler(async (req, res) => {
         throw AppError.forbidden("Bạn không phải thành viên cuộc hội thoại này");
     }
 
-    const query = { ConversationId: conversationId };
+    // aggregate không cast như find(): phải tạo ObjectId trước khi query.
+    const query = { ConversationId: new mongoose.Types.ObjectId(conversationId) };
     if (cursor) {
         query.$or = [
             { createdAt: { $lt: cursor.date } },
-            { createdAt: cursor.date, _id: { $lt: cursor.id } },
+            { createdAt: cursor.date, _id: { $lt: new mongoose.Types.ObjectId(cursor.id) } },
         ];
     }
 
-    let calls = await Call.find(query)
-        .sort({ createdAt: -1, _id: -1 })
-        .limit(limit + 1);
+    // B2.3: sort/cursor/limit ở DB + $lookup participants — hết N+1, không sort JS.
+    let calls = await Call.aggregate([
+        { $match: query },
+        { $sort: { createdAt: -1, _id: -1 } },
+        { $limit: limit + 1 },
+        {
+            $lookup: {
+                from: "callparticipants",
+                let: { callId: "$_id" },
+                pipeline: [
+                    { $match: { $expr: { $eq: ["$callId", "$$callId"] } } },
+                    {
+                        $lookup: {
+                            from: "users",
+                            localField: "userId",
+                            foreignField: "_id",
+                            pipeline: [{ $project: { displayName: 1, avatarUrl: 1 } }],
+                            as: "userDocs",
+                        },
+                    },
+                    { $unwind: { path: "$userDocs", preserveNullAndEmptyArrays: true } },
+                    { $addFields: { userId: { $ifNull: ["$userDocs", "$userId"] } } },
+                    { $project: { userDocs: 0 } },
+                ],
+                as: "participants",
+            },
+        },
+    ]);
 
     let nextCursor = null;
     if (calls.length > limit) {
-        const nextCall = calls[calls.length - 1];
-        nextCursor = buildCursor(nextCall);
+        nextCursor = buildCursor(calls[calls.length - 1]);
         calls.pop();
     }
 
-    // Giảm N+1: một query participants cho tất cả call, nhóm theo callId.
-    const callIds = calls.map((call) => call._id);
-    const participantDocs = callIds.length > 0
-        ? await CallParticipant.find({ callId: { $in: callIds } })
-            .populate({ path: "userId", select: "displayName avatarUrl" })
-        : [];
-    const participantsByCall = new Map();
-    for (const participant of participantDocs) {
-        const key = participant.callId.toString();
-        if (!participantsByCall.has(key)) participantsByCall.set(key, []);
-        participantsByCall.get(key).push(participant);
-    }
-
-    const callsWithParticipants = calls.map((call) => ({
-        ...call.toObject({ flattenMaps: true }),
-        participants: participantsByCall.get(call._id.toString()) || [],
-    }));
-    return res.status(200).json({ calls: callsWithParticipants, nextCursor });
+    return res.status(200).json({ calls, nextCursor });
 });
 
 export const getCallDetail = asyncHandler(async (req, res) => {
@@ -413,7 +422,7 @@ export const getCallDetail = asyncHandler(async (req, res) => {
         throw AppError.notFound("Cuộc gọi không tồn tại");
     }
 
-    if (!(await ensureUserInConversation(call.ConversationId, userId))) {
+    if (!(await ensureUserInConversation(getCallConversationId(call), userId))) {
         throw AppError.forbidden("Bạn không có quyền xem cuộc gọi này");
     }
 

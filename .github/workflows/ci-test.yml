@@ -29,5 +29,12 @@ jobs:
       - name: Integration tests (mongod thật qua mongodb-memory-server)
         run: npm test
 
+      - name: Coverage (V8, có ngưỡng tối thiểu)
+        # @vitest/coverage-v8 là optional peer của vitest, chưa có trong lockfile.
+        # Cài tạm không ghi package.json/lockfile để giữ CI dùng npm ci.
+        run: |
+          npm install --no-save --package-lock=false --legacy-peer-deps @vitest/coverage-v8@5.1.2
+          npm run test:coverage
+
       - name: Kiểm tra lỗ hổng dependency production
         run: npm audit --omit=dev --audit-level=high

@@ -1,4 +1,6 @@
 import Conversation from "../models/Conversation.js";
+import ConversationMember from "../models/ConversationMember.js";
+import { logger } from "../libs/logger.js";
 
 const readUnreadCount = (unreadCount, userId) => {
     if (!unreadCount) {
@@ -57,6 +59,31 @@ export const persistMessageToConversation = async (conversation, message, sender
     }
 
     await Conversation.updateOne({ _id: conversation._id }, update);
+
+    // B2.5 dual-write: cùng state ghi sang ConversationMember. Không để lỗi collection
+    // mới làm gãy luồng gửi tin — Conversation vẫn là nguồn đọc tương thích.
+    try {
+        const ops = participants
+            .map((participant) => participantUserId(participant))
+            .filter(Boolean)
+            .map((id) => ({
+                updateOne: {
+                    filter: { conversation: conversation._id, user: id },
+                    update: {
+                        $inc: { unreadCount: id === senderKey ? 0 : 1 },
+                        $setOnInsert: { conversation: conversation._id, user: id },
+                        ...(id === senderKey ? { $set: { lastReadAt: message.createdAt } } : {}),
+                    },
+                    upsert: true,
+                },
+            }));
+        if (ops.length > 0) {
+            await ConversationMember.bulkWrite(ops, { ordered: false });
+        }
+    } catch (error) {
+        logger.error("Dual-write ConversationMember thất bại:", error);
+    }
+
     return Conversation.findById(conversation._id);
 };
 

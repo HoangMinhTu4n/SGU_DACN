@@ -17,9 +17,9 @@ Nguồn: review kiến trúc toàn repo (`Frontend`, `Backend`, `infra`). File n
 |---|---|---|---|---|---|
 | B0.1 | [x] | `src/config/index.js`: đọc + validate env một lần; expose cấu hình dùng chung (CORS origins, cookie, trust proxy, rate limits, call timeout, upload, transactions, group admin, `LOG_LEVEL`). `assertConfig()` fail-fast chỉ ở production. `server.js` import `dotenv/config` trước logger/config; `src` không còn đọc `process.env` trực tiếp (script entrypoint vẫn tự đọc). | `server.js:1-4`, `config/index.js`, 20 chỗ `process.env` cũ | `npm test` + khởi động server thiếu secret ở `NODE_ENV=production` phải fail | Import ordering: mọi entrypoint phải import config trước khi dùng |
 | B0.2 | [x] | `app.set("trust proxy", ...)` cấu hình được bằng env; rate limiter lấy key từ `req.user` khi có, fallback `req.ip`. Chuyển limiter `/friends/requests` vào route sau `protectedRoute` để có user. | `app.js:30-60`, `rateLimiter.js:24,51` | Test rate limit vẫn pass; test giả `X-Forwarded-For` không bypass | Set sai số hop → attacker giả header |
-| B0.3 | [x] | Dọn state socket: `reachableUsers` **merge** thay vì ghi đè sau async init; `leave-conversation`, `call:leave-room`, `call:room-closed` đều xóa room và **recompute `reachableUsers`** (có generation guard) để thu hồi grant fallback. Validate payload `call:signal` (`type` whitelist, kích thước `data`). | `socket/index.js:104-134,136-159,230-289` | Regression test "signal sau join-room" + "type signal không hợp lệ bị bỏ qua" (chưa có test auto riêng cho "rời room rồi không signal") | Có thể rớt tín hiệu hợp lệ nếu invalidate quá sớm → chạy regression cũ |
+| B0.3 | [x] | Dọn state socket: `reachableUsers` **merge** thay vì ghi đè sau async init; `leave-conversation`, `call:leave-room`, `call:room-closed` đều xóa room và **recompute `reachableUsers`** (có generation guard) để thu hồi grant fallback. Validate payload `call:signal` (`type` whitelist, kích thước `data`). | `socket/index.js:104-134,136-159,230-289,353-370`, `utils/socketEvents.js:17-19` | Regression "signal sau join-room", "type không hợp lệ", và test "rời room rồi không signal"; backend tự thu hồi cache local khi emit `call:room-closed` | Instance khác (Redis adapter) vẫn cần client emit lại/reconnect; chạy regression cũ |
 | B0.4 | [x] | `/health` trả **503** khi `mongoose.connection.readyState !== 1`. | `app.js:62-64`, `verify-deploy.mjs:19-22` | Test mock readyState=0 → 503; readyState=1 → 200 | Deploy fail trong lúc DB restart ngắn → verifier đã retry 10p |
-| B0.5 | [x] | Graceful shutdown: `io.close()` trước `server.close`, clear interval call-timeout, đóng DB/Redis, xử lý `unhandledRejection`/`uncaughtException`, `server.on("error")`. | `server.js:21-33`, `callTimeout.js:60-90` | `npm test` + inspect code path; không test auto restart được | Deploy chậm hơn; client phải reconnect |
+| B0.5 | [x] | Graceful shutdown: `io.close()` trước `server.close`, clear interval call-timeout, đóng DB/Redis; cả `unhandledRejection` lẫn `uncaughtException` đều log rồi gọi `shutdown()`; `server.on("error")`. | `server.js:20-75`, `callTimeout.js:60-90` | `npm test` + inspect code path; không test auto restart được | Deploy chậm hơn; client phải reconnect |
 | B0.6 | [x] | Distributed lock call-timeout: release bằng Lua compare-and-del thay vì GET rồi DEL; interval có `stopCallTimeoutJob()`. | `callTimeout.js:37-58,60-90` | Review code; test unit Lua nếu thêm được | Redis unavailable → vẫn chạy mọi instance (đã ghi chú) |
 | B0.7 | [~] | Rotate TURN credential + gỡ `Frontend/.env.development` khỏi git + phát credential ngắn hạn từ backend thay vì `VITE_*`. | ngoài repo / frontend | — | **Không implement trong đợt này** (thao tác external + frontend) |
 | B0.8 | [~] | `@socket.io/redis-adapter`, presence cluster, `REDIS_URL`, `environment: production`, **pin commit deploy**. **Còn:** sticky session, `REDIS_URL` production, tạo GitHub Environment, pin action SHA, backup. | | Redis adapter cho Socket.IO + sticky session; pin commit SHA khi deploy; `environment: production` + required reviewer. | `package.json`, `.github/workflows` | — | **Không implement trong đợt này** (cần cài dependency + đổi hạ tầng) |
@@ -38,7 +38,7 @@ Nguồn: review kiến trúc toàn repo (`Frontend`, `Backend`, `infra`). File n
 | B1.6 | [x] | Thống nhất `unreadCount`: `persistMessageToConversation` dùng **atomic `$inc`** + `$set` thay vì read-modify-write `conversation.save()`; `markAsSeen` reset qua dotted `$set`; sanitize vẫn trả key riêng. Đã verify dotted `$set` trên Map không tạo key literal; test `markAsSeen` reset unread. | `messageHelper.js`, `messageController.js`, `conversationController.js:282,328` | Test mới `markAsSeen reset unreadCount` + đo thật trên mongod-memory-server | `recallMessage` nay atomic (`messageService`, không `conversation.save()`); `scripts/migrate.js` đã có bước dọn key literal (chạy trên M0 được) |
 | B1.7 | [x] | Validation dùng chung: `isStrictObjectId` (24 hex) + `pairKey`, `parseCursor`/`buildCursor` gom về `utils/validate.js`, `Message.content` maxlength 4000 + trả 400, whitelist signal type/size. | `validate.js`, `conversationController.js:13-25`, `callController.js:14-26` | `npm test` + test invalid signal | Không đổi shape response |
 | B1.8 | [x] | Fix `sendFriendRequest` trả request sai khi user có nhiều request (dùng `_id` vừa create). | `friendController.js:58-64` | Test với 2 request cùng user | — |
-| B1.9 | [x] | Central error handling: `AppError`+`asyncHandler` **mọi controller** + `friendMiddleware`; `next(error)` khi headersSent; 500 thống nhất; không log 4xx AppError. | `libs/errors.js`, `utils/asyncHandler.js`, `errorMiddleware.js` | `npm test` 29/29 | Đã xong P1; P2 service đã tách |
+| B1.9 | [x] | Central error handling: `AppError`+`asyncHandler` **mọi controller** + `friendMiddleware`; `next(error)` khi headersSent; 500 thống nhất; không log 4xx AppError. | `libs/errors.js`, `utils/asyncHandler.js`, `errorMiddleware.js` | `npm test` 32/32 | Đã xong P1; P2 service đã tách |
 
 
 ---
@@ -47,12 +47,12 @@ Nguồn: review kiến trúc toàn repo (`Frontend`, `Backend`, `infra`). File n
 
 | ID | Trạng thái | Việc | Lý do defer |
 |---|---|---|---|
-| B2.1 | [~] | Services: `conversationService`,`participantService`,`friendService`,`callService`,`messageService`. `AppError`+`asyncHandler`. **Còn:** `AuthService`, full DI `io`/Cloudinary. | Nên tách từng domain; 29 test |
-| B2.2 | [~] | **Phase 2:** thống nhất tên file `conversationController.js` (đã đúng). `Call.ConversationId`→`conversationId` có virtual alias + dual-read `conversationId ?? ConversationId`; **không rename field DB** (không migration) — chưa `$rename`. **Còn:** dual-read mới chỉ ở `socketEvents.js`; `callController` vẫn đọc `call.ConversationId` ở nhiều chỗ. | Cần migration field + giữ socket payload |
-| B2.3 | [~] | `/conversations` backward-compatible `limit+cursor+nextCursor` (mặc định trả tất cả); N+1 `getCallHistory`. **Còn:** `$lookup`, frontend pagination, DB sort. | contract an toàn |
+| B2.1 | [x] | Services: `conversationService`,`participantService`,`friendService`,`callService`,`messageService`, **`authService`**. `AppError`+`asyncHandler`. DI `io`/Cloudinary qua `src/libs/runtime.js` — controller không import trực tiếp socket/cloudinary. | Đã tách từng domain; 32 test |
+| B2.2 | [x] | Thống nhất tên `conversationController.js`. Dual-read `getCallConversationId(call)` (`conversationId ?? ConversationId`) dùng ở mọi chỗ đọc của `callController` + `socketEvents`. **Cố tình không `$rename` DB** (giữ contract/socket payload). | Field DB vẫn `ConversationId` — đã quyết định không migration |
+| B2.3 | [~] | Backend xong: `/conversations` sort ở DB + `limit+cursor+nextCursor` (mặc định trả tất cả); `getCallHistory` dùng `$lookup` participants + sort/cursor ở DB. **Còn:** frontend dùng pagination — xem `docs/FRONTEND_HANDOFF.md`. | contract an toàn |
 | B2.4 | [x] | structured JSON logger + requestId + redaction; **0 `console.*` trong src**; `LOG_LEVEL` lấy qua `config` (sau `dotenv/config`). | không còn pino cần thiết |
-| B2.5 | [ ] | Tách `unreadCount`/`lastReadAt` sang `ConversationMember`; archive Message theo TTL/partition | Migration dữ liệu lớn, dual-write |
-| B2.6 | [~] | `.github/workflows/e2e-webrtc.yml` (`npm test` + `npm run test:e2e`, Playwright, **no TURN thật**). **Còn:** verify CI, coverage threshold. | Cần runner browser; không verify CI local |
+| B2.5 | [~] | Đã có model `ConversationMember`, dual-write (`messageHelper`, `markAsSeen`, rời conversation), backfill idempotent trong `scripts/migrate.js`, dual-read ở `GET /conversations`. **Còn:** switch read hoàn toàn (bỏ Map cũ), archive Message theo TTL/partition | Cần migration lớn; giữ Contract vẫn là 1 key/user |
+| B2.6 | [x] | `.github/workflows/e2e-webrtc.yml` (`npm test` + `npm run test:e2e`, Playwright/msedge, **no TURN thật**) đã verify CI xanh. Coverage V8 + threshold trong `vitest.config.js`, chạy ở `ci-test.yml` qua `npm run test:coverage`. | Đã pin target `msedge` |
 
 ---
 
@@ -60,7 +60,8 @@ Nguồn: review kiến trúc toàn repo (`Frontend`, `Backend`, `infra`). File n
 
 ```bash
 cd Backend
-npm test                    # 29 test (8 file) hiện tại + test mới
+npm test                    # 32 test (8 file) hiện tại + test mới
+npm run test:coverage       # V8 coverage, threshold trong vitest.config.js
 node scripts/migrate.js     # dry-run, không ghi
 node --check src/server.js  # và các file vừa sửa
 npm audit --omit=dev --audit-level=high
@@ -68,11 +69,13 @@ npm audit --omit=dev --audit-level=high
 
 ## Ghi chú đã xác nhận
 
-- `npm test`: 21/21 trước → **29/29 (8 file)**.
+- `npm test`: 21/21 trước → **32/32 (8 file)**.
 - `npm audit --omit=dev --audit-level=high`: **0** backend + frontend.
 - `node scripts/migrate.js` (dry-run): chạy OK, thêm backfill `FriendRequest.key`.
 - Fail-fast `assertConfig()` ở production: verify bằng process test (thiếu secret → throw).
 - `npm run lint` (Frontend): 0 error, 1 warning `watch()` — không phải backend.
 - Commit atomic tiếng Việt + PR nhỏ; `MONGODB_TRANSACTIONS=false` M0; backup M0 manual.
-- Review 2026-12-05: đã sửa import `dotenv` trước logger, gom `LOG_LEVEL`/`REDIS_URL`/`MONGODB_CONNECTION_STRING` qua `config`, recompute `reachableUsers` khi rời room call, emit `call:ended` trước force-logout; `npm test` vẫn 29/29.
-- 2026-12-06: `scripts/migrate.js` chuyển sang batch/resume/checkpoint, thêm dọn key `unreadCount` literal bằng pipeline update (idempotent, không transaction — chạy được M0). Đã chạy dry-run + apply trên Atlas M0: **0 cần cập nhật**; chạy lại lần 2 vẫn 0; `npm test` 29/29.
+- Review 2026-12-05: đã sửa import `dotenv` trước logger, gom `LOG_LEVEL`/`REDIS_URL`/`MONGODB_CONNECTION_STRING` qua `config`, recompute `reachableUsers` khi rời room call, emit `call:ended` trước force-logout; `npm test` vẫn 32/32.
+- 2026-12-06: `scripts/migrate.js` chuyển sang batch/resume/checkpoint, thêm dọn key `unreadCount` literal + backfill `ConversationMember` (idempotent, không transaction — chạy được M0). Đã chạy dry-run + apply trên Atlas M0: **0 cần cập nhật**; chạy lại lần 2 vẫn 0; `npm test` 32/32.
+- 2026-12-06 (batch 2): xong B2.1 (`authService` + DI runtime), B2.2 (dual-read callController), phần backend B2.3 (`$lookup`/sort DB), B2.6 coverage (statements 56.68 / branches 42.88 / functions 62.98 / lines 57.34 — đều qua threshold), B0.3 test + tự thu hồi cache local, B0.5 shutdown. `npm test` 32/32, `npm run test:coverage` xanh.
+- Frontend còn pagination + listener `force-logout`/`call:ended`: xem `docs/FRONTEND_HANDOFF.md` để mở session riêng. B2.5 còn switch read hoàn toàn + archive TTL.

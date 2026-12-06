@@ -1,7 +1,7 @@
 import { uploadImageFromBuffer, deleteCloudinaryFile } from "../middlewares/uploadMiddleware.js";
 import User from "../models/User.js";
 import Participant from "../models/Participant.js";
-import { io } from "../socket/index.js";
+import { io } from "../libs/runtime.js";
 import { escapeRegex } from "../utils/validate.js";
 import { AppError } from "../libs/errors.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
