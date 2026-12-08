@@ -1,17 +1,19 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/shared/lib/logger";
 import { create } from "zustand";
 import { toast } from "sonner";
-import { authService } from "@/services/authService";
-import type { AuthState } from "@/types/store";
+import { authService } from "@/features/auth/services/authService";
+import type { AuthState } from "@/shared/types/store";
 import {persist} from "zustand/middleware";
-import { useChatStore } from "./useChatStore";
-import { useFriendStore } from "./useFriendStore";
+import { useChatStore } from "@/features/chat/store/useChatStore";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { useCallStore } from "@/features/call/store/useCallStore";
 
 export const useAuthStore = create<AuthState>()(
     persist((set, get) => ({
     accessToken: null,
     user: null,
     loading: false,
+    forceLoggedOut: false,
 
     setAccessToken: (accessToken) => set({ accessToken }),
 
@@ -20,8 +22,9 @@ export const useAuthStore = create<AuthState>()(
     },
 
     clearState: () => {
-        set({ accessToken: null, user: null, loading: false });
+        set({ accessToken: null, user: null, loading: false, forceLoggedOut: false });
         useChatStore.getState().reset();
+        useCallStore.getState().clearIncomingCall();
 
         // Chỉ xóa storage của app này, không xóa sạch storage của cả origin
         // (theme, dữ liệu app khác và scroll position không bị ảnh hưởng).
@@ -30,6 +33,14 @@ export const useAuthStore = create<AuthState>()(
         Object.keys(sessionStorage)
             .filter((key) => key.startsWith("chat-scroll-"))
             .forEach((key) => sessionStorage.removeItem(key));
+    },
+
+    // Server disconnect ngay sau khi emit: handler phải đồng bộ, không gọi lại
+    // /auth/sign-out (session đã bị revoked). Cờ chặn event lặp/multi-tab.
+    triggerForceLogout: () => {
+        if (get().forceLoggedOut) return;
+        get().clearState();
+        set({ forceLoggedOut: true });
     },
 
     signUp: async (username, password, email, firstName, lastName) => {
@@ -58,8 +69,8 @@ export const useAuthStore = create<AuthState>()(
             get().setAccessToken(accessToken);
 
             await get().fetchMe(); // lấy thông tin người dùng sau khi đăng nhập thành công
-            useChatStore.getState().fetchConversations(); // lấy danh sách cuộc trò chuyện sau khi đăng nhập thành công
-            useFriendStore.getState().getAllFriendRequest(); // lấy danh sách yêu cầu kết bạn sau khi đăng nhập thành công
+            void useChatStore.getState().fetchConversations(); // lấy danh sách cuộc trò chuyện sau khi đăng nhập thành công
+            void useFriendStore.getState().getAllFriendRequest(); // lấy danh sách yêu cầu kết bạn sau khi đăng nhập thành công
 
             toast.success("Chào mừng bạn quay lại với JoyChat!");
         } catch (error) {

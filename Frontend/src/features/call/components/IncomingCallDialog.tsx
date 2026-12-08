@@ -1,12 +1,12 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/shared/lib/logger";
 import { useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
 import { PhoneCall, PhoneIncoming } from "lucide-react";
-import { useCallStore } from "@/stores/useCallStore";
-import { UserAvatar } from "@/components/chat/UserAvatar";
-import { callService } from "@/services/callService";
-import { openCallWindow } from "@/lib/callWindow";
+import { useCallStore } from "@/features/call/store/useCallStore";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
+import { callService } from "@/features/call/services/callService";
+import { openCallWindow } from "@/shared/lib/callWindow";
 
 export const IncomingCallDialog = () => {
     const { incomingCall, clearIncomingCall } = useCallStore();
@@ -87,11 +87,11 @@ export const IncomingCallDialog = () => {
                     </div>
                 </div>
                 <DialogFooter className="border border-none">
-                    <Button variant="outline" onClick={handleReject} disabled={loading}>
+                    <Button variant="outline" onClick={() => void handleReject()} disabled={loading}>
                         <PhoneIncoming className="size-4" />
                         Từ chối
                     </Button>
-                    <Button onClick={handleAccept} disabled={loading}>
+                    <Button onClick={() => void handleAccept()} disabled={loading}>
                         <PhoneCall className="size-4" />
                         Chấp nhận
                     </Button>

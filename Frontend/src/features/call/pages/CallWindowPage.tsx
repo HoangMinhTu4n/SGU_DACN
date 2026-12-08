@@ -1,7 +1,7 @@
-﻿import { Button } from "@/components/ui/button";
+﻿import { Button } from "@/shared/ui/button";
 import { PhoneOff, Video, Phone, PhoneIncoming, PhoneCall, Mic, MicOff, VideoOff } from "lucide-react";
-import { UserAvatar } from "@/components/chat/UserAvatar";
-import { defaultStatusText, useCallSession } from "@/hooks/useCallSession";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
+import { defaultStatusText, useCallSession } from "@/features/call/hooks/useCallSession";
 
 export const CallWindowPage = () => {
     const {
@@ -29,11 +29,11 @@ export const CallWindowPage = () => {
                 </div>
                 {direction === "incoming" && !call?._id ? (
                     <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" onClick={handleRejectCall}>
+                        <Button variant="outline" size="sm" onClick={() => void handleRejectCall()}>
                             <PhoneIncoming className="size-4" />
                             Từ chối
                         </Button>
-                        <Button variant="default" size="sm" onClick={handleAcceptCall}>
+                        <Button variant="default" size="sm" onClick={() => void handleAcceptCall()}>
                             <PhoneCall className="size-4" />
                             Nhận cuộc gọi
                         </Button>
@@ -44,7 +44,7 @@ export const CallWindowPage = () => {
                             variant="ghost"
                             size="icon-sm"
                             aria-label="Toggle microphone"
-                            onClick={toggleMic}
+                            onClick={() => void toggleMic()}
                         >
                             {isMicOn ? <Mic className="size-4" /> : <MicOff className="size-4" />}
                         </Button>
@@ -53,12 +53,12 @@ export const CallWindowPage = () => {
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label="Toggle camera"
-                                onClick={toggleCamera}
+                                onClick={() => void toggleCamera()}
                             >
                                 {isCameraOn ? <Video className="size-4" /> : <VideoOff className="size-4" />}
                             </Button>
                         ) : null}
-                        <Button variant="destructive" size="sm" onClick={handleEndCall}>
+                        <Button variant="destructive" size="sm" onClick={() => void handleEndCall()}>
                             <PhoneOff className="size-4" />
                             {isCallOwner ? "Kết thúc" : "Rời cuộc gọi"}
                         </Button>
