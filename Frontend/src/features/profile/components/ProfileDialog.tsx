@@ -1,10 +1,10 @@
 import type { Dispatch, SetStateAction } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
-import { ProfileCard } from "./ProfileCard";
-import { useAuthStore } from "@/stores/useAuthStore";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import PersonalInfoForm   from "./PersonalInfoForm";
-import  PreferencesForm from "./PreferencesForm";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { ProfileCard } from "@/features/profile/components/ProfileCard";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { PersonalInfoForm } from "@/features/profile/components/PersonalInfoForm";
+import { PreferencesForm } from "@/features/profile/components/PreferencesForm";
 
 interface ProfileDialogProps {
     open: boolean;

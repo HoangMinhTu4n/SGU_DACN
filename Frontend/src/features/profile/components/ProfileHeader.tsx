@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import type { User } from "@/types/user";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import { UserAvatar } from "@/components/chat/UserAvatar";
+import type { User } from "@/shared/types/user";
+import { Card, CardContent } from "@/shared/ui/card";
+import { Badge } from "@/shared/ui/badge";
+import { cn } from "@/shared/lib/utils";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
 
 interface ProfileHeaderProps {
     user: User;

@@ -1,7 +1,7 @@
-import { logger } from "@/lib/logger";
-import { useFriendStore } from "@/stores/useFriendStore";
-import { FriendRequestItem } from "./FriendRequestItem";
-import { Button } from "../ui/button";
+import { logger } from "@/shared/lib/logger";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { FriendRequestItem } from "@/features/friends/components/friendRequest/FriendRequestItem";
+import { Button } from "@/shared/ui/button";
 import { toast } from "sonner";
 
 export const SentRequest = () => {
@@ -26,7 +26,7 @@ export const SentRequest = () => {
     return (
         <div className="space-y-3 mt-4">
             {sentList.map((req) => (
-                <FriendRequestItem key={req._id} requestInfo={req} actions={<Button className="no-underline" size="sm" variant="destructiveOutline" onClick={() => handleFriendAction(req._id)}>Hủy lời mời</Button>} type="sent" />
+                <FriendRequestItem key={req._id} requestInfo={req} actions={<Button className="no-underline" size="sm" variant="destructiveOutline" onClick={() => void handleFriendAction(req._id)}>Hủy lời mời</Button>} type="sent" />
             ))}
         </div>
     );

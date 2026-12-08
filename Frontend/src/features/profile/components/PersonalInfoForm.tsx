@@ -7,13 +7,13 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { useUserStore } from "@/stores/useUserStore";
-import type { UpdateUserProfilePayload, User } from "@/types/user";
+} from "@/shared/ui/card";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { Button } from "@/shared/ui/button";
+import { useUserStore } from "@/features/profile/store/useUserStore";
+import type { UpdateUserProfilePayload, User } from "@/shared/types/user";
 
 type EditableField = {
   key: keyof Pick<User, "displayName" | "username" | "email" | "phone">;
@@ -75,7 +75,7 @@ const PersonalInfoForm = ({ userInfo }: Props) => {
       </CardHeader>
 
       <CardContent>
-        <form className="space-y-4" onSubmit={handleSubmit}>
+        <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {PERSONAL_FIELDS.map(({ key, label, type }) => (
               <div
@@ -114,4 +114,4 @@ const PersonalInfoForm = ({ userInfo }: Props) => {
   );
 };
 
-export default PersonalInfoForm;
+export { PersonalInfoForm };

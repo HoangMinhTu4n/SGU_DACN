@@ -1,7 +1,7 @@
-import type { User } from "@/types/user";
-import { useSocketStore } from "@/stores/useSocketStore";
-import { AvatarUploader } from "./AvatarUploader";
-import { ProfileHeader } from "./ProfileHeader";
+import type { User } from "@/shared/types/user";
+import { useSocketStore } from "@/app/store/useSocketStore";
+import { AvatarUploader } from "@/features/profile/components/AvatarUploader";
+import { ProfileHeader } from "@/features/profile/components/ProfileHeader";
 
 interface ProfileCardProps {
     user: User | null;

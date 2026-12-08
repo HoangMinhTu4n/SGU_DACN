@@ -1,8 +1,8 @@
-import { useUserStore } from "@/stores/useUserStore";
+import { useUserStore } from "@/features/profile/store/useUserStore";
 import { useRef } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@/shared/ui/button";
 import { Camera } from "lucide-react";
-import { IMAGE_ACCEPT } from "@/lib/constants";
+import { IMAGE_ACCEPT } from "@/shared/lib/constants";
 
 export const AvatarUploader = () => {
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -33,7 +33,7 @@ export const AvatarUploader = () => {
             >
                 <Camera className="size-4"/>
             </Button>
-            <input type="file" accept={IMAGE_ACCEPT} hidden ref={fileInputRef} onChange={handleUpload} />
+            <input type="file" accept={IMAGE_ACCEPT} hidden ref={fileInputRef} onChange={(e) => void handleUpload(e)} />
         </>
     );
 }

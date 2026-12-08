@@ -1,6 +1,6 @@
-import type { FriendRequest } from "../../types/user";
+import type { FriendRequest } from "@/shared/types/user";
 import type { ReactNode } from "react";
-import { UserAvatar } from "../chat/UserAvatar";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
 
 interface RequestItemProps{
     requestInfo: FriendRequest;
