@@ -1,16 +1,16 @@
-import { logger } from "@/lib/logger";
-import { useFriendStore } from "@/stores/useFriendStore";
+import { logger } from "@/shared/lib/logger";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
 import { UserPlus, Users } from "lucide-react";
 import { useState } from "react";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import type { Friend } from "@/types/user";
-import { InviteSuggestionList } from "./InviteSuggestionList";
-import { SelectedUsersList } from "./SelectedUsersList";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import type { Friend } from "@/shared/types/user";
+import { InviteSuggestionList } from "@/features/chat/components/InviteSuggestionList";
+import { SelectedUsersList } from "@/features/chat/components/SelectedUsersList";
 import { toast } from "sonner";
-import { useChatStore } from "@/stores/useChatStore";
+import { useChatStore } from "@/features/chat/store/useChatStore";
 
 export const NewGroupChatModal = () => {
     const [open, setOpen] = useState(false);
@@ -72,7 +72,7 @@ export const NewGroupChatModal = () => {
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger nativeButton={false}  render={
                 <div 
-                    onClick={handleGetFriends} 
+                    onClick={() => void handleGetFriends()} 
                     className="flex z-10 justify-center items-center size-5 rounded-full hover:bg-sidebar-accent transition cursor-pointer"
                 >
                     <Users className="size-4" />
@@ -86,7 +86,7 @@ export const NewGroupChatModal = () => {
                         <DialogTitle className="capitalize">Tạo nhóm mới</DialogTitle>
                 </DialogHeader>
                 <form className="space-y-4" 
-                    onSubmit={handleSubmit}
+                    onSubmit={(e) => void handleSubmit(e)}
                 >
                     {/* tên nhóm */}
                     <div className="space-y-2">

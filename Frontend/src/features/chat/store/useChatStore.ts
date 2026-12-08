@@ -1,10 +1,18 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/shared/lib/logger";
+import {
+    getPageTypeHint,
+    isCursorIgnored,
+    isRepeatedCursor,
+    mergeConversationPage,
+    parseConversationCursor,
+    sortConversationsNewestFirst,
+} from "@/shared/lib/conversationPagination";
 import {create} from "zustand";
 import {persist} from "zustand/middleware";
-import type { ChatState } from "@/types/store";
-import { chatService } from "@/services/chatService";
-import { useAuthStore } from "./useAuthStore";
-import { useSocketStore } from "./useSocketStore";
+import type { ChatState } from "@/shared/types/store";
+import { chatService } from "@/features/chat/services/chatService";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { useSocketStore } from "@/app/store/useSocketStore";
 
 // Nhận diện summary cuộc gọi ở một nơi duy nhất; UI chỉ đọc cờ metadata.
 // TODO: thay regex bằng cờ do backend trả về khi API hỗ trợ.
@@ -21,29 +29,80 @@ export const useChatStore = create<ChatState>()(
             markCallMessage: (messageId) =>
                 set((state) => ({ callMessageIds: { ...state.callMessageIds, [messageId]: true } })),
             activeConversationId: null,
+            // ChatPage bật cờ này khi mount: store không đọc window.location.
+            isChatActive: false,
             convoLoading: false, // trạng thái loading của hội thoại
+            conversationCursor: null,
+            conversationsHasMore: false,
+            lastPageTypeHint: null, // danh sách nào nên hiện "Xem thêm"
+            convoLoadingMore: false, // loading riêng cho "xem thêm" (không nháy skeleton)
             messagesLoading: false, // trạng thái loading của tin nhắn trong hội thoại
             loading: false, // trạng thái loading chung cho cả hội thoại và tin nhắn
 
             setActiveConversation: (id) => set({ activeConversationId: id }),
+            setChatActive: (active) => set({ isChatActive: active }),
             reset: () => {
                 set({
                     conversations: [],
                     messages: {},
                     callMessageIds: {},
                     activeConversationId: null,
+                    isChatActive: false,
                     convoLoading: false,
+                    conversationCursor: null,
+                    conversationsHasMore: false,
+                    lastPageTypeHint: null,
+                    convoLoadingMore: false,
                     messagesLoading: false,
                 });
             },
-            fetchConversations: async () => {
+            fetchConversations: async (args = {}) => {
+                const { reset: shouldReset = true, limit } = args;
+                const loadingMore = shouldReset === false;
+                const requestedCursor = (loadingMore ? (args.cursor ?? get().conversationCursor) : undefined) ?? null;
+
+                // Cursor sai format sẽ bị backend bỏ qua: dừng ngay, không fetch page đầu lại.
+                if (requestedCursor && !parseConversationCursor(requestedCursor)) {
+                    set({ conversationsHasMore: false, convoLoadingMore: false });
+                    return;
+                }
+
+                set(loadingMore ? { convoLoadingMore: true } : { convoLoading: true });
+
                 try {
-                    set({ convoLoading: true });
-                    const { conversations } = await chatService.fetchConversations();
-                    set({ conversations, convoLoading: false });
+                    const { conversations: fetched, nextCursor } = await chatService.fetchConversations({
+                        ...(limit !== undefined ? { limit } : {}),
+                        ...(requestedCursor ? { cursor: requestedCursor } : {}),
+                    });
+
+                    // Server trả lại cursor cũ, hoặc trả page đầu bất chấp cursor → hết trang.
+                    if (
+                        isRepeatedCursor(requestedCursor, nextCursor)
+                        || (loadingMore && isCursorIgnored(requestedCursor, fetched))
+                    ) {
+                        set({
+                            conversationsHasMore: false,
+                            convoLoading: false,
+                            convoLoadingMore: false,
+                        });
+                        return;
+                    }
+
+                    set((state) => ({
+                        conversations: sortConversationsNewestFirst(
+                            loadingMore
+                                ? mergeConversationPage(state.conversations, fetched)
+                                : fetched,
+                        ),
+                        conversationCursor: nextCursor,
+                        conversationsHasMore: nextCursor !== null,
+                        lastPageTypeHint: getPageTypeHint(fetched),
+                        convoLoading: false,
+                        convoLoadingMore: false,
+                    }));
                 } catch (error) {
                     logger.error("Lấy danh sách cuộc trò chuyện thất bại", error);
-                    set({ convoLoading: false });
+                    set({ convoLoading: false, convoLoadingMore: false });
                 }
             },
             fetchMessages: async (conversationId) => {
@@ -180,7 +239,7 @@ export const useChatStore = create<ChatState>()(
                                 [convoId]:{
                                     items: [...prevItems, message],
                                     hasMore: state.messages[convoId]?.hasMore ?? false,
-                                    nextCursor: state.messages[convoId]?.nextCursor ?? undefined,
+                                    nextCursor: state.messages[convoId]?.nextCursor ?? null,
                                 },
                             },
                             callMessageIds: isCallSummaryContent(message.content)
@@ -265,11 +324,10 @@ export const useChatStore = create<ChatState>()(
             updateConversation: (conversation) => {
                 set((state) => {
                     const exists = state.conversations.some((c) => c._id === conversation._id);
-                    return {
-                        conversations: exists
-                            ? state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c)
-                            : [conversation, ...state.conversations],
-                    };
+                    const conversations = exists
+                        ? state.conversations.map((c) => c._id === conversation._id ? {...c, ...conversation} : c)
+                        : [conversation, ...state.conversations];
+                    return { conversations: sortConversationsNewestFirst(conversations) };
                 });
             },
             applyRealtimeUserProfile: (conversationId, user) => {
@@ -284,15 +342,18 @@ export const useChatStore = create<ChatState>()(
                                 return participant;
                             }
 
-                            return {
-                                ...participant,
-                                user: {
-                                    ...participant.user,
-                                    ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
-                                    ...(user.username !== undefined ? { username: user.username } : {}),
-                                    ...(user.avatarUrl !== undefined ? { avatarUrl: user.avatarUrl ?? undefined } : {}),
-                                },
+                            const updatedUser = {
+                                ...participant.user,
+                                ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
+                                ...(user.username !== undefined ? { username: user.username } : {}),
                             };
+
+                            if (user.avatarUrl !== undefined) {
+                                if (user.avatarUrl === null) delete updatedUser.avatarUrl;
+                                else updatedUser.avatarUrl = user.avatarUrl;
+                            }
+
+                            return { ...participant, user: updatedUser };
                         });
 
                         const updatedSeenBy = conversation.seenby?.map((seenUser) => {
@@ -331,10 +392,8 @@ export const useChatStore = create<ChatState>()(
             },
             markAsSeen: async (conversationId, force = false) => {
                 try {
-                   const isViewingMainChat = window.location.pathname === "/";
-
-                   if(!isViewingMainChat){
-                    return;
+                   if (!get().isChatActive) {
+                       return;
                    }
 
                    const {user} = useAuthStore.getState();
@@ -379,7 +438,9 @@ export const useChatStore = create<ChatState>()(
                     const exists = state.conversations.some((c) => c._id.toString() === convo._id.toString());
 
                     return {
-                        conversations: exists ? state.conversations : [convo, ...state.conversations],
+                        conversations: exists
+                        ? state.conversations
+                        : sortConversationsNewestFirst([convo, ...state.conversations]),
                         // activeConversationId: convo._id,
                     }
                 });

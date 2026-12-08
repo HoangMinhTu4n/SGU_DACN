@@ -1,19 +1,19 @@
-import { useChatStore } from "@/stores/useChatStore";
-import type { Conversation } from "@/types/chat"
-import { SidebarTrigger } from "../ui/sidebar";
-import { useAuthStore } from "@/stores/useAuthStore";
-import { Separator } from "../ui/separator";
-import { UserAvatar } from "./UserAvatar";
-import { StatusBadge } from "./StatusBadge";
-import { GroupChatAvatar } from "./GroupChatAvatar";
-import { useSocketStore } from "@/stores/useSocketStore";
-import { Button } from "../ui/button";
+import { useChatStore } from "@/features/chat/store/useChatStore";
+import type { Conversation } from "@/shared/types/chat"
+import { SidebarTrigger } from "@/shared/ui/sidebar";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { Separator } from "@/shared/ui/separator";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
+import { StatusBadge } from "@/features/chat/components/StatusBadge";
+import { GroupChatAvatar } from "@/features/chat/components/GroupChatAvatar";
+import { useSocketStore } from "@/app/store/useSocketStore";
+import { Button } from "@/shared/ui/button";
 import { MoreHorizontal, Phone, UserMinus, UserPlus, Video } from "lucide-react";
-import { openCallWindow } from "@/lib/callWindow";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { openCallWindow } from "@/shared/lib/callWindow";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { useState } from "react";
-import { AddGroupMemberModal } from "./AddGroupMemberModal";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { AddGroupMemberModal } from "@/features/chat/components/AddGroupMemberModal";
+import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 
 export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; canCall?: boolean}) => {
     const {onlineUsers} = useSocketStore();

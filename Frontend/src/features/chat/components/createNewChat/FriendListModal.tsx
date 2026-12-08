@@ -1,11 +1,11 @@
-import { useFriendStore } from "@/stores/useFriendStore";
-import { DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { MessageCircleMore } from "lucide-react";
-import { EmptyState } from "@/components/EmptyState";
-import { Card } from "../ui/card";
-import { UserAvatar } from "../chat/UserAvatar";
-import { useChatStore } from "@/stores/useChatStore";
-import { Input } from "../ui/input";
+import { EmptyState } from "@/shared/components/EmptyState";
+import { Card } from "@/shared/ui/card";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
+import { useChatStore } from "@/features/chat/store/useChatStore";
+import { Input } from "@/shared/ui/input";
 import { useMemo, useState } from "react";
 
 
@@ -68,7 +68,7 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
                     ) : (
                         filteredFriends.map((friend) => (
                         <Card key={friend._id}
-                            onClick={() => handleAddConversation(friend._id)}
+                            onClick={() => void handleAddConversation(friend._id)}
                             className="p-3 cursor-pointer transition-smooth hover:shadow-soft glass hover:bg-muted/30 group/friendCard"
                         >
                             <div className="flex items-center gap-3">

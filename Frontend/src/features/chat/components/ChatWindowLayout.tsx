@@ -1,14 +1,14 @@
-import { logger } from "@/lib/logger";
-import { useChatStore } from "@/stores/useChatStore";
-import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
-import { ChatWindowSkeleton } from "../skeleton/ChatWindowSkeleton";
-import { SidebarInset } from "../ui/sidebar";
-import { ChatWindowHeader } from "./ChatWindowHeader";
-import { ChatWindowBody } from "./ChatWindowBody";
-import { MessageInput } from "./MessageInput";
+import { logger } from "@/shared/lib/logger";
+import { useChatStore } from "@/features/chat/store/useChatStore";
+import { ChatWelcomeScreen } from "@/features/chat/components/ChatWelcomeScreen";
+import { ChatWindowSkeleton } from "@/shared/components/skeleton/ChatWindowSkeleton";
+import { SidebarInset } from "@/shared/ui/sidebar";
+import { ChatWindowHeader } from "@/features/chat/components/ChatWindowHeader";
+import { ChatWindowBody } from "@/features/chat/components/ChatWindowBody";
+import { MessageInput } from "@/features/chat/components/MessageInput";
 import { useEffect, useMemo } from "react";
-import { useAuthStore } from "@/stores/useAuthStore";
-import { useFriendStore } from "@/stores/useFriendStore";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
 
 const ChatWindowLayout = () => {
     const {activeConversationId, conversations, messagesLoading, markAsSeen } = useChatStore();
@@ -33,7 +33,7 @@ const ChatWindowLayout = () => {
             }
         }
 
-        markSeen();
+        void markSeen();
     }, [markAsSeen, selectedConvo]);
 
     useEffect(() => {
@@ -41,8 +41,8 @@ const ChatWindowLayout = () => {
             return;
         }
 
-        getFriendList();
-        getBlockedList();
+        void getFriendList();
+        void getBlockedList();
     }, [getFriendList, getBlockedList, selectedConvo?.type]);
 
     const canMessage = useMemo(() => {
@@ -87,4 +87,4 @@ const ChatWindowLayout = () => {
         </SidebarInset>
     );
 }
-export default ChatWindowLayout
+export { ChatWindowLayout };

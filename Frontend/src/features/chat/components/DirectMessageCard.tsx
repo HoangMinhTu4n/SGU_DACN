@@ -1,16 +1,16 @@
-import { logger } from "@/lib/logger";
-import type { Conversation } from "@/types/chat"
-import { ChatCard } from "./ChatCard";
-import { useAuthStore } from "@/stores/useAuthStore";
-import { useChatStore } from "@/stores/useChatStore";
-import { cn } from "@/lib/utils";
-import { UserAvatar } from "./UserAvatar";
-import { StatusBadge } from "./StatusBadge";
-import { UnreadCountBadge } from "./UnreadCountBadge";
-import { useSocketStore } from "@/stores/useSocketStore";
+import { logger } from "@/shared/lib/logger";
+import type { Conversation } from "@/shared/types/chat"
+import { ChatCard } from "@/features/chat/components/ChatCard";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { useChatStore } from "@/features/chat/store/useChatStore";
+import { cn } from "@/shared/lib/utils";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
+import { StatusBadge } from "@/features/chat/components/StatusBadge";
+import { UnreadCountBadge } from "@/features/chat/components/UnreadCountBadge";
+import { useSocketStore } from "@/app/store/useSocketStore";
 import { toast } from "sonner";
 import { useState } from "react";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 
 export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
     const [confirmOpen, setConfirmOpen] = useState(false);
@@ -54,7 +54,7 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
     <ChatCard convoId={convo._id} name={otherUser.user.displayName ?? ""}
         timestamp={convo.lastMessage?.createdAt ? new Date(convo.lastMessage.createdAt) : undefined}
         isActive={activeConversationId === convo._id}
-        onSelect={handleSelectConversation}
+        onSelect={(id) => void handleSelectConversation(id)}
         unreadCount={unreadCount}
         leftSection={
             <>

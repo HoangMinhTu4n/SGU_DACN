@@ -1,8 +1,8 @@
-import { useFriendStore } from "@/stores/useFriendStore";
-import { Card } from "../ui/card";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { Card } from "@/shared/ui/card";
 import { MessageCircle } from "lucide-react";
-import { Dialog, DialogTrigger } from "../ui/dialog";
-import { FriendListModal } from "../createNewChat/FriendListModal";
+import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
+import { FriendListModal } from "@/features/chat/components/createNewChat/FriendListModal";
 import { useState } from "react";
 
 export const CreateNewChat = () => {
@@ -16,7 +16,7 @@ export const CreateNewChat = () => {
     return (
         <div className="flex gap-2">
             <Card className="flex-1 p-3 glass hover:shadow-soft transition-smooth cursor-pointer group/card"
-                onClick={handleGetFriends}
+                onClick={() => void handleGetFriends()}
             >
                 <Dialog open={open} onOpenChange={setOpen}>
                     <DialogTrigger className="focus:outline-none cursor-pointer">

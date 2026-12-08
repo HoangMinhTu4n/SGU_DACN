@@ -1,12 +1,12 @@
-import { cn, formatMessageTime } from "@/lib/utils";
-import { messages as uiText } from "@/lib/i18n";
-import type { Conversation, Message, Participant } from "@/types/chat";
-import { UserAvatar } from "./UserAvatar";
-import { Card } from "../ui/card";
-import { Badge } from "../ui/badge";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { cn, formatMessageTime } from "@/shared/lib/utils";
+import { messages as uiText } from "@/shared/lib/i18n";
+import type { Conversation, Message, Participant } from "@/shared/types/chat";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
+import { Card } from "@/shared/ui/card";
+import { Badge } from "@/shared/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { FileText, MoreVertical, Phone, Video } from "lucide-react";
-import { useChatStore } from "@/stores/useChatStore";
+import { useChatStore } from "@/features/chat/store/useChatStore";
 
 interface MessageItemProps {
     message: Message;
@@ -99,7 +99,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" side="bottom">
                                 <DropdownMenuItem
-                                    onClick={() => recallMessage(message._id, message.conversationId)}
+                                    onClick={() => void recallMessage(message._id, message.conversationId)}
                                 >
                                     Thu hồi tin nhắn
                                 </DropdownMenuItem>
