@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
 
 const ProtectedRoute = () => {
     const { accessToken, loading, refresh, fetchMe } = useAuthStore();
@@ -53,4 +53,4 @@ const ProtectedRoute = () => {
     return <Outlet />;
 };
 
-export default ProtectedRoute;
+export { ProtectedRoute };

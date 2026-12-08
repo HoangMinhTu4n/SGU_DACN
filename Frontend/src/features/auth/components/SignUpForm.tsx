@@ -1,12 +1,12 @@
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Card, CardContent } from "@/shared/ui/card";
+import { Input } from "@/shared/ui/input";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Label } from "../ui/label";
-import { useAuthStore } from "@/stores/useAuthStore";
+import { Label } from "@/shared/ui/label";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { Link, useNavigate } from "react-router-dom";
 
 const signUpSchema = z.object({
@@ -19,7 +19,7 @@ const signUpSchema = z.object({
 
 type SignUpFormValues = z.infer<typeof signUpSchema>;
 
-export function SignupForm({ className, ...props }: React.ComponentProps<"div">) {
+export function SignUpForm({ className, ...props }: React.ComponentProps<"div">) {
   const { signUp } = useAuthStore();
   const navigate = useNavigate();
   const {
@@ -36,7 +36,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"div">)
     // gọi backend để signup
     await signUp(username, password, email, firstname, lastname);
 
-    navigate("/signin");
+    void navigate("/signin");
   };
 
   return (
@@ -48,7 +48,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"div">)
         <CardContent className="grid p-0 md:grid-cols-2">
           <form
             className="p-6 md:p-8"
-            onSubmit={handleSubmit(onSubmit)}
+            onSubmit={(e) => void handleSubmit(onSubmit)(e)}
           >
             <div className="flex flex-col gap-6">
               {/* header - logo */}

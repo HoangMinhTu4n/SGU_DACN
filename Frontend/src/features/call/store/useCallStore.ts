@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Call } from "@/types/call";
+import type { Call } from "@/shared/types/call";
 
 interface CallState {
     incomingCall: Call | null;
