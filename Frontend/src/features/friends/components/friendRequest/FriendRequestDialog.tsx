@@ -1,20 +1,20 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/shared/lib/logger";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
     Dialog,
     DialogContent,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/ui/dialog";
 import { 
     Tabs,
     TabsContent,
     TabsList,
     TabsTrigger,
-} from "@/components/ui/tabs";
-import {useFriendStore} from "@/stores/useFriendStore";
-import { SentRequest } from "./SentRequest";
-import { ReceivedRequest } from "./ReceivedRequest";
+} from "@/shared/ui/tabs";
+import {useFriendStore} from "@/features/friends/store/useFriendStore";
+import { SentRequest } from "@/features/friends/components/friendRequest/SentRequest";
+import { ReceivedRequest } from "@/features/friends/components/friendRequest/ReceivedRequest";
 
 interface FriendRequestDialogProps {
     open: boolean;
@@ -37,7 +37,7 @@ export const FriendRequestDialog = ({ open, setOpen }: FriendRequestDialogProps)
                 logger.error("Lỗi khi tải danh sách yêu cầu kết bạn:", error);
             }
         };
-        loadRequest();
+        void loadRequest();
     }, [open, getAllFriendRequest]);
     return (
         <Dialog open={open} onOpenChange={setOpen}>

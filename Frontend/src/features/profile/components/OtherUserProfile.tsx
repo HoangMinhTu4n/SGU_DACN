@@ -1,17 +1,17 @@
 import { useEffect, type Dispatch, type SetStateAction } from "react";
-import type { User } from "@/types/user";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { cn } from "@/lib/utils";
-import { ProfileHeader } from "./ProfileHeader";
-import { useSocketStore } from "@/stores/useSocketStore";
-import { useFriendStore } from "@/stores/useFriendStore";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
+import type { User } from "@/shared/types/user";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { ProfileHeader } from "@/features/profile/components/ProfileHeader";
+import { useSocketStore } from "@/app/store/useSocketStore";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
 import { Heart } from "lucide-react";
 
 
@@ -46,7 +46,7 @@ export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialog
             await Promise.all([getFriendList(), getAllFriendRequest(), getBlockedList()]);
         };
 
-        loadFriendData();
+        void loadFriendData();
     }, [open, getFriendList, getAllFriendRequest, getBlockedList]);
 
     if (!user) return null;
@@ -108,7 +108,7 @@ export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialog
                                             size="sm"
                                             variant="destructiveOutline"
                                             disabled={loading}
-                                            onClick={handleRemoveFriend}
+                                            onClick={() => void handleRemoveFriend()}
                                             className="no-underline"
                                         >
                                             Hủy bạn bè
@@ -118,7 +118,7 @@ export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialog
                                             size="sm"
                                             variant={isBlocked ? "secondary" : "outline"}
                                             disabled={loading || blockedByOther}
-                                            onClick={handleBlockAction}
+                                            onClick={() => void handleBlockAction()}
                                             className="no-underline"
                                         >
                                             {blockedByOther ? "Đã bị chặn" : isBlocked ? "Bỏ chặn" : "Chặn"}
@@ -130,7 +130,7 @@ export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialog
                                         size="sm"
                                         variant={sentRequest ? "outline" : "secondary"}
                                         disabled={loading}
-                                        onClick={handleFriendAction}
+                                        onClick={() => void handleFriendAction()}
                                         className="font-semibold"
                                     >
                                         {sentRequest ? "Hủy lời mời" : "Kết bạn"}

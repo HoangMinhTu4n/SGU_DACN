@@ -1,10 +1,10 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/shared/lib/logger";
 import { create } from 'zustand';
-import type { UserState } from '../types/store';
-import { userService } from '@/services/userService';
-import { useAuthStore } from './useAuthStore';
+import type { UserState } from '@/shared/types/store';
+import { userService } from '@/features/profile/services/userService';
+import { useAuthStore } from '@/features/auth/store/useAuthStore';
 import { toast } from 'sonner';
-import { useChatStore } from './useChatStore';
+import { useChatStore } from '@/features/chat/store/useChatStore';
 
 export const useUserStore = create<UserState>(() => ({
     updateAvatarUrl: async (formData) => {
@@ -18,7 +18,7 @@ export const useUserStore = create<UserState>(() => ({
                     avatarUrl: data.avatarUrl,
                 });
 
-                useChatStore.getState().fetchConversations(); // đồng bộ nhanh cho local, realtime cho user khác xử lý ở backend socket emit
+                void useChatStore.getState().fetchConversations(); // đồng bộ nhanh cho local, realtime cho user khác xử lý ở backend socket emit
             }
         } catch (error) {
             logger.error("Lỗi khi updateAvatarUrl:", error);
@@ -33,7 +33,7 @@ export const useUserStore = create<UserState>(() => ({
 
             if (user && data?.user) {
                 setUser(data.user);
-                useChatStore.getState().fetchConversations();
+                void useChatStore.getState().fetchConversations();
             }
 
             toast.success(data?.message || "Cập nhật thông tin thành công");

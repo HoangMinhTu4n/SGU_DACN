@@ -1,7 +1,7 @@
-import { logger } from "@/lib/logger";
-import { useFriendStore } from "@/stores/useFriendStore";
-import { FriendRequestItem } from "./FriendRequestItem";
-import { Button } from "../ui/button";
+import { logger } from "@/shared/lib/logger";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { FriendRequestItem } from "@/features/friends/components/friendRequest/FriendRequestItem";
+import { Button } from "@/shared/ui/button";
 import { toast } from "sonner";
 
 export const ReceivedRequest = () => {
@@ -22,7 +22,7 @@ export const ReceivedRequest = () => {
                 toast.success("Đã chấp nhận yêu cầu kết bạn!");
             } else {
                 toast.warning("Yêu cầu kết bạn không tồn tại hoặc đã được xử lý.");
-                useFriendStore.getState().getAllFriendRequest(); // làm mới lại danh sách yêu cầu kết bạn
+                void useFriendStore.getState().getAllFriendRequest(); // làm mới lại danh sách yêu cầu kết bạn
             }
         } catch (error) {
             logger.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
@@ -49,8 +49,8 @@ export const ReceivedRequest = () => {
                         requestInfo={req}   
                         actions={
                             <div className="flex gap-2">
-                                <Button size="sm" variant="primary" onClick={() => handleAccept(req._id)} disabled={loading}>Chấp nhận</Button>
-                                <Button size="sm" variant="destructiveOutline" onClick={() => handleReject(req._id)} disabled={loading}>Từ chối</Button>
+                                <Button size="sm" variant="primary" onClick={() => void handleAccept(req._id)} disabled={loading}>Chấp nhận</Button>
+                                <Button size="sm" variant="destructiveOutline" onClick={() => void handleReject(req._id)} disabled={loading}>Từ chối</Button>
                             </div>
                         }
                         type="received"

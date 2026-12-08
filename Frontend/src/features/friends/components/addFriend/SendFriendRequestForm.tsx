@@ -1,9 +1,9 @@
 import type { UseFormRegister } from "react-hook-form";
-import type { IFormValues } from "./AddFriendModal";
-import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
-import { DialogFooter } from "../ui/dialog";
-import { Button } from "../ui/button";
+import type { IFormValues } from "@/features/friends/components/addFriend/AddFriendModal";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+import { DialogFooter } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
 import { UserPlus } from "lucide-react";
 
 interface SendRequestProps{

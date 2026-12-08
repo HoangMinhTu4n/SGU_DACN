@@ -1,13 +1,13 @@
-import { logger } from "@/lib/logger";
+import { logger } from "@/shared/lib/logger";
 import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { UserPlus } from "lucide-react";
-import type { User } from "@/types/user";
-import { useFriendStore } from "@/stores/useFriendStore";
-import { useForm } from "react-hook-form";
+import type { User } from "@/shared/types/user";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { SendFriendRequestForm } from "./SendFriendRequestForm";
-import  SearchForm  from "./SearchForm";
+import { SendFriendRequestForm } from "@/features/friends/components/addFriend/SendFriendRequestForm";
+import { SearchForm } from "@/features/friends/components/addFriend/SearchForm";
 
 export interface IFormValues{
     username: string;
@@ -23,7 +23,7 @@ export const AddFriendModal = () => {
     const {
         register,
         handleSubmit,
-        watch,
+        control,
         reset, formState: { errors }
     } = useForm<IFormValues>({
         defaultValues: {
@@ -32,7 +32,8 @@ export const AddFriendModal = () => {
         }
     }); 
 
-    const usernameValue = watch("username");
+    // useWatch thay cho watch(): watch() không memoizable theo React Compiler.
+    const usernameValue = useWatch({ control, name: "username" });
 
     const handleSearch = handleSubmit(async (data) => {
         const username = data.username.trim();
@@ -96,7 +97,7 @@ export const AddFriendModal = () => {
                             loading={loading}
                             isFound={isFound}
                             searchedUsername={searchedUsername}
-                            onSubmit={handleSearch}
+                            onSubmit={(e) => void handleSearch(e)}
                             onCancel={handleCancel}
                         />
                     </> 
@@ -107,7 +108,7 @@ export const AddFriendModal = () => {
                             register={register}
                             loading={loading}
                             searchedUsername={searchedUsername}
-                            onSubmit={handleSend}
+                            onSubmit={(e) => void handleSend(e)}
                             onBack={() => setIsFound(null)}
                         />
                     </>

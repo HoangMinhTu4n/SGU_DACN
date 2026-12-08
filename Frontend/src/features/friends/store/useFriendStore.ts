@@ -1,7 +1,7 @@
-import { logger } from "@/lib/logger";
-import { friendService } from "@/services/friendService";
-import type { FriendRequest } from "@/types/user";
-import type { FriendState } from "@/types/store";
+import { logger } from "@/shared/lib/logger";
+import { friendService } from "@/features/friends/services/friendService";
+import type { FriendRequest } from "@/shared/types/user";
+import type { FriendState } from "@/shared/types/store";
 import { create } from "zustand";
 
 export const useFriendStore = create<FriendState>()((set) => ({
@@ -63,7 +63,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
 
             set((state) => ({
                 receivedList: state.receivedList.filter((r) => r._id !== requestId),
-                friends: [isExist.from, ...state.friends]
+                friends: isExist.from ? [isExist.from, ...state.friends] : state.friends
             }));
 
             // useChatStore.getState().fetchConversations();

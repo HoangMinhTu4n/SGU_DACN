@@ -5,9 +5,9 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-} from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { ThemeToggle } from "@/components/ThemeToggle";
+} from "@/shared/ui/card";
+import { Label } from "@/shared/ui/label";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
 
 const PreferencesForm = () => {
   return (
@@ -44,4 +44,4 @@ const PreferencesForm = () => {
   );
 };
 
-export default PreferencesForm;
+export { PreferencesForm };

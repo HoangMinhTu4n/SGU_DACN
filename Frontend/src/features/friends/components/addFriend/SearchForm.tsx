@@ -1,9 +1,9 @@
 import type { FieldErrors, UseFormRegister } from "react-hook-form";
-import type { IFormValues } from "./AddFriendModal";
-import { Label } from "../ui/label";
-import { Input } from "../ui/input";
-import { DialogClose, DialogFooter } from "../ui/dialog";
-import { Button } from "../ui/button";
+import type { IFormValues } from "@/features/friends/components/addFriend/AddFriendModal";
+import { Label } from "@/shared/ui/label";
+import { Input } from "@/shared/ui/input";
+import { DialogClose, DialogFooter } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
 import { Search } from "lucide-react";
 
 interface SearchFromProps {
@@ -49,4 +49,4 @@ const SearchForm = ({ register, errors, loading, usernameValue, isFound, searche
     )
 }
 
-export default SearchForm;
+export { SearchForm };
