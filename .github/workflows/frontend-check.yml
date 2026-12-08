@@ -31,6 +31,8 @@ jobs:
       - name: Kiểm tra lỗ hổng dependency production
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Unit test
+        run: npm test
 
       - name: Type check + build
         run: npm run build
