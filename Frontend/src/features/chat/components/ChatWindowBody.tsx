@@ -1,12 +1,12 @@
-import { logger } from "@/lib/logger";
-import { useChatStore } from "@/stores/useChatStore";
-import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
-import { MessageItem } from "./MessageItem";
+import { logger } from "@/shared/lib/logger";
+import { useChatStore } from "@/features/chat/store/useChatStore";
+import { ChatWelcomeScreen } from "@/features/chat/components/ChatWelcomeScreen";
+import { MessageItem } from "@/features/chat/components/MessageItem";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import InfiniteScroll from "react-infinite-scroll-component";
-import type { User } from "@/types/user";
-import { OtherUserProfile } from "../profile/OtherUserProfile";
-import { messages as uiText } from "@/lib/i18n";
+import type { User } from "@/shared/types/user";
+import { OtherUserProfile } from "@/features/profile/components/OtherUserProfile";
+import { messages as uiText } from "@/shared/lib/i18n";
 
 
 export const ChatWindowBody = () => {

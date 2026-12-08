@@ -1,18 +1,18 @@
 import type React from "react";
-import { Card } from "../ui/card";
+import { Card } from "@/shared/ui/card";
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { formatOnlineTime, cn } from "@/lib/utils";
+} from "@/shared/ui/dropdown-menu";
+import { formatOnlineTime, cn } from "@/shared/lib/utils";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 
 interface ChatCardProps {
     convoId: string;
     name:   string;
-    timestamp?: Date;
+    timestamp?: Date | undefined;
     isActive: boolean;
     onSelect: (id: string) => void;
     unreadCount?: number;

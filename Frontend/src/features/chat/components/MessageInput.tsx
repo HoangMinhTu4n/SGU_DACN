@@ -1,17 +1,17 @@
-import { logger } from "@/lib/logger";
-import { useAuthStore } from "@/stores/useAuthStore";
-import type { Conversation } from "@/types/chat";
+import { logger } from "@/shared/lib/logger";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import type { Conversation } from "@/shared/types/chat";
 import { lazy, Suspense, useRef, useState } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@/shared/ui/button";
 import { Paperclip, Send } from "lucide-react";
-import { Input } from "../ui/input";
+import { Input } from "@/shared/ui/input";
 // emoji-mart khá nặng: chỉ tải khi người dùng mở picker.
 const EmojiPicker = lazy(() =>
-    import("./EmojiPicker").then((m) => ({ default: m.EmojiPicker })),
+    import("@/features/chat/components/EmojiPicker").then((m) => ({ default: m.EmojiPicker })),
 );
-import { useChatStore } from "@/stores/useChatStore";
+import { useChatStore } from "@/features/chat/store/useChatStore";
 import { toast } from "sonner";
-import { ALLOWED_FILE_TYPES, FILE_ACCEPT, MAX_FILE_SIZE } from "@/lib/constants";
+import { ALLOWED_FILE_TYPES, FILE_ACCEPT, MAX_FILE_SIZE } from "@/shared/lib/constants";
 
 export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo: Conversation; canMessage?: boolean}) => {
     const {user} = useAuthStore();
@@ -48,7 +48,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if(e.key === "Enter"){
             e.preventDefault();
-            sendMessage();
+            void sendMessage();
         }
     };
 
@@ -123,7 +123,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
                 type="file"
                 className="hidden"
                 accept={FILE_ACCEPT}
-                onChange={handleFileChange}
+                onChange={(e) => void handleFileChange(e)}
             />
 
             <div className="flex-1 relative">
@@ -146,7 +146,7 @@ export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo:
             </div>
 
             <Button className="bg-gradient-chat hover:shadow-glow transition-smooth hover:scale-105" 
-            disabled={!value.trim()} onClick={sendMessage}>
+            disabled={!value.trim()} onClick={() => void sendMessage()}>
                 <Send className="size-4 text-white"/>
             </Button>
         </div>

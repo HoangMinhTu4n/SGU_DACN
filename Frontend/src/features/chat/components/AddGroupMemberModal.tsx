@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import type { Friend } from "@/types/user";
-import type { Conversation } from "@/types/chat";
-import { InviteSuggestionList } from "./InviteSuggestionList";
-import { SelectedUsersList } from "./SelectedUsersList";
-import { useFriendStore } from "@/stores/useFriendStore";
-import { useChatStore } from "@/stores/useChatStore";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import type { Friend } from "@/shared/types/user";
+import type { Conversation } from "@/shared/types/chat";
+import { InviteSuggestionList } from "@/features/chat/components/InviteSuggestionList";
+import { SelectedUsersList } from "@/features/chat/components/SelectedUsersList";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import { useChatStore } from "@/features/chat/store/useChatStore";
 import { UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 
@@ -26,7 +26,7 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
 
     useEffect(() => {
         if (open) {
-            getFriendList();
+            void getFriendList();
         }
     }, [open, getFriendList]);
 
@@ -100,7 +100,7 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
                 <DialogHeader>
                     <DialogTitle className="capitalize">Thêm thành viên vào nhóm</DialogTitle>
                 </DialogHeader>
-                <form className="space-y-4" onSubmit={handleSubmit}>
+                <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
                     <div className="space-y-2">
                         <Label htmlFor="invite" className="text-sm font-semibold">
                             Mời thành viên

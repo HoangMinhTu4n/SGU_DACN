@@ -1,11 +1,11 @@
-import {cn} from "@/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {cn} from "@/shared/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 
 interface IUserAvatarProps {
     type: "sidebar" | "chat" | "profile";
     name: string;
-    avatarUrl?: string;
-    className?: string;
+    avatarUrl?: string | undefined;
+    className?: string | undefined;
 
 }
 

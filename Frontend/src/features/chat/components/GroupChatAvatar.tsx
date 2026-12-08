@@ -1,5 +1,5 @@
-import type { Participant } from "@/types/chat";
-import { UserAvatar } from "./UserAvatar";
+import type { Participant } from "@/shared/types/chat";
+import { UserAvatar } from "@/features/chat/components/UserAvatar";
 import { Ellipsis } from "lucide-react";
 
 interface GroupChatAvatarProps {

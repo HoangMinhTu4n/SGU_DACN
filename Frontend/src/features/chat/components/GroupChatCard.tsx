@@ -1,13 +1,13 @@
-import { logger } from "@/lib/logger";
-import { useAuthStore } from "@/stores/useAuthStore";
-import { useChatStore } from "@/stores/useChatStore";
-import type { Conversation } from "@/types/chat"
-import { ChatCard } from "./ChatCard";
-import { UnreadCountBadge } from "./UnreadCountBadge";
-import { GroupChatAvatar } from "./GroupChatAvatar";
+import { logger } from "@/shared/lib/logger";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { useChatStore } from "@/features/chat/store/useChatStore";
+import type { Conversation } from "@/shared/types/chat"
+import { ChatCard } from "@/features/chat/components/ChatCard";
+import { UnreadCountBadge } from "@/features/chat/components/UnreadCountBadge";
+import { GroupChatAvatar } from "@/features/chat/components/GroupChatAvatar";
 import { toast } from "sonner";
 import { useState } from "react";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
 
 export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
     const [confirmOpen, setConfirmOpen] = useState(false);
@@ -45,7 +45,7 @@ export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
             name={name}
             timestamp={convo.lastMessage?.createdAt ? new Date(convo.lastMessage.createdAt) : undefined}
             isActive={activeConversationId === convo._id}
-            onSelect={handleSelectConversation}
+            onSelect={(id) => void handleSelectConversation(id)}
             unreadCount={unreadCount}
             leftSection={
                 <>
