@@ -25,11 +25,12 @@ export const AvatarUploader = () => {
     return (
         <>
             <Button
-                size="icon"
+                type="button"
+                size="icon-sm"
                 variant="secondary"
                 aria-label="Thay đổi ảnh đại diện"
                 onClick={handleClick}
-                className="absolute -bottom-2 -right-2 size-9 rounded-full shadow-md hover:scale-115 transition duration-300 hover:bg-background"
+                className="absolute -bottom-1 -right-1 rounded-full border border-border bg-background shadow-sm"
             >
                 <Camera className="size-4"/>
             </Button>

@@ -1,13 +1,5 @@
-import { Heart } from "lucide-react";
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
@@ -34,6 +26,7 @@ type Props = {
 
 const PersonalInfoForm = ({ userInfo }: Props) => {
   const { updateUserProfile } = useUserStore();
+  const [saving, setSaving] = useState(false);
 
   const [formData, setFormData] = useState<UpdateUserProfilePayload>({
     displayName: userInfo?.displayName ?? "",
@@ -57,26 +50,20 @@ const PersonalInfoForm = ({ userInfo }: Props) => {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    await updateUserProfile(formData);
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateUserProfile(formData);
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!userInfo) return null;
 
   return (
-    <Card className="glass-strong border-border/30">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Heart className="size-5 text-primary" />
-          Thông tin cá nhân
-        </CardTitle>
-        <CardDescription>
-          Cập nhật chi tiết cá nhân và thông tin hồ sơ của bạn
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent>
-        <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {PERSONAL_FIELDS.map(({ key, label, type }) => (
               <div
                 key={key}
@@ -88,7 +75,7 @@ const PersonalInfoForm = ({ userInfo }: Props) => {
                   type={type ?? "text"}
                   value={formData[key] ?? ""}
                   onChange={handleInputChange(key)}
-                  className="glass-light border-border/30"
+                  className="h-10 rounded-lg"
                 />
               </div>
             ))}
@@ -101,16 +88,16 @@ const PersonalInfoForm = ({ userInfo }: Props) => {
               rows={3}
               value={formData.bio ?? ""}
               onChange={handleInputChange("bio")}
-              className="glass-light border-border/30 resize-none"
+              className="resize-none rounded-lg"
             />
           </div>
 
-          <Button type="submit" className="w-full md:w-auto bg-gradient-primary hover:opacity-90 transition-opacity">
-            Lưu thay đổi
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+          <div className="sticky bottom-0 flex justify-end border-t border-border bg-popover py-3">
+            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
+              {saving ? "Đang lưu..." : "Lưu thay đổi"}
+            </Button>
+          </div>
+    </form>
   );
 };
 
