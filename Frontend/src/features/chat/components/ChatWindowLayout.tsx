@@ -21,6 +21,13 @@ const ChatWindowLayout = () => {
         [conversations, activeConversationId],
     );
 
+    const selectedId = selectedConvo?._id;
+    useEffect(() => {
+        if (selectedId && !useChatStore.getState().messages[selectedId]) {
+            void useChatStore.getState().fetchMessages(selectedId);
+        }
+    }, [selectedId]);
+
     useEffect(() => {
         if(!selectedConvo){
             return;

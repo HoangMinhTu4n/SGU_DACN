@@ -522,7 +522,7 @@ export const useChatStore = create<ChatState>()(
         }),
         {
             name: "chat-storage",
-            partialize: (state) => ({conversations: state.conversations})
+            partialize: (state) => ({conversations: state.conversations, activeConversationId: state.activeConversationId})
         }
     )
 )

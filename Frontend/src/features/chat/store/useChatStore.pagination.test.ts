@@ -7,6 +7,7 @@ const { fetchConversationsService, fetchMessagesService } = vi.hoisted(() => {
         setItem: () => {},
         removeItem: () => {},
     });
+    vi.stubGlobal("window", { localStorage: globalThis.localStorage });
     vi.stubGlobal("sessionStorage", { removeItem: () => {} });
     return { fetchConversationsService: vi.fn(), fetchMessagesService: vi.fn() };
 });
@@ -132,4 +133,26 @@ describe("fetchConversations pagination", () => {
 
         expect(useChatStore.getState().conversations.map((c) => c._id)).toEqual([c3._id]);
     });
+});
+
+it("khôi phục hội thoại đang mở qua storage và xóa lựa chọn khi reset", async () => {
+    const previousStorage = useChatStore.persist.getOptions().storage;
+    let saved: unknown;
+    useChatStore.persist.setOptions({ storage: {
+        getItem: () => saved as ReturnType<NonNullable<typeof previousStorage>["getItem"]>,
+        setItem: (_name, value) => { saved = value; },
+        removeItem: () => { saved = undefined; },
+    } });
+    try {
+        useChatStore.setState({ conversations: [c1], activeConversationId: c1._id });
+        const snapshot = saved;
+        useChatStore.setState({ conversations: [], activeConversationId: null });
+        saved = snapshot;
+        await useChatStore.persist.rehydrate();
+        expect(useChatStore.getState().activeConversationId).toBe(c1._id);
+        expect(useChatStore.getState().conversations[0]._id).toBe(c1._id);
+        expect(useChatStore.getState().messages).toEqual({});
+        useChatStore.getState().reset();
+        expect(useChatStore.getState().activeConversationId).toBeNull();
+    } finally { useChatStore.persist.setOptions({ storage: previousStorage }); }
 });

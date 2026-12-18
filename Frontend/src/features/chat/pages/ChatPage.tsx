@@ -11,6 +11,7 @@ export const ChatPage = () => {
 
     useEffect(() => {
         useChatStore.getState().setChatActive(true);
+        void useChatStore.getState().fetchConversations();
         return () => useChatStore.getState().setChatActive(false);
     }, []);
 
