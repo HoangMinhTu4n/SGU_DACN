@@ -61,9 +61,12 @@ export const useFriendStore = create<FriendState>()((set) => ({
             }
             await friendService.acceptRequest(requestId);
 
+            const incomingFriend = isExist.from;
             set((state) => ({
                 receivedList: state.receivedList.filter((r) => r._id !== requestId),
-                friends: isExist.from ? [isExist.from, ...state.friends] : state.friends
+                friends: incomingFriend && !state.friends.some((f) => f._id === incomingFriend._id)
+                    ? [incomingFriend, ...state.friends]
+                    : state.friends
             }));
 
             // useChatStore.getState().fetchConversations();
