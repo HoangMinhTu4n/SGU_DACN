@@ -13,6 +13,7 @@ export interface MessageDraft {
     text: string;
     file: File | null;
     pending: boolean;
+    uploadProgress?: number | null;
     error: string;
 }
 
@@ -37,11 +38,12 @@ export const MessageInput = ({ selectedConvo, canMessage, draft, updateDraft }: 
         if (!canMessage || pending || (!text.trim() && !file)) return;
         if (isPrivate && !recipient) return;
 
-        updateDraft((previous) => ({ ...previous, pending: true, error: "" }));
+        updateDraft((previous) => ({ ...previous, pending: true, uploadProgress: 0, error: "" }));
         try {
             if (file) {
-                if (isPrivate && recipient) await sendPrivateFile(recipient._id, file, id, text);
-                else await sendGroupFile(id, file, text);
+                const onProgress = (percent: number | null) => updateDraft((previous) => ({ ...previous, uploadProgress: percent }));
+                if (isPrivate && recipient) await sendPrivateFile(recipient._id, file, id, text, onProgress);
+                else await sendGroupFile(id, file, text, onProgress);
             } else {
                 const message = isPrivate && recipient
                     ? await sendPrivateMessage(recipient._id, text, undefined, id)
@@ -98,6 +100,11 @@ export const MessageInput = ({ selectedConvo, canMessage, draft, updateDraft }: 
                         onClick={() => updateDraft((previous) => ({ ...previous, file: null, error: "" }))}>
                         <X />
                     </Button>
+                </div>
+            )}
+            {file && pending && (
+                <div className="mb-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+                    <p>{draft.uploadProgress === 100 ? "Đã tải lên máy chủ, đang xử lý tệp..." : `Đang tải tệp lên${draft.uploadProgress == null ? "..." : `: ${draft.uploadProgress}%`}`}</p>
                 </div>
             )}
             {error && <p role="alert" className="mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}

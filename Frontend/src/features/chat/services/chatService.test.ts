@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Conversation } from "@/shared/types/chat";
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("@/shared/lib/axios", () => ({ api: { get } }));
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock("@/shared/lib/axios", () => ({ api: { get, post } }));
 
 import { chatService } from "@/features/chat/services/chatService";
 
@@ -55,5 +55,24 @@ describe("fetchMessages", () => {
         expect(get).toHaveBeenLastCalledWith("/conversations/c1/messages", {
             params: { limit: 50, cursor: "date|id" },
         });
+    });
+});
+
+ describe("file uploads", () => {
+    it("giữ tên tệp và caption, báo tiến độ cho cả chat riêng và nhóm", async () => {
+        post.mockResolvedValue({ data: { message: { _id: "m1" } } });
+        const file = new File(["pdf"], "Báo cáo.pdf", { type: "application/pdf" });
+        const progress = vi.fn();
+        await chatService.sendPrivateFile("u2", file, "c1", " Ghi chú ", progress);
+        await chatService.sendGroupFile("g1", file, " Ghi chú ", progress);
+        for (const call of post.mock.calls) {
+            const [, form, config] = call as [string, FormData, { onUploadProgress: (event: { loaded: number; total?: number }) => void }];
+            expect((form.get("file") as File).name).toBe("Báo cáo.pdf");
+            expect(form.get("content")).toBe("Ghi chú");
+            config.onUploadProgress({ loaded: 5, total: 10 });
+            expect(progress).toHaveBeenLastCalledWith(50);
+            config.onUploadProgress({ loaded: 10 });
+            expect(progress).toHaveBeenLastCalledWith(null);
+        }
     });
 });
