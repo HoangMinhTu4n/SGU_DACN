@@ -1,9 +1,49 @@
 import { describe, it, expect } from "vitest";
 
 import Call from "../src/models/Call.js";
-import { api, bearer, makeFriends, makePrivateConversation, makeUser } from "./helpers.js";
+import { api, bearer, makeFriends, makePrivateConversation, makeUser, connectSocket } from "./helpers.js";
 
 describe("call", () => {
+    it("gửi lại hộp gọi đến khi người gọi dùng lại phiên đang đổ chuông", async () => {
+        const a = await makeUser("ringagain_a");
+        const b = await makeUser("ringagain_b");
+        await makeFriends(a, b);
+        const conversation = await makePrivateConversation(a, b);
+        const start = () => api().post("/api/calls/start").set("Authorization", bearer(a))
+            .send({ conversationId: conversation._id.toString(), type: "video" });
+        const first = await start().expect(201);
+        const socket = await connectSocket(b);
+        try {
+            const incoming = new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error("Không nhận được call:incoming")), 3000);
+                socket.once("call:incoming", (payload) => { clearTimeout(timer); resolve(payload); });
+            });
+            const [second, payload] = await Promise.all([start().expect(200), incoming]);
+            expect(second.body.call._id).toBe(first.body.call._id);
+            expect(payload._id).toBe(first.body.call._id);
+            expect(payload.status).toBe("ringing");
+        } finally {
+            socket.disconnect();
+        }
+    });
+
+    it("người nhận rời cuộc gọi riêng sẽ kết thúc và cho phép gọi lại", async () => {
+        const a = await makeUser("leavea");
+        const b = await makeUser("leaveb");
+        await makeFriends(a, b);
+        const conversation = await makePrivateConversation(a, b);
+        const start = () => api().post("/api/calls/start").set("Authorization", bearer(a))
+            .send({ conversationId: conversation._id.toString(), type: "video" });
+        const first = await start().expect(201);
+        const id = first.body.call._id;
+        await api().post(`/api/calls/${id}/join`).set("Authorization", bearer(b)).expect(200);
+        const left = await api().post(`/api/calls/${id}/leave`).set("Authorization", bearer(b)).expect(200);
+        expect(left.body.call.status).toBe("ended");
+        expect(left.body.call.participants.every((p) => p.status === "left")).toBe(true);
+        const second = await start().expect(201);
+        expect(second.body.call._id).not.toBe(id);
+    });
+
     it("không cho reject để kết thúc cuộc gọi đã ongoing", async () => {
         const a = await makeUser("caller");
         const b = await makeUser("callee");
