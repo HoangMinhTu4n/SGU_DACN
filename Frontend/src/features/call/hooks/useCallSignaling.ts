@@ -46,8 +46,12 @@ export const useCallSignaling = (params: CallSignalingParams) => {
         setCall, setError, setInfoMessage, setRemoteMediaStateMap,
     } = params;
 
+    const ended = call?.status === "ended";
+    const joined = call?.participants?.some((participant) =>
+        participant.userId?._id === useAuthStore.getState().user?._id && participant.status === "joined");
+
     useEffect(() => {
-        if (!call?.roomId || !socket) return;
+        if (!call?.roomId || !socket || ended || !joined) return;
 
         let isActive = true;
 
@@ -61,6 +65,7 @@ export const useCallSignaling = (params: CallSignalingParams) => {
                 const localState = syncLocalMediaState(stream);
                 sendMediaState(localState.micOn, localState.cameraOn);
             } catch (err) {
+                if (!isActive) return;
                 logger.error("Không thể truy cập thiết bị media", err);
                 setError("Không thể truy cập micro/camera.");
             }
@@ -238,5 +243,5 @@ export const useCallSignaling = (params: CallSignalingParams) => {
     // Helper functions là wrapper mỏng quanh ref ổn định: đưa vào deps sẽ
     // cleanupMedia() giữa chừng và ngắt media đang dùng.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [call?.roomId, direction, socket, type]);
+    }, [call?.roomId, ended, joined, direction, socket, type]);
 };
