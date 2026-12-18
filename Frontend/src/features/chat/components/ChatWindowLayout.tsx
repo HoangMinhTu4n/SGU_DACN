@@ -1,8 +1,6 @@
 import { logger } from "@/shared/lib/logger";
 import { useChatStore } from "@/features/chat/store/useChatStore";
 import { ChatWelcomeScreen } from "@/features/chat/components/ChatWelcomeScreen";
-import { ChatWindowSkeleton } from "@/shared/components/skeleton/ChatWindowSkeleton";
-import { SidebarInset } from "@/shared/ui/sidebar";
 import { ChatWindowHeader } from "@/features/chat/components/ChatWindowHeader";
 import { ChatWindowBody } from "@/features/chat/components/ChatWindowBody";
 import { MessageInput, type MessageDraft } from "@/features/chat/components/MessageInput";
@@ -13,7 +11,7 @@ import { useFriendStore } from "@/features/friends/store/useFriendStore";
 const emptyDraft: MessageDraft = { text: "", file: null, pending: false, error: "" };
 
 const ChatWindowLayout = () => {
-    const {activeConversationId, conversations, messagesLoading, markAsSeen } = useChatStore();
+    const {activeConversationId, conversations, messages, messagesLoading, markAsSeen } = useChatStore();
     const {user} = useAuthStore();
     const {friends, blockedUsers, blockedByUsers, getFriendList, getBlockedList} = useFriendStore();
     const [drafts, setDrafts] = useState<Record<string, MessageDraft>>({});
@@ -72,17 +70,15 @@ const ChatWindowLayout = () => {
         return <ChatWelcomeScreen/>
     }
 
-    if(messagesLoading){
-        return <ChatWindowSkeleton />
-    }
-
     return (
-        <SidebarInset className="flex flex-col h-full flex-1 overflow-hidden rounded-sm shadow-md">
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Header */}
             <ChatWindowHeader chat={selectedConvo} canCall={canMessage} />
             {/*Body  */}
-            <div className="flex-1 overflow-y-auto bg-primary-foreground">
-                <ChatWindowBody />
+            <div className="min-h-0 flex-1 bg-muted/40">
+                {messagesLoading && !messages[selectedConvo._id] ? (
+                    <div className="grid h-full place-items-center text-sm text-muted-foreground" role="status">Đang tải tin nhắn...</div>
+                ) : <ChatWindowBody />}
             </div>
             {/* Footer */}
             <MessageInput key={selectedConvo._id} selectedConvo={selectedConvo} canMessage={canMessage}
@@ -92,7 +88,7 @@ const ChatWindowLayout = () => {
                     [selectedConvo._id]: update(previous[selectedConvo._id] ?? emptyDraft),
                 }))} />
             
-        </SidebarInset>
+        </section>
     );
 }
 export { ChatWindowLayout };

@@ -29,7 +29,6 @@ export const ChatWindowBody = () => {
     );
 
     // ref
-    const messagesEndRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const stickToBottomRef = useRef(true);
 
@@ -40,7 +39,7 @@ export const ChatWindowBody = () => {
     // Khi đổi hội thoại: luôn mở ở cuối danh sách.
     useLayoutEffect(() => {
         stickToBottomRef.current = true;
-        messagesEndRef.current?.scrollIntoView({ block: "end" });
+        containerRef.current?.scrollTo({ top: 0 });
     }, [activeConversationId]);
 
     const fetchMoreMessages = async () => {
@@ -60,14 +59,14 @@ export const ChatWindowBody = () => {
         const container = containerRef.current;
         if (!container) return;
 
-        stickToBottomRef.current = container.scrollTop < 80;
+        stickToBottomRef.current = Math.abs(container.scrollTop) < 80;
     };
 
     // Chỉ tự xuống đáy khi người dùng đang ở cuối. Nếu đang đọc lịch sử
     // (infinite scroll) thì giữ nguyên vị trí, không giật lên đầu nữa.
     useLayoutEffect(() => {
         if (stickToBottomRef.current) {
-            messagesEndRef.current?.scrollIntoView({ block: "end" });
+            containerRef.current?.scrollTo({ top: 0 });
         }
     }, [messages.length]);
 
@@ -87,10 +86,11 @@ export const ChatWindowBody = () => {
     }
 
     return (
-        <div className="p-4 bg-primary-foreground h-full flex flex-col overflow-hidden">
+        <div className="h-full overflow-hidden">
             <div id="scrollableDiv" ref={containerRef} onScroll={handleScroll}
-             className="flex flex-col-reverse overflow-y-auto overflow-x-hidden beautiful-scrollbar">
-                <div ref={messagesEndRef}></div>
+             className="h-full flex flex-col-reverse overflow-y-auto overflow-x-hidden beautiful-scrollbar px-3 py-4 sm:px-5">
+                {/* With the reversed list, this margin uses spare space below a short history. */}
+                <div aria-hidden="true" className="mb-auto" />
                 <InfiniteScroll
                     dataLength={messages.length}
                     next={fetchMoreMessages}

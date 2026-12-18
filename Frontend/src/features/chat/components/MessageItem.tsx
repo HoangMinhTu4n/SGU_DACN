@@ -20,12 +20,13 @@ interface MessageItemProps {
 export const MessageItem = ({ message, index, messages, selectedConvo, lastMessageStatus, onAvatarClick }: MessageItemProps) => {
     const recallMessage = useChatStore((state) => state.recallMessage);
     const isCallSummary = useChatStore((state) => Boolean(state.callMessageIds[message._id]));
-    const prev = index + 1 < messages.length ? messages[index + 1] : undefined;
-
-    const isShowTime = index === 0 ||  
-        new Date(message.createdAt).getTime() - new Date(prev?.createdAt || 0).getTime() > 5 * 60 * 1000;
-    
-    const isGroupBreak = isShowTime || message.senderId !== prev?.senderId;
+    const previousMessage = messages[index + 1];
+    const sentAt = new Date(message.createdAt);
+    const startsTimeSection = Boolean(previousMessage &&
+        sentAt.getTime() - new Date(previousMessage.createdAt).getTime() > 5 * 60 * 1000);
+    const startsGroup = startsTimeSection || message.senderId !== previousMessage?.senderId;
+    const isLatest = index === 0;
+    const showReceipt = isLatest && message.isOwn && message._id === selectedConvo.lastMessage?._id;
         
 
     const participant = selectedConvo.participants.find((p: Participant) => p.user._id.toString() === message.senderId.toString());
@@ -59,24 +60,22 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
         
 
     return (
-        <>
-            {/* time */}
-            {isShowTime && (
-                <span className="text-xs text-center text-muted-foreground px-1">
-                    {formatMessageTime(new Date(message.createdAt))}
-                </span>
+        <div className={cn(previousMessage && (startsGroup ? "mt-3" : "mt-1.5"))}>
+            {startsTimeSection && (
+                <time dateTime={message.createdAt} className="mb-2 block text-center text-xs text-muted-foreground">
+                    {formatMessageTime(sentAt)}
+                </time>
             )}
 
-            <div 
-            className={cn("flex gap-2 message-bounce mt-1 group", message.isOwn ? "justify-end" : "justify-start")}>
+            <div className={cn("group flex items-start gap-2", message.isOwn ? "justify-end" : "justify-start")}>
             {/* avatar */}
             {!message.isOwn && (
-                <div className="w-8">
-                    {isGroupBreak && (
+                <div className="w-8 shrink-0">
+                    {startsGroup && (
                         <button
                             type="button"
                             onClick={() => participant?.user && onAvatarClick?.(participant.user)}
-                            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             <UserAvatar type="chat" 
                             name={participant?.user.displayName || "JoyChat"} 
@@ -87,8 +86,11 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                 </div>
             )}
             {/* tin nhắn */}
-            <div className={cn("max-w-xs lg:max-w-md space-y-1 flex flex-col", message.isOwn ? "items-end mr-1" : "items-start")}>
-                <div className={cn("flex items-center gap-1", message.isOwn ? "justify-end" : "justify-start")}>
+            <div className={cn("min-w-0 max-w-[86%] lg:max-w-md space-y-1 flex flex-col", message.isOwn ? "items-end mr-1" : "items-start")}>
+                {selectedConvo.type === "group" && !message.isOwn && startsGroup && participant && (
+                    <span className="ml-1 text-xs font-medium text-muted-foreground">{participant.user.displayName}</span>
+                )}
+                <div className={cn("min-w-0 flex items-center gap-1", message.isOwn ? "justify-end" : "justify-start")}>
                     {canRecall && (
                         <DropdownMenu>
                             <DropdownMenuTrigger
@@ -111,8 +113,8 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                             ? "border border-dashed border-border/80 bg-muted/50 text-muted-foreground italic p-3"
                             : isVisualAttachment
                                 ? "p-0 border-0 bg-transparent shadow-none"
-                                : "p-3",
-                        !isRecalled && !isVisualAttachment && (message.isOwn ? "border-0 bg-chat-bubble-sent text-white" : "chat-bubble-received")
+                                : "min-w-0 px-3 py-2.5 shadow-none ring-0",
+                        !isRecalled && !isVisualAttachment && (message.isOwn ? "border border-transparent bg-chat-bubble-sent text-chat-bubble-sent-fg" : "chat-bubble-received")
                     )}>
                         <div className="flex flex-col">
                         {isImageAttachment && message.fileUrl && (
@@ -154,23 +156,27 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                         <div className="flex items-center gap-2">
                         {callIcon}
                         {shouldShowContent && (
-                            <p className={cn("text-sm leading-relaxed wrap-break-word", isRecalled && "italic")}>{message.content}</p>
+                            <p className={cn("text-sm leading-relaxed whitespace-pre-wrap wrap-break-word", isRecalled && "italic")}>{message.content}</p>
                         )}
                         </div>
                     </div>
                 </Card>
                 </div>
                 
-                {/* status */}
-                {message.isOwn && message._id === selectedConvo.lastMessage?._id && (
-                    <Badge variant='outline' 
-                    className={cn("text-xs px-1.5 py-0.5 h-4 border-0", lastMessageStatus === "seen" ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground")}>
-                        {lastMessageStatus === "seen" ? uiText.common.seen : uiText.common.sent}
-                    </Badge>
+                {isLatest && (
+                    <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+                        <time dateTime={message.createdAt}>{formatMessageTime(sentAt)}</time>
+                        {showReceipt && (
+                            <Badge variant="outline" className={cn("h-4 border-0 px-1.5 py-0.5 text-xs",
+                                lastMessageStatus === "seen" ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground")}>
+                                {lastMessageStatus === "seen" ? uiText.common.seen : uiText.common.sent}
+                            </Badge>
+                        )}
+                    </div>
                 )}
             </div>
             </div>
-        </>
+        </div>
         
         
     )

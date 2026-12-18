@@ -5,6 +5,7 @@ export interface Participant {
   user: User;
   avatarUrl?: string | null;
   joinedAt: string;
+  role?: "admin" | "member";
 }
 
 export interface SeenUser {

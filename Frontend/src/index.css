@@ -69,32 +69,32 @@
 
     /* Primary */
     /* Tím */
-    --primary: 271 79% 47%;
+    --primary: 247 60% 53%;
     --primary-foreground: 210 40% 96.1%;
     /*slate-100*/
     /* Hồng */
-    --primary-glow: 320 100% 70%;
+    --primary-glow: 250 71% 68%;
 
     /* Secondary - lavender */
-    --secondary: 270 50% 92%;
-    --secondary-foreground: 280 100% 40%;
+    --secondary: 250 83% 96%;
+    --secondary-foreground: 249 53% 36%;
 
     /* Muted */
-    --muted: 260 30% 95%;
-    --muted-foreground: 240 15% 50%;
+    --muted: 230 32% 96%;
+    --muted-foreground: 223 13% 41%;
 
     /* Accent - cyan */
-    --accent: 180 100% 75%;
-    --accent-foreground: 240 100% 15%;
+    --accent: 244 52% 94%;
+    --accent-foreground: 249 53% 36%;
 
     /* Chat colors */
-    --chat-bubble-sent: 271 79% 47%;
-    --chat-bubble-sent-foreground: 0 0% 100%;
-    --chat-bubble-received: 0 0% 96%;
+    --chat-bubble-sent: 249 89% 95%;
+    --chat-bubble-sent-foreground: 249 36% 23%;
+    --chat-bubble-received: 0 0% 100%;
     --chat-bubble-received-foreground: 240 15% 15%;
 
     /* Status colors */
-    --online: 140 100% 50%;
+    --online: 151 62% 42%;
     --offline: 0 0% 70%;
 
     /* Warning */
@@ -122,8 +122,8 @@
         hsl(var(--primary)),
         hsl(var(--primary-glow)));
     --gradient-chat: linear-gradient(135deg,
-        hsl(280, 100%, 65%),
-        hsl(320, 100%, 70%));
+        hsl(247, 65%, 48%),
+        hsl(250, 66%, 58%));
     --gradient-accent: linear-gradient(90deg,
         hsl(var(--accent)),
         hsl(200, 100%, 70%));
@@ -177,22 +177,22 @@
     --popover: 240 15% 12%;
     --popover-foreground: 250 100% 95%;
 
-    --primary: 280 100% 70%;
+    --primary: 247 84% 78%;
     --primary-foreground: 240 15% 8%;
-    --primary-glow: 320 100% 80%;
+    --primary-glow: 248 60% 70%;
 
-    --secondary: 270 20% 20%;
-    --secondary-foreground: 280 100% 80%;
+    --secondary: 248 22% 25%;
+    --secondary-foreground: 249 85% 89%;
 
     --muted: 240 15% 15%;
     --muted-foreground: 240 15% 70%;
 
-    --accent: 180 100% 60%;
-    --accent-foreground: 240 15% 8%;
+    --accent: 248 22% 25%;
+    --accent-foreground: 249 85% 89%;
 
     /* Chat bubbles in dark mode */
-    --chat-bubble-sent: 280 100% 65%;
-    --chat-bubble-sent-foreground: 0 0% 100%;
+    --chat-bubble-sent: 248 34% 29%;
+    --chat-bubble-sent-foreground: 249 36% 23%;
     --chat-bubble-received: 240 15% 18%;
     --chat-bubble-received-foreground: 250 100% 90%;
 
@@ -210,11 +210,11 @@
 
     /* Dark mode gradients */
     --gradient-primary: linear-gradient(135deg,
-        hsl(280, 100%, 70%),
-        hsl(320, 100%, 80%));
+        hsl(247, 75%, 74%),
+        hsl(250, 60%, 78%));
     --gradient-chat: linear-gradient(135deg,
-        hsl(280, 100%, 70%),
-        hsl(320, 100%, 75%));
+        hsl(247, 75%, 74%),
+        hsl(250, 60%, 78%));
     --gradient-accent: linear-gradient(90deg,
         hsl(180, 100%, 60%),
         hsl(200, 100%, 70%));
