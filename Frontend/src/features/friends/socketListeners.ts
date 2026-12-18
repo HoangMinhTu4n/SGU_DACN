@@ -13,8 +13,11 @@ export const registerFriendSocketListeners = (
     { setOnlineUsers, getOnlineUsers }: OnlineUsersAccessors,
 ) => {
     socket.on("new-friend-request", (request: FriendRequest) => {
+        // API getAllFriendRequest() và socket có thể trả cùng 1 request → dedupe theo _id.
         useFriendStore.setState((state) => ({
-            receivedList: [request, ...state.receivedList],
+            receivedList: state.receivedList.some((req) => req._id === request._id)
+                ? state.receivedList
+                : [request, ...state.receivedList],
         }));
     });
 
@@ -25,11 +28,18 @@ export const registerFriendSocketListeners = (
     });
 
     socket.on("friend:accepted", ({ friend }: { friend: Friend }) => {
+        // Bên accept cũng tự thêm friend trong acceptRequest → socket event có thể
+        // đến trước/sau → dedupe để không render trùng key trong danh sách bạn bè.
         useFriendStore.setState((state) => ({
-            friends: [friend, ...state.friends],
+            friends: state.friends.some((item) => item._id === friend._id)
+                ? state.friends
+                : [friend, ...state.friends],
             sentList: state.sentList.filter((req) => req.to?._id !== friend._id),
         }));
-        setOnlineUsers([...getOnlineUsers(), friend._id]);
+        const onlineUsers = getOnlineUsers();
+        if (!onlineUsers.includes(friend._id)) {
+            setOnlineUsers([...onlineUsers, friend._id]);
+        }
     });
 
     socket.on("friend:removed", ({ friendId }: { friendId: string }) => {
