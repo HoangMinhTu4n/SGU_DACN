@@ -1,6 +1,6 @@
 import { logger } from "@/shared/lib/logger";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
-import { Button } from "@/shared/ui/button";
+import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { LogOutIcon } from "lucide-react";
@@ -20,9 +20,9 @@ const Logout = () => {
     }
 
     return(
-        <Button variant="completeGhost" onClick={() => void handleLogout()} className="cursor-pointer">
+        <DropdownMenuItem variant="destructive" onClick={() => void handleLogout()}>
             <LogOutIcon className="text-destructive"/>Đăng xuất
-        </Button>
+        </DropdownMenuItem>
     )
 };
 

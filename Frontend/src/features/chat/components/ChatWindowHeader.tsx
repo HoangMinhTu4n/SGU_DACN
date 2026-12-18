@@ -1,169 +1,109 @@
+import { useState } from "react";
+import { ArrowLeft, MoreHorizontal, Phone, UserMinus, UserPlus, Users, Video } from "lucide-react";
 import { useChatStore } from "@/features/chat/store/useChatStore";
-import type { Conversation } from "@/shared/types/chat"
-import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
-import { Separator } from "@/shared/ui/separator";
+import { useSocketStore } from "@/app/store/useSocketStore";
 import { UserAvatar } from "@/features/chat/components/UserAvatar";
 import { StatusBadge } from "@/features/chat/components/StatusBadge";
-import { GroupChatAvatar } from "@/features/chat/components/GroupChatAvatar";
-import { useSocketStore } from "@/app/store/useSocketStore";
-import { Button } from "@/shared/ui/button";
-import { MoreHorizontal, Phone, UserMinus, UserPlus, Video } from "lucide-react";
-import { openCallWindow } from "@/shared/lib/callWindow";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
-import { useState } from "react";
 import { AddGroupMemberModal } from "@/features/chat/components/AddGroupMemberModal";
+import { OtherUserProfile } from "@/features/profile/components/OtherUserProfile";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
+import { openCallWindow } from "@/shared/lib/callWindow";
+import type { Conversation } from "@/shared/types/chat";
 
-export const ChatWindowHeader = ({chat, canCall = true}: {chat?: Conversation; canCall?: boolean}) => {
-    const {onlineUsers} = useSocketStore();
-    const {conversations, activeConversationId, leaveGroup} = useChatStore();
-    const {user} = useAuthStore();
-    let otherUser = null;
-    const [openAddMember, setOpenAddMember] = useState(false);
-    const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
+export const ChatWindowHeader = ({ chat, canCall }: { chat: Conversation; canCall: boolean }) => {
+    const onlineUsers = useSocketStore((state) => state.onlineUsers);
+    const user = useAuthStore((state) => state.user);
+    const setActiveConversation = useChatStore((state) => state.setActiveConversation);
+    const leaveGroup = useChatStore((state) => state.leaveGroup);
+    const [addMemberOpen, setAddMemberOpen] = useState(false);
+    const [leaveOpen, setLeaveOpen] = useState(false);
+    const [detailsOpen, setDetailsOpen] = useState(false);
+    const isGroup = chat.type === "group";
+    const contact = isGroup ? undefined : chat.participants.find(({ user: member }) => member._id !== user?._id)?.user;
+    const title = isGroup ? chat.group?.name || "Nhóm chat" : contact?.displayName || "Hội thoại";
+    const online = Boolean(contact && onlineUsers.includes(contact._id));
 
-    const handleOpenCallWindow = (type: "audio" | "video") => {
-        if (!chat?._id || !canCall) {
-            return;
-        }
-
-        const params = new URLSearchParams({
-            conversationId: chat._id,
-            type,
-            direction: "outgoing",
-        });
-
-        openCallWindow(`call?${params.toString()}`);
+    const call = (type: "audio" | "video") => {
+        if (!canCall) return;
+        const params = new URLSearchParams({ conversationId: chat._id, type, direction: "outgoing" });
+        openCallWindow(`call?${params}`);
     };
 
-    chat = chat ?? conversations.find((convo) => convo._id === activeConversationId);
-
-    if (!chat) {
-        return <header className="md:hidden sticky top-0 z-10 flex items-center gap-2 px-4 py-2 w-full">
-            <SidebarTrigger className="-ml-1 text-foreground"/>
-        </header>
-    }
-
-    if(chat.type === "private"){
-        const otherUsers = chat.participants.filter((p) => p.user._id !== user?._id);
-        otherUser = otherUsers.length > 0 ? otherUsers[0] : null;
-        if(!user || !otherUser){
-            return;
-        }
-    }
-
-    // logger.log("otherUser", otherUser);
-
     return (
-        <header className="sticky top-0 z-10 px-4 py-2 flex items-center bg-background">
-            <div className="flex items-center ">
-                <SidebarTrigger className="-ml-1 text-foreground"/>
-                <Separator
-                    orientation="vertical"
-                    className="mr-2 w-px data-[orientation=vertical]:h-4 ml-2"
-                />
-            </div>
-
-            <div className="p-2 w-full flex items-center gap-3">
-                {/* avatar */}
-                <div className="relative">
-                    {
-                        chat.type === "private" ? (
-                            <>
-                                <UserAvatar type={"sidebar" } 
-                                name={otherUser?.user.displayName || "JoyChat"} 
-                                avatarUrl={otherUser?.user.avatarUrl || undefined} 
-                                />
-                                <StatusBadge status={onlineUsers.includes(otherUser?.user._id ?? "") ? "online" : "offline"} />
-                            </>
-                        ) : (
-                            <GroupChatAvatar
-                                participants={chat.participants}
-                                type={"sidebar"}
-                            />
-                        )
-                    }
-                </div>
-                {/* name */}
-                <h2 className="font-semibold text-foreground">
-                    {chat.type === "private" ? otherUser?.user.displayName : chat.group?.name}
-                </h2>
-
-                <div className="ml-auto flex items-center gap-2">
-                    <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label="Call audio"
-                        onClick={() => handleOpenCallWindow("audio")}
-                        disabled={!canCall}
-                    >
-                        <Phone className="size-4" />
-                    </Button>
-                    <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label="Call video"
-                        onClick={() => handleOpenCallWindow("video")}
-                        disabled={!canCall}
-                    >
-                        <Video className="size-4" />
-                    </Button>
-                    {chat.type === "group" && (
-                        <DropdownMenu>
-                            <DropdownMenuTrigger
-                                type="button"
-                                aria-label="Tùy chọn nhóm"
-                                className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted/60 transition-smooth"
-                            >
-                                <MoreHorizontal className="size-4 rotate-90" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-fit min-w-40">
-                                <DropdownMenuItem
-                                    onClick={() => setOpenAddMember(true)}
-                                    className="whitespace-nowrap"
-                                >
-                                    <UserPlus className="size-4 mr-2" />
-                                    Thêm thành viên
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    variant="destructive"
-                                    onClick={() => setConfirmLeaveOpen(true)}
-                                    className="whitespace-nowrap"
-                                >
-                                    <UserMinus className="size-4 mr-2" />
-                                    Rời nhóm
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+        <header className="flex min-h-16 shrink-0 items-center gap-1 border-b border-border bg-background px-2 sm:gap-3 sm:px-5">
+            <Button type="button" variant="ghost" size="icon-lg" className="lg:hidden"
+                onClick={() => setActiveConversation(null)} aria-label="Quay lại danh sách hội thoại">
+                <ArrowLeft />
+            </Button>
+            <button type="button" onClick={() => setDetailsOpen(true)} disabled={!isGroup && !contact}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-ring">
+                <span className="relative hidden shrink-0 sm:block">
+                    {isGroup ? (
+                        <span className="grid size-10 place-items-center rounded-full bg-secondary text-secondary-foreground">
+                            <Users className="size-[18px]" />
+                        </span>
+                    ) : (
+                        <>
+                            <UserAvatar type="sidebar" className="size-10" name={title} avatarUrl={contact?.avatarUrl} />
+                            <StatusBadge status={online ? "online" : "offline"} />
+                        </>
                     )}
-                </div>
-
+                </span>
+                <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold sm:text-base" title={title}>{title}</span>
+                    <span className="block truncate text-xs leading-5 text-muted-foreground">
+                        {isGroup ? `${chat.participants.length} thành viên` : online ? "Đang hoạt động" : "Ngoại tuyến"}
+                    </span>
+                </span>
+            </button>
+            <div className="flex shrink-0 items-center">
+                <Button type="button" size="icon-lg" variant="ghost" aria-label="Gọi thoại" title="Gọi thoại" disabled={!canCall} onClick={() => call("audio")}>
+                    <Phone />
+                </Button>
+                <Button type="button" size="icon-lg" variant="ghost" aria-label="Gọi video" title="Gọi video" disabled={!canCall} onClick={() => call("video")}>
+                    <Video />
+                </Button>
+                {isGroup && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-lg" />} aria-label="Tùy chọn nhóm">
+                            <MoreHorizontal />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setAddMemberOpen(true)}><UserPlus />Thêm thành viên</DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onClick={() => setLeaveOpen(true)}><UserMinus />Rời nhóm</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
             </div>
 
-            {chat.type === "group" && (
+            {isGroup ? (
                 <>
-                    <AddGroupMemberModal
-                        chat={chat}
-                        open={openAddMember}
-                        onOpenChange={setOpenAddMember}
-                    />
-                    <ConfirmDialog
-                        open={confirmLeaveOpen}
-                        onOpenChange={setConfirmLeaveOpen}
-                        title="Rời nhóm"
+                    <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+                        <DialogContent className="max-h-[min(38rem,calc(100dvh-2rem))] overflow-y-auto">
+                            <DialogHeader>
+                                <DialogTitle className="break-words pr-8">{title}</DialogTitle>
+                            </DialogHeader>
+                            <div className="space-y-2">
+                                {chat.participants.map((member) => (
+                                    <div key={member.user._id} className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2">
+                                        <UserAvatar type="chat" name={member.user.displayName} avatarUrl={member.user.avatarUrl} />
+                                        <span className="min-w-0 flex-1 truncate">{member.user.displayName}</span>
+                                        {member.role === "admin" && <span className="text-xs text-muted-foreground">Quản trị viên</span>}
+                                    </div>
+                                ))}
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+                    <AddGroupMemberModal chat={chat} open={addMemberOpen} onOpenChange={setAddMemberOpen} />
+                    <ConfirmDialog open={leaveOpen} onOpenChange={setLeaveOpen} title="Rời nhóm"
                         description="Bạn sẽ không còn xem được tin nhắn của nhóm này nữa."
-                        confirmLabel="Rời nhóm"
-                        destructive
-                        onConfirm={async () => {
-                            if (chat._id) await leaveGroup(chat._id);
-                        }}
-                    />
+                        confirmLabel="Rời nhóm" destructive onConfirm={() => leaveGroup(chat._id)} />
                 </>
-            )}
-
+            ) : <OtherUserProfile user={contact ?? null} open={detailsOpen} setOpen={setDetailsOpen} />}
         </header>
-    )
-}
+    );
+};

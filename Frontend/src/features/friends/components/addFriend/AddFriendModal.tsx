@@ -101,8 +101,7 @@ const FriendSearch = ({ onClose }: { onClose: () => void }) => {
     );
 };
 
-export const AddFriendModal = () => {
-    const [open, onOpenChange] = useState(false);
+export const AddFriendModal = ({ open, onOpenChange }: { open: boolean; onOpenChange: (nextOpen: boolean) => void }) => {
     const { getFriendList, getAllFriendRequest } = useFriendStore();
 
     useEffect(() => {

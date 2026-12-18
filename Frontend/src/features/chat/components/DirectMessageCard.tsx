@@ -6,7 +6,6 @@ import { useChatStore } from "@/features/chat/store/useChatStore";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/features/chat/components/UserAvatar";
 import { StatusBadge } from "@/features/chat/components/StatusBadge";
-import { UnreadCountBadge } from "@/features/chat/components/UnreadCountBadge";
 import { useSocketStore } from "@/app/store/useSocketStore";
 import { toast } from "sonner";
 import { useState } from "react";
@@ -29,7 +28,7 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
 
 
     const unreadCount = convo.unreadCount[user._id];
-    const lastMessage = convo.lastMessage?.content ?? ""; 
+    const lastMessage = convo.lastMessage?.content || (convo.lastMessage ? "Tệp đính kèm" : "Chưa có tin nhắn");
 
     const handleSelectConversation = async(id: string) => {
         setActiveConversation(id);
@@ -58,13 +57,12 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         unreadCount={unreadCount}
         leftSection={
             <>
-               <UserAvatar type="sidebar" name={otherUser.user.displayName ?? ""} avatarUrl={otherUser.user.avatarUrl ?? undefined} />
+               <UserAvatar type="sidebar" className="size-10 text-sm" name={otherUser.user.displayName ?? ""} avatarUrl={otherUser.user.avatarUrl ?? undefined} />
                <StatusBadge status={onlineUsers.includes(otherUser?.user._id ?? "") ? "online" : "offline"} />
-               {unreadCount > 0 && <UnreadCountBadge unreadCount={unreadCount} />}
             </>
         }
         subtitle={
-            <p className={cn("text-sm truncate", unreadCount > 0 ? "font-medium text-foreground" : "text-muted-foreground")}>{lastMessage}</p>
+            <span className={cn(unreadCount > 0 && "font-medium text-foreground")}>{lastMessage}</span>
         }
         onDelete={() => setConfirmOpen(true)}
     />

@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 import type { User } from "@/shared/types/user";
-import { Card, CardContent } from "@/shared/ui/card";
-import { Badge } from "@/shared/ui/badge";
 import { cn } from "@/shared/lib/utils";
 import { UserAvatar } from "@/features/chat/components/UserAvatar";
 
@@ -14,31 +12,23 @@ interface ProfileHeaderProps {
 }
 
 export const ProfileHeader = ({ user, isOnline, bio, actions, avatarActions }: ProfileHeaderProps) => (
-    <Card className="overflow-hidden p-0 h-40 bg-linear-to-r from-indigo-500 via-purple-500 to-pink-500">
-        <CardContent className="mt-10 pb-8 flex flex-col sm:flex-row items-center sm:items-end gap-6">
-            <div className="relative">
-                <UserAvatar
-                    type="profile"
-                    name={user.displayName}
-                    avatarUrl={user.avatarUrl}
-                    className="ring-4 ring-white shadow-lg"
-                />
+    <div className="space-y-4 rounded-xl border border-border bg-muted/45 p-3 sm:p-4">
+        <div className="flex items-start gap-3.5">
+            <div className="relative shrink-0">
+                <UserAvatar type="profile" name={user.displayName} avatarUrl={user.avatarUrl}
+                    className="size-14 text-xl sm:size-16 sm:text-2xl" />
                 {avatarActions}
             </div>
-            <div className="text-center sm:text-left flex-1">
-                <h1 className="text-2xl font-semibold tracking-tight text-white">
-                    {user.displayName}
-                </h1>
-                {bio && (
-                    <p className="text-white/70 text-sm mt-2 max-w-lg line-clamp-2">{bio}</p>
-                )}
+            <div className="min-w-0 space-y-1">
+                <h3 className="break-words text-base font-semibold leading-6">{user.displayName}</h3>
+                <p className="truncate text-xs text-muted-foreground">@{user.username}</p>
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span aria-hidden="true" className={cn("size-2 rounded-full", isOnline ? "bg-status-online" : "bg-status-offline")} />
+                    {isOnline ? "Đang hoạt động" : "Ngoại tuyến"}
+                </span>
             </div>
-            {actions ?? (
-                <Badge className={cn("flex items-center gap-1 capitalize", isOnline ? "text-green-700 bg-green-100" : "bg-slate-100 text-slate-700")}>
-                    <div className={cn("size-2 rounded-full mt-0.5", isOnline ? "bg-green-500 animate-pulse" : "bg-slate-500")} />
-                    {isOnline ? "Online" : "Offline"}
-                </Badge>
-            )}
-        </CardContent>
-    </Card>
+        </div>
+        {bio && <p className="wrap-anywhere text-sm leading-relaxed text-muted-foreground">{bio}</p>}
+        {actions}
+    </div>
 );

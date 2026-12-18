@@ -12,52 +12,30 @@ interface ProfileDialogProps {
 }
 
 export const ProfileDialog = ({ open, setOpen }: ProfileDialogProps) => {
-    const {user} = useAuthStore();
-    
+    const user = useAuthStore((state) => state.user);
+
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="overflow-y-auto max-h-[95vh] w-162.5 max-w-162.5 sm:max-w-162.5 p-0 bg-transparent border-0 shadow-2xl">
-                <div className="bg-gradient-glass">
-                    <div className="max-w-4xl mx-auto p-4">
-                        {/* heading */}
-                        <DialogHeader className="mb-6">
-                            <DialogTitle className="text-2xl font-bold text-foreground">
-                                Hồ sơ & Tùy chỉnh
-                            </DialogTitle>
-                        </DialogHeader>
-                        <ProfileCard user={user} />
-                        {/* tabs */}
-                        <Tabs
-                        defaultValue="personal"
-                        className="my-4 flex flex-col overflow-hidden"
-                        >
-                        <TabsList className="grid w-full grid-cols-2 glass-light">
-                            <TabsTrigger
-                            value="personal"
-                            className="data-[state=active]:glass-strong"
-                            >
-                            Tài Khoản
-                            </TabsTrigger>
-                            <TabsTrigger
-                            value="preferences"
-                            className="data-[state=active]:glass-strong"
-                            >
-                            Cấu Hình
-                            </TabsTrigger>
+            <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+                <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-6">
+                    <DialogTitle className="text-lg font-semibold leading-6">Tài khoản</DialogTitle>
+                </DialogHeader>
+                <div className="beautiful-scrollbar min-h-0 overflow-y-auto px-4 pt-4 sm:px-6">
+                    <ProfileCard user={user} />
+                    <Tabs defaultValue="personal" className="mt-4 flex-col gap-4">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="personal">Hồ sơ</TabsTrigger>
+                            <TabsTrigger value="preferences">Giao diện</TabsTrigger>
                         </TabsList>
-
                         <TabsContent value="personal">
-                            <PersonalInfoForm key={user?._id ?? "new"} userInfo={user} />
+                            <PersonalInfoForm key={user?._id ?? "profile"} userInfo={user} />
                         </TabsContent>
-
-                        <TabsContent value="preferences">
+                        <TabsContent value="preferences" className="pb-4">
                             <PreferencesForm />
                         </TabsContent>
-
-                        </Tabs>
-                    </div>
+                    </Tabs>
                 </div>
             </DialogContent>
         </Dialog>
-    )
-}
+    );
+};

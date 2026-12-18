@@ -55,12 +55,15 @@ export const signUp = asyncHandler(async (req, res) => {
         throw AppError.badRequest("Mật khẩu phải có ít nhất 6 ký tự");
     }
 
-    const existingUser = await User.findOne({
+    const existingUsers = await User.find({
         $or: [{ username: normalizedUsername }, { email: normalizedEmail }],
-    }).select("_id");
+    }).select("username email");
 
-    if (existingUser) {
-        throw AppError.conflict("Username hoặc email đã tồn tại");
+    const fields = [];
+    if (existingUsers.some((user) => user.username === normalizedUsername)) fields.push("username");
+    if (existingUsers.some((user) => user.email === normalizedEmail)) fields.push("email");
+    if (fields.length) {
+        throw new AppError("Tên đăng nhập hoặc email đã được sử dụng", 409, "SIGNUP_CONFLICT", { fields });
     }
 
     try {
@@ -72,7 +75,8 @@ export const signUp = asyncHandler(async (req, res) => {
         });
     } catch (error) {
         if (error?.code === 11000) {
-            throw AppError.conflict("Username hoặc email đã tồn tại");
+            const fields = ["username", "email"].filter((field) => Object.hasOwn(error.keyPattern ?? {}, field));
+            throw new AppError("Tên đăng nhập hoặc email đã được sử dụng", 409, "SIGNUP_CONFLICT", { fields });
         }
         throw error;
     }

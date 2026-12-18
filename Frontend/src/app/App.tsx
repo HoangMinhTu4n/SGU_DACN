@@ -1,3 +1,4 @@
+import { NotFoundPage } from '@/app/components/NotFoundPage'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { lazy } from 'react'
 import { Toaster } from 'sonner'
@@ -57,6 +58,7 @@ function App() {
             <Route path="/" element={<ChatPage />} />
             <Route path="/call" element={<CallWindowPage />} />
           </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </>

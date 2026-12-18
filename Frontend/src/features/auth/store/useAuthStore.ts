@@ -48,10 +48,10 @@ export const useAuthStore = create<AuthState>()(
             set({ loading: true });
             // gọi api để đăng ký
             await authService.signUp(username, password, email, firstName, lastName);
-            toast.success("Đăng ký thành công! Bạn sẽ được chuyển sang trang đăng nhập.");
+            toast.success("Tài khoản đã được tạo. Bạn có thể đăng nhập.");
         } catch (error) {
             logger.error("Đăng ký thất bại", error);
-            toast.error("Đăng ký thất bại. Vui lòng thử lại.");
+            throw error;
             
         } finally {
             set({ loading: false });
@@ -72,7 +72,6 @@ export const useAuthStore = create<AuthState>()(
             void useChatStore.getState().fetchConversations(); // lấy danh sách cuộc trò chuyện sau khi đăng nhập thành công
             void useFriendStore.getState().getAllFriendRequest(); // lấy danh sách yêu cầu kết bạn sau khi đăng nhập thành công
 
-            toast.success("Chào mừng bạn quay lại với JoyChat!");
         } catch (error) {
             logger.error("Đăng nhập thất bại", error);
             toast.error("Đăng nhập thất bại. Vui lòng kiểm tra tên đăng nhập và mật khẩu.");
