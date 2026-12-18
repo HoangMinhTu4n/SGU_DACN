@@ -32,6 +32,7 @@ export const defaultStatusText: Record<Call["status"], string> = {
 export const useCallSession = () => {
     const [searchParams] = useSearchParams();
     const [call, setCall] = useState<Call | null>(null);
+    const [connectionState, setConnectionState] = useState<RTCPeerConnectionState>("new");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -187,6 +188,7 @@ export const useCallSession = () => {
             iceServers: getIceServers(),
         });
 
+        pc.onconnectionstatechange = () => setConnectionState(pc.connectionState);
         pc.ontrack = (event) => {
             const streamFromEvent = event.streams[0];
             let stream = streamFromEvent ?? remoteStreamRef.current;
@@ -554,7 +556,7 @@ export const useCallSession = () => {
     };
 
     return {
-        type, direction, call, loading, error, infoMessage,
+        type, direction, call, loading, error, infoMessage, connectionState,
         isMicOn, isCameraOn, isLocalSpeaking, isRemoteSpeaking,
         localVideoRef, remoteVideoRef, remoteAudioRef,
         user, localAvatar, isCallOwner, remoteParticipant, title,
