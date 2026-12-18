@@ -1,154 +1,136 @@
-import { logger } from "@/shared/lib/logger";
+import { lazy, Suspense, useRef, type ChangeEvent, type FormEvent } from "react";
+import { FileText, LoaderCircle, Paperclip, Send, X } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
-import type { Conversation } from "@/shared/types/chat";
-import { lazy, Suspense, useRef, useState } from "react";
-import { Button } from "@/shared/ui/button";
-import { Paperclip, Send } from "lucide-react";
-import { Input } from "@/shared/ui/input";
-// emoji-mart khá nặng: chỉ tải khi người dùng mở picker.
-const EmojiPicker = lazy(() =>
-    import("@/features/chat/components/EmojiPicker").then((m) => ({ default: m.EmojiPicker })),
-);
 import { useChatStore } from "@/features/chat/store/useChatStore";
-import { toast } from "sonner";
+import type { Conversation } from "@/shared/types/chat";
 import { ALLOWED_FILE_TYPES, FILE_ACCEPT, MAX_FILE_SIZE } from "@/shared/lib/constants";
+import { Button } from "@/shared/ui/button";
+import { Textarea } from "@/shared/ui/textarea";
 
-export const MessageInput = ({selectedConvo, canMessage = true}: {selectedConvo: Conversation; canMessage?: boolean}) => {
-    const {user} = useAuthStore();
-    const {sendPrivateMessage, sendGroupMessage, sendPrivateFile, sendGroupFile} = useChatStore();
-    const [value, setValue] = useState("");
-    const fileInputRef = useRef<HTMLInputElement>(null);
+const EmojiPicker = lazy(() => import("@/features/chat/components/EmojiPicker").then((module) => ({ default: module.EmojiPicker })));
 
-    if(!user){
-        return;
-    }
+export interface MessageDraft {
+    text: string;
+    file: File | null;
+    pending: boolean;
+    error: string;
+}
 
-    const sendMessage = async () => {
-        if(!value.trim()){
-            return;
-        }
+interface MessageInputProps {
+    selectedConvo: Conversation;
+    canMessage: boolean;
+    draft: MessageDraft;
+    updateDraft: (update: (previous: MessageDraft) => MessageDraft) => void;
+}
 
-        const currValue = value;
-        setValue("");
+export const MessageInput = ({ selectedConvo, canMessage, draft, updateDraft }: MessageInputProps) => {
+    const user = useAuthStore((state) => state.user);
+    const { sendPrivateMessage, sendGroupMessage, sendPrivateFile, sendGroupFile } = useChatStore();
+    const fileInput = useRef<HTMLInputElement>(null);
+    const { text, file, pending, error } = draft;
+    const id = selectedConvo._id;
+    const recipient = selectedConvo.participants.find((member) => member.user._id !== user?._id)?.user;
+    const isPrivate = selectedConvo.type === "private";
 
+    const send = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!canMessage || pending || (!text.trim() && !file)) return;
+        if (isPrivate && !recipient) return;
+
+        updateDraft((previous) => ({ ...previous, pending: true, error: "" }));
         try {
-            if(selectedConvo.type === "private"){
-                const participants = selectedConvo.participants;
-                const otherUser =  participants.filter((p) => p.user._id !== user._id)[0];
-                await sendPrivateMessage(otherUser.user._id, currValue);
+            if (file) {
+                if (isPrivate && recipient) await sendPrivateFile(recipient._id, file, id, text);
+                else await sendGroupFile(id, file, text);
             } else {
-                await sendGroupMessage(selectedConvo._id, currValue);
-            }
-        } catch (error) {
-            logger.error("Gửi tin nhắn thất bại", error);
-            toast.error("Gửi tin nhắn thất bại. Vui lòng thử lại.");
-        }
-    }
-
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        if(e.key === "Enter"){
-            e.preventDefault();
-            void sendMessage();
-        }
-    };
-
-    const handlePickFile = () => {
-        fileInputRef.current?.click();
-    };
-
-    const handleSendFile = async (file?: File) => {
-        if(!file){
-            return;
-        }
-
-        if(file.size > MAX_FILE_SIZE){
-            toast.error("File vượt quá 25MB. Vui lòng chọn file nhỏ hơn.");
-            return;
-        }
-
-        if(!ALLOWED_FILE_TYPES.has(file.type)){
-            toast.error("Chỉ hỗ trợ ảnh, video, PDF, DOC, DOCX.");
-            return;
-        }
-
-        try {
-            if(selectedConvo.type === "private"){
-                const participants = selectedConvo.participants;
-                const otherUser = participants.find((p) => p.user._id !== user._id);
-
-                if(!otherUser?.user._id){
-                    toast.error("Không tìm thấy người nhận.");
-                    return;
-                }
-
-                await sendPrivateFile(otherUser.user._id, file, selectedConvo._id, value);
-            } else {
-                await sendGroupFile(selectedConvo._id, file, value);
+                const message = isPrivate && recipient
+                    ? await sendPrivateMessage(recipient._id, text, undefined, id)
+                    : await sendGroupMessage(id, text);
+                if (!message) throw new Error("Không nhận được xác nhận gửi.");
             }
 
-            setValue("");
-            toast.success("Đã gửi file");
-        } catch (error) {
-            logger.error("Gửi file thất bại", error);
-            toast.error("Gửi file thất bại. Vui lòng thử lại.");
-        } finally {
-            if(fileInputRef.current){
-                fileInputRef.current.value = "";
-            }
+            updateDraft((previous) => ({
+                ...previous,
+                text: previous.text === text ? "" : previous.text,
+                file: previous.file === file ? null : previous.file,
+                pending: false,
+            }));
+        } catch {
+            updateDraft((previous) => ({
+                ...previous,
+                pending: false,
+                error: file ? "Không gửi được tệp. Hãy thử lại." : "Không gửi được tin nhắn. Hãy thử lại.",
+            }));
         }
     };
 
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        await handleSendFile(file);
+    const pickFile = (event: ChangeEvent<HTMLInputElement>) => {
+        const attachment = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (!attachment) return;
+
+        if (attachment.size > MAX_FILE_SIZE || !ALLOWED_FILE_TYPES.has(attachment.type)) {
+            const message = attachment.size > MAX_FILE_SIZE ? "Tệp vượt quá 25 MB." : "Chỉ hỗ trợ ảnh, video, PDF, DOC và DOCX.";
+            updateDraft((previous) => ({ ...previous, error: message }));
+            return;
+        }
+        updateDraft((previous) => ({ ...previous, file: attachment, error: "" }));
     };
 
-
+    if (!user) return null;
 
     if (!canMessage) {
         return (
-            <div className="flex items-center justify-center p-3 min-h-14 bg-gradient-chat text-white text-sm font-semibold">
-                Không thể nhắn tin cho người không phải bạn bè
+            <div className="border-t border-border bg-background px-4 py-4 text-center text-sm text-muted-foreground">
+                Bạn chưa thể nhắn tin trong hội thoại này.
             </div>
         );
     }
 
     return (
-        <div className="flex items-center gap-2 p-3 min-h-14 bg-background">
-            <Button type="button" variant="ghost" size="icon" className="hover:bg-primary/10 transition-smooth" onClick={handlePickFile}>
-                <Paperclip className="size-4" />
-            </Button>
-            <input
-                ref={fileInputRef}
-                type="file"
-                className="hidden"
-                accept={FILE_ACCEPT}
-                onChange={(e) => void handleFileChange(e)}
-            />
-
-            <div className="flex-1 relative">
-                <Input value={value}
-                       onKeyDown={handleKeyDown}
-                       onChange={(e) => setValue(e.target.value)}
-                       placeholder="Soạn tin nhắn..."
-                       className="pr-20 h-9 bg-white border-border/50 focus:border-primary/50 transition-smooth resize-none"
-                >
-                </Input>
-                <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
-                    <Button asChild variant="ghost" size="icon" className="size-8 hover:bg-primary/10 transition-smooth" >
-                        <div>
-                            <Suspense fallback={null}>
-                                <EmojiPicker onChange={(emoji: string) => setValue(`${value}${emoji}`)} />
-                            </Suspense>
-                        </div>
+        <form onSubmit={(event) => void send(event)}
+            className="shrink-0 border-t border-border bg-background px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5">
+            {file && (
+                <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
+                    <FileText className="size-4 shrink-0 text-primary" />
+                    <span className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</span>
+                    <Button type="button" variant="ghost" size="icon-sm" disabled={pending} aria-label="Bỏ tệp đính kèm"
+                        onClick={() => updateDraft((previous) => ({ ...previous, file: null, error: "" }))}>
+                        <X />
                     </Button>
                 </div>
+            )}
+            {error && <p role="alert" className="mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+            <div className="flex items-end gap-1 sm:gap-2">
+                <input ref={fileInput} type="file" hidden accept={FILE_ACCEPT} onChange={pickFile} />
+                <Button type="button" variant="ghost" size="icon-lg" aria-label="Đính kèm tệp" title="Đính kèm tệp"
+                    disabled={pending} onClick={() => fileInput.current?.click()}>
+                    <Paperclip />
+                </Button>
+                <div className="relative min-w-0 flex-1">
+                    <Textarea rows={1} value={text} aria-label="Soạn tin nhắn" placeholder="Soạn tin nhắn..."
+                        className="block max-h-32 min-h-10 resize-none rounded-xl bg-muted/55 py-2.5 pr-10 leading-5"
+                        onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            updateDraft((previous) => ({ ...previous, text: value, error: "" }));
+                        }}
+                        onKeyDown={(event) => {
+                            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                            event.preventDefault();
+                            event.currentTarget.form?.requestSubmit();
+                        }}
+                    />
+                    <div className="absolute right-0.5 bottom-0.5">
+                        <Suspense fallback={null}>
+                            <EmojiPicker onChange={(emoji) => updateDraft((previous) => ({ ...previous, text: previous.text + emoji }))} />
+                        </Suspense>
+                    </div>
+                </div>
+                <Button type="submit" size="icon-lg" className="rounded-xl" aria-label={pending ? "Đang gửi tin nhắn" : "Gửi tin nhắn"}
+                    title="Gửi tin nhắn" disabled={pending || (!text.trim() && !file)}>
+                    {pending ? <LoaderCircle className="animate-spin" /> : <Send />}
+                </Button>
             </div>
-
-            <Button className="bg-gradient-chat hover:shadow-glow transition-smooth hover:scale-105" 
-            disabled={!value.trim()} onClick={() => void sendMessage()}>
-                <Send className="size-4 text-white"/>
-            </Button>
-        </div>
-    )
-}
+        </form>
+    );
+};
