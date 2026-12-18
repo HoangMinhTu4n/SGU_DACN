@@ -183,11 +183,11 @@ export const useChatStore = create<ChatState>()(
                     logger.error("Gửi tin nhắn nhóm thất bại", error);
                 }
             },
-            sendPrivateFile: async (receiverId, file, conversationId, content) => {
+            sendPrivateFile: async (receiverId, file, conversationId, content, onProgress) => {
                 try {
                     const {activeConversationId} = get();
                     const targetConversationId = conversationId ?? activeConversationId ?? undefined;
-                    await chatService.sendPrivateFile(receiverId, file, targetConversationId, content);
+                    await chatService.sendPrivateFile(receiverId, file, targetConversationId, content, onProgress);
                     set((state)=>(
                         {
                             conversations: state.conversations.map((c) => c._id === targetConversationId ? {...c, seenby: []} : c),
@@ -198,9 +198,9 @@ export const useChatStore = create<ChatState>()(
                     throw error;
                 }
             },
-            sendGroupFile: async (conversationId, file, content) => {
+            sendGroupFile: async (conversationId, file, content, onProgress) => {
                 try {
-                    await chatService.sendGroupFile(conversationId, file, content);
+                    await chatService.sendGroupFile(conversationId, file, content, onProgress);
                     set((state)=>(
                         {
                             conversations: state.conversations.map((c) => c._id === conversationId ? {...c, seenby: []} : c),

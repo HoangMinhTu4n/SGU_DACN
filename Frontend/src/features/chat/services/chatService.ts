@@ -1,3 +1,4 @@
+import type { AxiosProgressEvent } from "axios";
 import { api } from "@/shared/lib/axios";
 import type {
     Conversation,
@@ -25,6 +26,13 @@ interface CreateConversationResponse {
 }
 
 const pageLimit = 50;
+
+export type UploadProgress = (percent: number | null) => void;
+const uploadConfig = (onProgress?: UploadProgress) => ({
+    onUploadProgress: (event: AxiosProgressEvent) => {
+        onProgress?.(event.total ? Math.min(100, Math.round(event.loaded * 100 / event.total)) : null);
+    },
+});
 
 export const chatService = {
     async fetchConversations(args: FetchConversationsArgs = {}): Promise<ConversationPageResponse> {
@@ -80,24 +88,24 @@ export const chatService = {
         return res.data.message;
     },
 
-    async sendPrivateFile(receiverId: string, file: File, conversationId?: string, content?: string): Promise<Message> {
+    async sendPrivateFile(receiverId: string, file: File, conversationId?: string, content?: string, onProgress?: UploadProgress): Promise<Message> {
         const formData = new FormData();
         formData.append("receiverId", receiverId);
         formData.append("file", file);
         if (conversationId) formData.append("conversationId", conversationId);
         if (content && content.trim()) formData.append("content", content.trim());
 
-        const res = await api.post<MessageResponse>("/messages/private", formData);
+        const res = await api.post<MessageResponse>("/messages/private", formData, uploadConfig(onProgress));
         return res.data.message;
     },
 
-    async sendGroupFile(conversationId: string, file: File, content?: string): Promise<Message> {
+    async sendGroupFile(conversationId: string, file: File, content?: string, onProgress?: UploadProgress): Promise<Message> {
         const formData = new FormData();
         formData.append("conversationId", conversationId);
         formData.append("file", file);
         if (content && content.trim()) formData.append("content", content.trim());
 
-        const res = await api.post<MessageResponse>("/messages/group", formData);
+        const res = await api.post<MessageResponse>("/messages/group", formData, uploadConfig(onProgress));
         return res.data.message;
     },
 

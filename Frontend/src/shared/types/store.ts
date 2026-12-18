@@ -63,8 +63,8 @@ export interface ChatState {
     fetchMessages: (conversationId?: string) => Promise<void>;
     sendPrivateMessage: (receiverId: string, content: string, type?: string, conversationId?: string) => Promise<Message | undefined>;
     sendGroupMessage: (conversationId: string, content: string, type?: string) => Promise<Message | undefined>; 
-    sendPrivateFile: (receiverId: string, file: File, conversationId?: string, content?: string) => Promise<void>;
-    sendGroupFile: (conversationId: string, file: File, content?: string) => Promise<void>;
+    sendPrivateFile: (receiverId: string, file: File, conversationId?: string, content?: string, onProgress?: (percent: number | null) => void) => Promise<void>;
+    sendGroupFile: (conversationId: string, file: File, content?: string, onProgress?: (percent: number | null) => void) => Promise<void>;
     // thêm tin nhắn vào store 
     addMessage: (message: Message) => Promise<void>;
     recallMessage: (messageId: string, conversationId: string) => Promise<void>;
