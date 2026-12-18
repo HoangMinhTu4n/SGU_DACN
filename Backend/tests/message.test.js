@@ -1,11 +1,29 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
+import { emitNewMessage } from "../src/utils/messageHelper.js";
 import Conversation from "../src/models/Conversation.js";
 import Message from "../src/models/Message.js";
 import ConversationMember from "../src/models/ConversationMember.js";
 import { api, bearer, makeFriends, makePrivateConversation, makeUser } from "./helpers.js";
 
 describe("message", () => {
+    it("sự kiện tin cuộc gọi có đủ thành viên để mở lại chat và không lộ unread map", async () => {
+        const a = await makeUser("payloada");
+        const b = await makeUser("payloadb");
+        const conversation = await makePrivateConversation(a, b);
+        conversation.unreadCount.set(a._id.toString(), 7);
+        conversation.unreadCount.set(b._id.toString(), 9);
+        const emit = vi.fn();
+        await emitNewMessage({ to: () => ({ emit }) }, conversation,
+            { content: "Cuộc gọi video đã kết thúc" }, [b._id]);
+        const payload = emit.mock.calls[0][1];
+        expect(payload.conversation.type).toBe("private");
+        expect(payload.conversation.participants).toHaveLength(2);
+        expect(payload.conversation.participants.every((p) => p.user.displayName)).toBe(true);
+        expect(payload.conversation.unreadCount).toBeUndefined();
+        expect(Object.keys(payload.unreadCount)).toEqual([b._id.toString()]);
+    });
+
     it("chặn IDOR: không gửi tin vào conversation của người khác", async () => {
         const a = await makeUser("attacker");
         const b = await makeUser("friend");
