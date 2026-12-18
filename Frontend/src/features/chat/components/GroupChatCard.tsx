@@ -3,8 +3,7 @@ import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { useChatStore } from "@/features/chat/store/useChatStore";
 import type { Conversation } from "@/shared/types/chat"
 import { ChatCard } from "@/features/chat/components/ChatCard";
-import { UnreadCountBadge } from "@/features/chat/components/UnreadCountBadge";
-import { GroupChatAvatar } from "@/features/chat/components/GroupChatAvatar";
+import { Users } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
 import { ConfirmDialog } from "@/shared/components/ConfirmDialog";
@@ -48,13 +47,12 @@ export const GroupChatCard = ( { convo }: { convo: Conversation }) => {
             onSelect={(id) => void handleSelectConversation(id)}
             unreadCount={unreadCount}
             leftSection={
-                <>
-                    {unreadCount > 0 && <UnreadCountBadge unreadCount={unreadCount} />}
-                    <GroupChatAvatar participants={convo.participants} type="chat"/>
-                </>
+                <span className="grid size-10 place-items-center rounded-full bg-secondary text-secondary-foreground">
+                    <Users className="size-[18px]" />
+                </span>
             }
             subtitle={
-                <p className="text-sm truncate text-muted-foreground">{convo.participants.length} thành viên</p> 
+                convo.lastMessage?.content || (convo.lastMessage ? "Tệp đính kèm" : `${convo.participants.length} thành viên`)
             }
             onDelete={() => setConfirmOpen(true)}
         

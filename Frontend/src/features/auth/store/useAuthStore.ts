@@ -72,7 +72,6 @@ export const useAuthStore = create<AuthState>()(
             void useChatStore.getState().fetchConversations(); // lấy danh sách cuộc trò chuyện sau khi đăng nhập thành công
             void useFriendStore.getState().getAllFriendRequest(); // lấy danh sách yêu cầu kết bạn sau khi đăng nhập thành công
 
-            toast.success("Chào mừng bạn quay lại với JoyChat!");
         } catch (error) {
             logger.error("Đăng nhập thất bại", error);
             toast.error("Đăng nhập thất bại. Vui lòng kiểm tra tên đăng nhập và mật khẩu.");

@@ -1,6 +1,7 @@
 import { logger } from "@/shared/lib/logger";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
 import { UserPlus } from "lucide-react";
 import type { User } from "@/shared/types/user";
 import { useFriendStore } from "@/features/friends/store/useFriendStore";
@@ -14,7 +15,7 @@ export interface IFormValues{
     message: string;
 }
 
-export const AddFriendModal = () => {
+export const AddFriendModal = ({ labeled = false }: { labeled?: boolean }) => {
     const [isFound, setIsFound] = useState<boolean | null>(null);
     const [searchUser, setSearchUser] = useState<User>();
     const [searchedUsername, setSearchedUsername] = useState("");
@@ -78,12 +79,10 @@ export const AddFriendModal = () => {
 
     return (
         <Dialog>
-            <DialogTrigger nativeButton={false} render={
-                <div className="flex justify-center items-center size-5 rounded-full hover:bg-siderbar-accent cursor-pointer z-10">
-                    <UserPlus className="size-4"/>
-                    <span className="sr-only">Thêm bạn bè</span>
-                </div>
-            } >
+            <DialogTrigger render={<Button type="button" variant={labeled ? "default" : "ghost"} size={labeled ? "default" : "icon-lg"} className={labeled ? "mt-3" : undefined} />}
+                aria-label={labeled ? "Tìm bạn" : "Thêm bạn bè"} title="Thêm bạn bè">
+                <UserPlus />
+                {labeled && "Tìm bạn"}
             </DialogTrigger>
             <DialogContent className="sm:max-w-106.5 border-none">
                 <DialogHeader>

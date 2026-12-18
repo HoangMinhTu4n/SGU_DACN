@@ -69,16 +69,12 @@ export const NewGroupChatModal = () => {
     
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger nativeButton={false}  render={
-                <div 
-                    onClick={() => void handleGetFriends()} 
-                    className="flex z-10 justify-center items-center size-5 rounded-full hover:bg-sidebar-accent transition cursor-pointer"
-                >
-                    <Users className="size-4" />
-                    <span className="sr-only">Tạo nhóm mới</span>
-                </div>
-            }>
+        <Dialog open={open} onOpenChange={(nextOpen) => {
+            setOpen(nextOpen);
+            if (nextOpen) void handleGetFriends();
+        }}>
+            <DialogTrigger render={<Button type="button" variant="ghost" size="icon-lg" />} aria-label="Tạo nhóm mới" title="Tạo nhóm mới">
+                <Users />
             </DialogTrigger>
 
             <DialogContent className="sm:max-w-106.25 border-none">
@@ -130,7 +126,7 @@ export const NewGroupChatModal = () => {
                     </div>
 
                     <DialogFooter className="border-none">
-                        <Button type="submit" disabled={loading} className="flex-1 bg-gradient-chat text-white hover:opacity-90 transition-smooth cursor-pointer">
+                        <Button type="submit" disabled={loading} className="flex-1">
                             {loading ? <span>"Đang tạo..."</span> : (
                                 <>
                                     <UserPlus className="size-4 mr-2"/>Tạo nhóm

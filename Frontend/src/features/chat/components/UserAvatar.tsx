@@ -10,18 +10,18 @@ interface IUserAvatarProps {
 }
 
 export const UserAvatar = ({ type, name, avatarUrl, className }: IUserAvatarProps) => {
-    const bgColor = !avatarUrl ? "bg-blue-500" : "";
     if(!name){
         name = "JoyChat";
     }
     return (
-        <Avatar className={cn(className ?? "" ,
+        <Avatar className={cn(
             type === "sidebar" && "size-12 text-base",
             type === "chat" && "size-8 text-sm",
-            type === "profile" && "size-24 text-3xl shadow-md",
+            type === "profile" && "size-24 text-3xl",
+            className,
         )}>
             <AvatarImage src={avatarUrl} alt={name} />
-            <AvatarFallback className={`${bgColor} text-white font-semibold`}>
+            <AvatarFallback className="bg-secondary font-semibold text-secondary-foreground">
                 {name.charAt(0).toUpperCase()}
             </AvatarFallback>
         </Avatar>
