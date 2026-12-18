@@ -5,15 +5,18 @@ import { ChatWindowSkeleton } from "@/shared/components/skeleton/ChatWindowSkele
 import { SidebarInset } from "@/shared/ui/sidebar";
 import { ChatWindowHeader } from "@/features/chat/components/ChatWindowHeader";
 import { ChatWindowBody } from "@/features/chat/components/ChatWindowBody";
-import { MessageInput } from "@/features/chat/components/MessageInput";
-import { useEffect, useMemo } from "react";
+import { MessageInput, type MessageDraft } from "@/features/chat/components/MessageInput";
+import { useEffect, useMemo, useState } from "react";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { useFriendStore } from "@/features/friends/store/useFriendStore";
+
+const emptyDraft: MessageDraft = { text: "", file: null, pending: false, error: "" };
 
 const ChatWindowLayout = () => {
     const {activeConversationId, conversations, messagesLoading, markAsSeen } = useChatStore();
     const {user} = useAuthStore();
     const {friends, blockedUsers, blockedByUsers, getFriendList, getBlockedList} = useFriendStore();
+    const [drafts, setDrafts] = useState<Record<string, MessageDraft>>({});
 
     const selectedConvo = useMemo(
         () => conversations.find((convo) => convo._id === activeConversationId) ?? null,
@@ -82,7 +85,12 @@ const ChatWindowLayout = () => {
                 <ChatWindowBody />
             </div>
             {/* Footer */}
-            <MessageInput selectedConvo={selectedConvo} canMessage={canMessage} />
+            <MessageInput key={selectedConvo._id} selectedConvo={selectedConvo} canMessage={canMessage}
+                draft={drafts[selectedConvo._id] ?? emptyDraft}
+                updateDraft={(update) => setDrafts((previous) => ({
+                    ...previous,
+                    [selectedConvo._id]: update(previous[selectedConvo._id] ?? emptyDraft),
+                }))} />
             
         </SidebarInset>
     );

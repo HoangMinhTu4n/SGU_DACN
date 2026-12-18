@@ -175,7 +175,7 @@ export const useChatStore = create<ChatState>()(
                 try {
                     const message = await chatService.sendGroupMessage(conversationId, content, type);
                     set((state)=>({
-                        conversations: state.conversations.map((c) => c._id === get().activeConversationId ? {...c, seenby: []} : c),
+                        conversations: state.conversations.map((c) => c._id === conversationId ? {...c, seenby: []} : c),
                     }));
                     return message;
                 } catch (error) {
