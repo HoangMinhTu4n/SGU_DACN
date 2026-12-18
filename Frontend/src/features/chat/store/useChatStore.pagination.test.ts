@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Conversation } from "@/shared/types/chat";
+import type { Conversation, Message } from "@/shared/types/chat";
 
-const { fetchConversationsService } = vi.hoisted(() => {
+const { fetchConversationsService, fetchMessagesService } = vi.hoisted(() => {
     vi.stubGlobal("localStorage", {
         getItem: () => null,
         setItem: () => {},
         removeItem: () => {},
     });
     vi.stubGlobal("sessionStorage", { removeItem: () => {} });
-    return { fetchConversationsService: vi.fn() };
+    return { fetchConversationsService: vi.fn(), fetchMessagesService: vi.fn() };
 });
 
 vi.mock("@/features/chat/services/chatService", () => ({
-    chatService: { fetchConversations: fetchConversationsService },
+    chatService: { fetchConversations: fetchConversationsService, fetchMessages: fetchMessagesService },
 }));
 
 import { useChatStore } from "./useChatStore";
@@ -44,6 +44,19 @@ const validCursor = `${c2.lastMessageAt}|${c2._id}`;
 beforeEach(() => {
     vi.clearAllMocks();
     useChatStore.getState().reset();
+});
+
+it("giữ duy nhất một tin khi hai lượt tải cùng trả về tin đó", async () => {
+    const message: Message = {
+        _id: ID(20), conversationId: c1._id, senderId: ID(21),
+        content: "Tin nhắn đến cùng lúc tải lịch sử", createdAt: c1.lastMessageAt,
+    };
+    fetchMessagesService.mockResolvedValue({ messages: [message], cursor: null });
+
+    const store = useChatStore.getState();
+    await Promise.all([store.fetchMessages(c1._id), store.addMessage({ ...message })]);
+
+    expect(useChatStore.getState().messages[c1._id]?.items.map((item) => item._id)).toEqual([message._id]);
 });
 
 describe("fetchConversations pagination", () => {

@@ -136,7 +136,8 @@ export const useChatStore = create<ChatState>()(
 
                     set((state) => {
                         const prev = state.messages[convoId]?.items ?? [];
-                        const merged = prev.length > 0 ? [...processed, ...prev] : processed; // nếu đã có tin nhắn trước đó thì ghép ngược lại để đúng thứ tự
+                        const existingIds = new Set(prev.map((message) => message._id));
+                        const merged = [...processed.filter((message) => !existingIds.has(message._id)), ...prev];
                         return {
                             messages: {
                                 ...state.messages,
@@ -218,17 +219,12 @@ export const useChatStore = create<ChatState>()(
                     message.isOwn = message.senderId === user?._id;
 
                     const convoId = message.conversationId;
-                    let prevItems = get().messages[convoId]?.items ?? [];
-
-                    if (prevItems.length === 0){
-                        // nếu chưa có tin nhắn nào trong store thì fetch lại toàn bộ để đảm 
-                        // bảo dữ liệu đồng bộ, tránh trường hợp mất tin nhắn do gửi đi nhưng 
-                        // chưa kịp thêm vào store
-                        await fetchMessages(message.conversationId);
-                        prevItems = get().messages[convoId]?.items ?? []; 
+                    if (!get().messages[convoId]?.items.length) {
+                        await fetchMessages(convoId);
                     }
 
                     set((state) => {
+                        const prevItems = state.messages[convoId]?.items ?? [];
                         if(prevItems.some((m) => m._id === message._id)){
                             return state; // đã có tin nhắn này trong store rồi, không thêm nữa
                         }
