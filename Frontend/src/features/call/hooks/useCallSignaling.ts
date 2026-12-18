@@ -64,6 +64,9 @@ export const useCallSignaling = (params: CallSignalingParams) => {
                 socket.emit("call:signal", { roomId: call.roomId, type: "ready" });
                 const localState = syncLocalMediaState(stream);
                 sendMediaState(localState.micOn, localState.cameraOn);
+                // Người nhận có thể gửi ready trước khi người gọi vào room.
+                // Chủ động offer sau khi local media sẵn sàng để không phụ thuộc thứ tự tải hai cửa sổ.
+                await maybeCreateOffer();
             } catch (err) {
                 if (!isActive) return;
                 logger.error("Không thể truy cập thiết bị media", err);
