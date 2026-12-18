@@ -22,6 +22,24 @@ describe("auth", () => {
         }
     });
 
+    it("trả đúng các trường đăng ký bị trùng, kể cả khi thuộc hai tài khoản", async () => {
+        await makeUser("duplicate_name");
+        const emailOwner = await makeUser("email_owner");
+        const payload = {
+            username: " DUPLICATE_NAME ", email: "new-account@test.dev",
+            password: TEST_PASSWORD, firstName: "Linh", lastName: "Nguyễn",
+        };
+        const onlyUsername = await api().post("/api/auth/sign-up").send(payload);
+        expect(onlyUsername.status).toBe(409);
+        expect(onlyUsername.body.details.fields).toEqual(["username"]);
+        const onlyEmail = await api().post("/api/auth/sign-up").send({ ...payload, username: "new_account", email: emailOwner.email });
+        expect(onlyEmail.status).toBe(409);
+        expect(onlyEmail.body.details.fields).toEqual(["email"]);
+        const both = await api().post("/api/auth/sign-up").send({ ...payload, email: emailOwner.email });
+        expect(both.status).toBe(409);
+        expect(both.body).toMatchObject({ code: "SIGNUP_CONFLICT", details: { fields: ["username", "email"] } });
+    });
+
     it("không để enumerate user qua sign-in", async () => {
         await makeUser("victim");
 

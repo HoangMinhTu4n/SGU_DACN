@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/features/auth/components/PasswordInput";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
@@ -19,9 +20,10 @@ type SignInFormValues = z.infer<typeof signInSchema>;
 export function SignInForm({ className, ...props }: React.ComponentProps<"div">) {
   const { signIn } = useAuthStore();
   const navigate = useNavigate();
-  const location = useLocation();
+  const navigationState = useLocation().state as { from?: string; username?: unknown } | null;
   const { register, handleSubmit, formState: { errors, isSubmitting }, } = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
+    defaultValues: { username: typeof navigationState?.username === "string" ? navigationState.username : "" },
   });
 
   const onSubmit = async (data: SignInFormValues) => {
@@ -31,7 +33,7 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
     await signIn(username, password);
     if (!useAuthStore.getState().accessToken) return;
 
-    const from = (location.state as { from?: string } | null)?.from ?? "/";
+    const from = navigationState?.from ?? "/";
     void navigate(from, { replace: true });
   };
 
@@ -70,7 +72,8 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
                 <Input
                   type="text"
                   id="username"
-                  placeholder="abc123"
+                  placeholder="Tên đăng nhập"
+                  autoComplete="username"
                   {...register("username")}
                 />
                 {errors.username && (
@@ -88,11 +91,7 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
                 >
                   Mật khẩu
                 </Label>
-                <Input
-                  type="password"
-                  id="password"
-                  {...register("password")}
-                />
+                <PasswordInput id="password" autoComplete="current-password" {...register("password")} />
                 {errors.password && (
                   <p className="text-destructive text-sm">
                     {errors.password.message}
