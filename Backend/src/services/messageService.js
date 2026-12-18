@@ -53,7 +53,7 @@ export const recallMessage = async ({ messageId, userId }) => {
     // Atomic: chỉ thu hồi khi isRecalled=false → chống double recall concurrent.
     const updatedMessage = await Message.findOneAndUpdate(
         { _id: messageId, isRecalled: false },
-        { $set: { content: RECALLED_CONTENT, isRecalled: true, recalledAt: new Date(), fileUrl: null, fileId: null, mimeType: null, type: "text" } },
+        { $set: { content: RECALLED_CONTENT, isRecalled: true, recalledAt: new Date(), fileUrl: null, fileName: null, fileSize: null, fileId: null, mimeType: null, type: "text" } },
         { returnDocument: "after" },
     );
     if (!updatedMessage) throw AppError.badRequest("Tin nhắn đã được thu hồi trước đó");
