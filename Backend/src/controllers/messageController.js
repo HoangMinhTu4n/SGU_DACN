@@ -59,11 +59,21 @@ const validateMessagePayload = ({ trimmedContent, file, type }) => {
     }
 };
 
+// Multipart headers from browsers contain UTF-8 bytes, parsed as latin1 by Busboy.
+const originalFileName = (file) => {
+    const name = String(file.originalname ?? "");
+    if ([...name].some((char) => char.charCodeAt(0) > 255)) return name;
+    const decoded = Buffer.from(name, "latin1").toString("utf8");
+    return decoded.includes("\uFFFD") ? name : decoded;
+};
+
 const buildMessageData = ({ conversationId, senderId, trimmedContent, file, type, fileData }) => ({
     conversationId,
     senderId,
-    content: trimmedContent || (file ? String(file.originalname ?? "").slice(0, MAX_MESSAGE_CONTENT_LENGTH) || null : null),
+    content: trimmedContent || (file ? originalFileName(file).slice(0, MAX_MESSAGE_CONTENT_LENGTH) || null : null),
     type: fileData?.messageType ?? type ?? "text",
+    fileName: file ? originalFileName(file) : null,
+    fileSize: file ? file.size : null,
     fileUrl: fileData?.fileUrl ?? null,
     fileId: fileData?.fileId ?? null,
     mimeType: fileData?.mimeType ?? null,

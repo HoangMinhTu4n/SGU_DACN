@@ -39,7 +39,8 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
     const isImageAttachment = hasAttachment && message.type === "image";
     const isGenericFileAttachment = hasAttachment && message.type === "file";
     const isVisualAttachment = isImageAttachment || isVideoAttachment;
-    const shouldShowContent = !hasAttachment && Boolean(message.content);
+    const attachmentName = message.fileName || message.content || "Tệp đính kèm";
+    const shouldShowContent = Boolean(message.content) && (!hasAttachment || Boolean(message.fileName && message.content !== message.fileName));
 
     const canRecall = message.isOwn && !isRecalled && !isCallSummary;
 
@@ -121,7 +122,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                             <div className="overflow-hidden rounded-xl border border-border/80 bg-transparent">
                                 <img
                                     src={message.fileUrl}
-                                    alt="Ảnh đính kèm"
+                                    alt={attachmentName}
                                     className="h-auto max-h-80 w-full max-w-[320px] object-cover md:max-w-105"
                                     loading="lazy"
                                 />
@@ -149,10 +150,11 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                                 )}
                             >
                                 <FileText className="size-4" />
-                                <span className="truncate max-w-48">Tệp đính kèm</span>
+                                <span className="truncate max-w-48" title={attachmentName}>{attachmentName}</span>
                             </a>
                         )}
 
+                        {isVisualAttachment && <span className="mt-1 max-w-72 truncate text-xs" title={attachmentName}>{attachmentName}</span>}
                         <div className="flex items-center gap-2">
                         {callIcon}
                         {shouldShowContent && (

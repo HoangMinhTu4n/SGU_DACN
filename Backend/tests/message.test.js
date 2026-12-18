@@ -1,12 +1,36 @@
 import { describe, it, expect, vi } from "vitest";
 
 import { emitNewMessage } from "../src/utils/messageHelper.js";
+import { getCloudinary } from "../src/libs/runtime.js";
+import { PassThrough } from "node:stream";
 import Conversation from "../src/models/Conversation.js";
 import Message from "../src/models/Message.js";
 import ConversationMember from "../src/models/ConversationMember.js";
 import { api, bearer, makeFriends, makePrivateConversation, makeUser } from "./helpers.js";
 
 describe("message", () => {
+    it("lưu tên tệp tiếng Việt, caption và metadata trong lịch sử", async () => {
+        const a = await makeUser("filea");
+        const b = await makeUser("fileb");
+        await makeFriends(a, b);
+        const spy = vi.spyOn(getCloudinary().uploader, "upload_stream").mockImplementation((_options, callback) => {
+            const stream = new PassThrough();
+            stream.resume();
+            stream.on("finish", () => callback(null, { secure_url: "https://example.com/test.pdf", public_id: "test-pdf" }));
+            return stream;
+        });
+        try {
+            const sent = await api().post("/api/messages/private").set("Authorization", bearer(a))
+                .field("receiverId", b._id.toString()).field("content", "Ghi chú")
+                .attach("file", Buffer.from("%PDF-1.4"), { filename: "Báo cáo.pdf", contentType: "application/pdf" });
+            expect(sent.status).toBe(201);
+            expect(sent.body.message).toMatchObject({ fileName: "Báo cáo.pdf", fileSize: 8, content: "Ghi chú" });
+            const history = await api().get(`/api/conversations/${sent.body.message.conversationId}/messages`).set("Authorization", bearer(b));
+            expect(history.status).toBe(200);
+            expect(history.body.messages[0]).toMatchObject({ fileName: "Báo cáo.pdf", fileSize: 8, content: "Ghi chú" });
+        } finally { spy.mockRestore(); }
+    });
+
     it("sự kiện tin cuộc gọi có đủ thành viên để mở lại chat và không lộ unread map", async () => {
         const a = await makeUser("payloada");
         const b = await makeUser("payloadb");

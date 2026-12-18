@@ -19,6 +19,8 @@ const messageArchiveSchema = new mongoose.Schema({
         enum: ["text", "image", "file", "video", "audio"],
         default: "text",
     },
+    fileName: { type: String, default: null },
+    fileSize: { type: Number, default: null },
     fileUrl: { type: String, default: null },
     fileId: { type: String, default: null },
     mimeType: { type: String, default: null },

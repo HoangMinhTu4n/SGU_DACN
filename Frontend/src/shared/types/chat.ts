@@ -67,6 +67,8 @@ export interface Message {
   senderId: string;
   content: string | null;
   type?: "text" | "image" | "file" | "video" | "audio";
+  fileName?: string | null;
+  fileSize?: number | null;
   fileUrl?: string | null;
   mimeType?: string | null;
   isRecalled?: boolean;
