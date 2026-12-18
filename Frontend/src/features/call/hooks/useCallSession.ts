@@ -46,6 +46,8 @@ export const useCallSession = () => {
     const { sendPrivateMessage, sendGroupMessage, conversations } = useChatStore();
     const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
     const localStreamRef = useRef<MediaStream | null>(null);
+    const mediaRequestRef = useRef<Promise<MediaStream> | null>(null);
+    const mediaGenerationRef = useRef(0);
     const remoteStreamRef = useRef<MediaStream | null>(null);
     const localVideoRef = useRef<HTMLVideoElement | null>(null);
     const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -89,7 +91,11 @@ export const useCallSession = () => {
 
     const handleRemoteVideoLoaded = () => handleRemoteVideoLoadedUtil(remoteVideoRef);
 
-    const cleanupMedia = () => cleanupMediaResources(mediaRefs, setIsRemoteVideoAvailable);
+    const cleanupMedia = () => {
+        mediaGenerationRef.current += 1;
+        mediaRequestRef.current = null;
+        cleanupMediaResources(mediaRefs, setIsRemoteVideoAvailable);
+    };
 
     const syncLocalMediaState = (stream: MediaStream | null) =>
         syncLocalMediaStateUtil(stream, setIsMicOn, setIsCameraOn);
@@ -252,11 +258,8 @@ export const useCallSession = () => {
         }
     };
 
-    const attachLocalStream = async () => {
-        if (localStreamRef.current) {
-            return localStreamRef.current;
-        }
-
+    const acquireLocalStream = async () => {
+        const generation = mediaGenerationRef.current;
         let stream: MediaStream | null = null;
 
         if (type === "video") {
@@ -277,6 +280,11 @@ export const useCallSession = () => {
             stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
         }
 
+        // Quyền thiết bị có thể trả về sau khi cuộc gọi đã bị đóng hoặc effect đổi phiên.
+        if (generation !== mediaGenerationRef.current) {
+            stream.getTracks().forEach((track) => track.stop());
+            throw new Error("Cuộc gọi đã đóng trong khi chờ thiết bị.");
+        }
         localStreamRef.current = stream;
         syncLocalMediaState(stream);
 
@@ -290,6 +298,18 @@ export const useCallSession = () => {
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
         return stream;
+    };
+
+    const attachLocalStream = async () => {
+        if (localStreamRef.current) return localStreamRef.current;
+        if (mediaRequestRef.current) return mediaRequestRef.current;
+        const request = acquireLocalStream();
+        mediaRequestRef.current = request;
+        try {
+            return await request;
+        } finally {
+            if (mediaRequestRef.current === request) mediaRequestRef.current = null;
+        }
     };
 
     const ensureTrack = async (kind: "audio" | "video") => {
@@ -373,6 +393,7 @@ export const useCallSession = () => {
 
     useEffect(() => {
         if (call?.status === "ended") {
+            setError(null);
             cleanupMedia();
         }
     // cleanupMedia là wrapper mỏng quanh các ref ổn định: đưa vào deps sẽ dọn media mỗi render.
@@ -404,7 +425,7 @@ export const useCallSession = () => {
     // getRemoteMediaState chỉ đọc state từ render hiện tại; đưa vào deps sẽ
     // làm effect chạy lại mỗi render vì hàm được tạo mới.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [remoteParticipant?.userId?._id, remoteMediaStateMap]);
+    }, [remoteParticipant?.userId?._id, remoteMediaStateMap, isRemoteVideoAvailable]);
 
     useEffect(() => {
         let isMounted = true;
@@ -488,15 +509,18 @@ export const useCallSession = () => {
 
         try {
             if (isCallOwner) {
-                await callService.endCall(call._id);
-                await sendCallSummaryMessage(call);
+                const result = await callService.endCall(call._id);
+                setCall(result.call);
+                await sendCallSummaryMessage(result.call);
             } else {
-                await callService.leaveCall(call._id);
+                const result = await callService.leaveCall(call._id);
+                setCall(result.call);
             }
+            cleanupMedia();
+            window.close();
         } catch (err) {
             logger.error("Không thể rời/kết thúc cuộc gọi", err);
-        } finally {
-            window.close();
+            setError("Không thể kết thúc cuộc gọi. Vui lòng thử lại.");
         }
     };
 
