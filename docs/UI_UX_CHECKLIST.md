@@ -33,8 +33,10 @@
 
 ## Sau khi duyệt UI
 
-- [ ] Tách PR bố cục và điều hướng hội thoại.
-- [ ] Tách PR lưu bản nháp, phản hồi gửi lỗi và ô soạn.
-- [ ] Tách PR hồ sơ responsive và cài đặt giao diện.
-- [ ] Dùng Conventional Commits. Viết nội dung commit, tiêu đề và mô tả PR bằng tiếng Việt.
-- [ ] Mở PR nháp vào `develop`.
+- [x] Tách bố cục và điều hướng hội thoại. [PR #48](https://github.com/HoangMinhTu4n/SGU_DACN/pull/48)
+- [x] Tách bản nháp, phản hồi gửi lỗi và ô soạn. [PR #49](https://github.com/HoangMinhTu4n/SGU_DACN/pull/49)
+- [x] Tách hộp hồ sơ và cài đặt giao diện. [PR #50](https://github.com/HoangMinhTu4n/SGU_DACN/pull/50)
+- [x] Tách xử lý trùng tin khi tải lịch sử. [PR #51](https://github.com/HoangMinhTu4n/SGU_DACN/pull/51)
+- [x] Dùng Conventional Commits. Viết nội dung commit, tiêu đề và mô tả PR bằng tiếng Việt.
+- [x] Kiểm tra TypeScript trên từng nhánh độc lập.
+- [x] Xác minh cả bốn PR đang ở trạng thái nháp và hướng vào `develop`.
