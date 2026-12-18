@@ -5,12 +5,10 @@ import { Button } from "@/shared/ui/button";
 import { toast } from "sonner";
 
 export const SentRequest = () => {
-    const { sentList, cancelSentRequest } = useFriendStore();
+    const { sentList, cancelSentRequest, loading } = useFriendStore();
     if(!sentList || sentList.length === 0) {
         return (
-            <p className="text-sm text-muted-foreground">Không có yêu cầu kết bạn nào đã gửi.
-                Bạn chưa gửi lời mời kết bạn nào.
-            </p>
+            <p className="text-sm text-muted-foreground">Bạn chưa gửi lời mời kết bạn nào.</p>
         );
     }
 
@@ -26,7 +24,7 @@ export const SentRequest = () => {
     return (
         <div className="space-y-3 mt-4">
             {sentList.map((req) => (
-                <FriendRequestItem key={req._id} requestInfo={req} actions={<Button className="no-underline" size="sm" variant="destructiveOutline" onClick={() => void handleFriendAction(req._id)}>Hủy lời mời</Button>} type="sent" />
+                <FriendRequestItem key={req._id} requestInfo={req} actions={<Button className="no-underline" size="sm" variant="outline" disabled={loading} onClick={() => void handleFriendAction(req._id)}>Hủy lời mời</Button>} type="sent" />
             ))}
         </div>
     );

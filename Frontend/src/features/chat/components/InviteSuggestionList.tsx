@@ -21,7 +21,10 @@ export const InviteSuggestionList = ({ filteredFriends, onSelect }: InviteSugges
                     onClick={() => onSelect(friend)}
                 >
                     <UserAvatar type="chat" name={friend.displayName} avatarUrl={friend.avatarUrl} />
-                    <span className="font-medium">{friend.displayName}</span>
+                    <span className="min-w-0">
+                        <span className="block truncate font-medium">{friend.displayName}</span>
+                        <span className="block truncate text-xs text-muted-foreground">@{friend.username}</span>
+                    </span>
                 </button>
             ))}
         </div>

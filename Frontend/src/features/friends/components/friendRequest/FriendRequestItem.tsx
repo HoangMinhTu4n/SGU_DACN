@@ -1,30 +1,26 @@
-import type { FriendRequest } from "@/shared/types/user";
 import type { ReactNode } from "react";
-import { UserAvatar } from "@/features/chat/components/UserAvatar";
+import { FriendPerson } from "@/features/friends/components/FriendPerson";
+import type { FriendRequest } from "@/shared/types/user";
 
-interface RequestItemProps{
+interface RequestItemProps {
     requestInfo: FriendRequest;
     actions: ReactNode;
     type: "sent" | "received";
 }
 
-
 export const FriendRequestItem = ({ requestInfo, actions, type }: RequestItemProps) => {
-    if(!requestInfo) return;
-    const info = type === "sent" ? requestInfo.to : requestInfo.from;
+    const person = type === "sent" ? requestInfo.to : requestInfo.from;
+    if (!person) return null;
 
-    // logger.log(info);
-
-    if(!info) return;
-
-    return <div className="flex items-center justify-between rounded-lg shadow-md border border-primary-foreground p-3">
-        <div className="flex items-center gap-3">
-            <UserAvatar type="sidebar" name={info.displayName} avatarUrl={info.avatarUrl} />
-            <div>
-                <p className="font-medium">{info.displayName}</p>
-                <p className="text-sm text-muted-foreground">@{info.username}</p>
-            </div>
+    return (
+        <div className="space-y-3 rounded-xl border border-border bg-background p-3">
+            <FriendPerson person={person} />
+            {requestInfo.message?.trim() && (
+                <p className="whitespace-pre-wrap wrap-anywhere rounded-lg bg-muted/55 px-3 py-2.5 text-sm leading-relaxed">
+                    {requestInfo.message}
+                </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">{actions}</div>
         </div>
-        {actions}
-    </div>
-}
+    );
+};

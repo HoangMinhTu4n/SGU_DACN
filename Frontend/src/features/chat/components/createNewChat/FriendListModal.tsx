@@ -30,7 +30,7 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
             return [];
         }
 
-        const normalizedTerm = searchTerm.trim().toLowerCase();
+        const normalizedTerm = searchTerm.trim().toLowerCase().replace(/^@/, "");
         if (!normalizedTerm) {
             return friends;
         }
@@ -57,8 +57,9 @@ export const FriendListModal = ({ onClose }: FriendListModalProps) => {
                 <Input
                     value={searchTerm}
                     onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Tìm bạn theo tên hoặc username"
+                    placeholder="Tìm theo tên hoặc tên đăng nhập"
                     className="h-10"
+                    aria-label="Tìm bạn theo tên hoặc tên đăng nhập"
                 />
                 <div className="space-y-2 max-h-60 overflow-y-auto beautiful-scrollbar">
                     {friends.length === 0 ? (
