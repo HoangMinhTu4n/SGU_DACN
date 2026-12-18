@@ -13,8 +13,8 @@
 import assert from "node:assert/strict";
 import net from "node:net";
 import path from "node:path";
-import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { chromium } from "playwright";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -63,7 +63,16 @@ const extractCookie = (setCookieHeaders, name) => {
     return found ? found.slice(name.length + 1).split(";")[0] : null;
 };
 
-const instrumentation = () => {
+const instrumentation = (mediaDelayMs = 0) => {
+    const capturedTracks = [];
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (...args) => {
+        if (mediaDelayMs) await new Promise((resolve) => setTimeout(resolve, mediaDelayMs));
+        const stream = await getUserMedia(...args);
+        capturedTracks.push(...stream.getTracks());
+        return stream;
+    };
+    window.__capturedTracks = capturedTracks;
     const OriginalPC = window.RTCPeerConnection;
     const pcs = [];
     const tracks = [];
@@ -140,17 +149,18 @@ async function main() {
             { user: bob._id, conversation: conversation._id },
         ]);
 
-        // --- Khởi động Vite frontend (spawn node trực tiếp, không shell) ---
-        const viteBin = path.join(FRONTEND_DIR, "node_modules", "vite", "bin", "vite.js");
-        vite = spawn(process.execPath, [viteBin, "--host", "127.0.0.1", "--port", String(frontendPort)], {
-            cwd: FRONTEND_DIR,
-            stdio: "ignore",
-            env: {
-                ...process.env,
-                VITE_API_URL: `${backendURL}/api`,
-                VITE_SOCKET_URL: backendURL,
+        // --- Khởi động Vite frontend với quyền đọc dependencies liên kết của worktree ---
+        process.env.VITE_API_URL = `${backendURL}/api`;
+        process.env.VITE_SOCKET_URL = backendURL;
+        const { createServer } = await import(pathToFileURL(path.join(FRONTEND_DIR, "node_modules/vite/dist/node/index.js")).href);
+        vite = await createServer({
+            root: FRONTEND_DIR,
+            server: {
+                host: "127.0.0.1", port: frontendPort, strictPort: true,
+                fs: { allow: [FRONTEND_DIR, realpathSync(path.join(FRONTEND_DIR, "node_modules"))] },
             },
         });
+        await vite.listen();
 
         await waitForHttp(frontendURL, 60000);
 
@@ -205,9 +215,11 @@ async function main() {
         };
 
         contextA = await browser.newContext();
+        contextA.setDefaultTimeout(20000);
         contextB = await browser.newContext();
+        contextB.setDefaultTimeout(20000);
         await contextA.addInitScript(instrumentation);
-        await contextB.addInitScript(instrumentation);
+        await contextB.addInitScript(instrumentation, 350);
         await addSession(contextA, aliceSession.refreshToken);
         await addSession(contextB, bobSession.refreshToken);
 
@@ -217,11 +229,17 @@ async function main() {
         pageA.on("console", (msg) => msg.type() === "error" && console.error("[A]", msg.text()));
         pageB.on("console", (msg) => msg.type() === "error" && console.error("[B]", msg.text()));
 
+        for (const [label, page] of [["A", pageA], ["B", pageB]]) {
+            page.on("response", (response) => {
+                if (response.status() === 403) console.log(`[${label}] HTTP 403 ${new URL(response.url()).pathname}`);
+            });
+        }
         // --- Mở 2 bên cuộc gọi ---
-        await Promise.all([
-            pageA.goto(`${frontendURL}/call?callId=${callId}&direction=outgoing&type=video`, { waitUntil: "domcontentloaded" }),
-            pageB.goto(`${frontendURL}/call?callId=${callId}&direction=incoming&autoJoin=1&type=video`, { waitUntil: "domcontentloaded" }),
-        ]);
+        // Cố tình mở người nhận trước: ready ban đầu có thể phát khi caller chưa vào room.
+        await pageB.goto(`${frontendURL}/call?callId=${callId}&direction=incoming&autoJoin=1&type=video`, { waitUntil: "domcontentloaded" });
+        await pageB.waitForFunction(() => window.__pcs?.length > 0);
+        await sleep(500);
+        await pageA.goto(`${frontendURL}/call?callId=${callId}&direction=outgoing&type=video`, { waitUntil: "domcontentloaded" });
 
         const connectedExpr = `window.__pcs && window.__pcs.some(pc => pc.connectionState === "connected")`;
         await pageA.waitForFunction(connectedExpr, null, { timeout: 45000 });
@@ -230,6 +248,22 @@ async function main() {
         await pageA.waitForFunction(`window.__tracks && window.__tracks.length > 0`, null, { timeout: 15000 });
         await pageB.waitForFunction(`window.__tracks && window.__tracks.length > 0`, null, { timeout: 15000 });
 
+        // Kiểm tra cả khung video thật, vì track có thể đã đến trước khi video được gắn vào DOM.
+        const remoteVideoReady = () => {
+            const videos = [...document.querySelectorAll("video")];
+            return videos.length >= 2 && videos[1].srcObject &&
+                videos[1].srcObject.getVideoTracks().some((track) => track.readyState === "live") &&
+                videos[1].videoWidth > 0;
+        };
+        await Promise.all([
+            pageA.waitForFunction(remoteVideoReady, null, { timeout: 20000 }),
+            pageB.waitForFunction(remoteVideoReady, null, { timeout: 20000 }),
+        ]);
+        if (process.env.CALL_REVIEW_SCREENSHOT_DIR) {
+            await pageA.screenshot({ path: path.join(process.env.CALL_REVIEW_SCREENSHOT_DIR, "call-desktop.png") });
+            await pageA.setViewportSize({ width: 390, height: 844 });
+            await pageA.screenshot({ path: path.join(process.env.CALL_REVIEW_SCREENSHOT_DIR, "call-mobile.png") });
+        }
         const statsA = await pageA.evaluate(async () => {
             const pc = window.__pcs[window.__pcs.length - 1];
             const stats = await pc.getStats();
@@ -267,12 +301,100 @@ async function main() {
         const relayUsed = statsA.localTypes.includes("relay") || statsA.remoteTypes.includes("relay");
         console.log(`ICE relay candidate dùng: ${relayUsed}`);
 
-        console.log("\nE2E WebRTC PASS — 2 peer connected + remote track nhận được ở cả 2 bên");
+        await pageB.getByRole("button", { name: "Rời cuộc gọi", exact: true }).click();
+        await pageA.getByText("Cuộc gọi đã kết thúc", { exact: true }).waitFor();
+        await pageA.waitForFunction(() => window.__pcs.every((pc) => pc.connectionState === "closed"));
+        await pageA.waitForFunction(() => window.__capturedTracks.every((track) => track.readyState === "ended"));
+        await pageB.waitForFunction(() => window.__capturedTracks.every((track) => track.readyState === "ended"));
+        assert.equal(await pageA.getByRole("button", { name: "Tắt camera", exact: true }).count(), 0);
+
+        const receiver = await contextB.newPage();
+        receiver.on("pageerror", (error) => console.error("[chat]", error));
+        receiver.on("console", (msg) => msg.type() === "error" && console.error("[chat]", msg.text()));
+        const openChat = async () => {
+            await receiver.goto(frontendURL);
+            await receiver.getByRole("complementary", { name: "Danh sách hội thoại" }).waitFor().catch(async (error) => { console.log(await receiver.locator("body").innerText()); throw error; });
+            await sleep(500);
+        };
+        await openChat();
+        const startAgain = async (type = "video") => {
+            const response = await fetch(`${backendURL}/api/calls/start`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${aliceSession.accessToken}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ conversationId: conversation._id.toString(), type }),
+            });
+            assert.ok(response.ok, "start/reuse call");
+            return (await response.json()).call;
+        };
+        const ringing = await startAgain();
+        const dialog = receiver.getByRole("dialog");
+        await dialog.getByText("Cuộc gọi đến", { exact: true }).waitFor();
+        await openChat();
+        const reused = await startAgain();
+        assert.equal(reused._id, ringing._id, "reuse ringing id");
+        await dialog.getByText("Cuộc gọi đến", { exact: true }).waitFor();
+        await dialog.getByRole("button", { name: "Từ chối", exact: true }).click();
+        await dialog.waitFor({ state: "hidden" });
+        console.log("PASS — reused ringing emits incoming, receiver rejects");
+
+        const nextCall = await startAgain();
+        assert.notEqual(nextCall._id, ringing._id);
+        await dialog.getByText("Cuộc gọi đến", { exact: true }).waitFor();
+        await pageA.goto(`${frontendURL}/call?callId=${nextCall._id}&direction=outgoing&type=video`);
+        const popupPromise = contextB.waitForEvent("page");
+        await dialog.getByRole("button", { name: "Chấp nhận", exact: true }).click();
+        const accepted = await popupPromise;
+        await accepted.waitForLoadState("domcontentloaded");
+        await Promise.all([
+            pageA.waitForFunction(connectedExpr, null, { timeout: 45000 }),
+            accepted.waitForFunction(connectedExpr, null, { timeout: 45000 }),
+        ]);
+        await Promise.all([pageA.waitForFunction(remoteVideoReady), accepted.waitForFunction(remoteVideoReady)]);
+        await accepted.getByRole("button", { name: "Tắt camera", exact: true }).click();
+        await pageA.getByText("Camera tắt", { exact: true }).waitFor();
+        await accepted.getByRole("button", { name: "Bật camera", exact: true }).click();
+        await pageA.waitForFunction(remoteVideoReady);
+        await accepted.getByRole("button", { name: "Tắt micro", exact: true }).click();
+        await pageA.getByText("Mic tắt", { exact: true }).waitFor();
+        for (const width of [390, 1280]) {
+            await pageA.setViewportSize({ width, height: 844 });
+            assert.ok(await pageA.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no horizontal overflow");
+            const button = await pageA.getByRole("button", { name: "Kết thúc", exact: true }).boundingBox();
+            assert.ok(button && button.x >= 0 && button.x + button.width <= width, "end control visible");
+        }
+        await pageA.getByRole("button", { name: "Kết thúc", exact: true }).click();
+        await accepted.getByText("Cuộc gọi đã kết thúc", { exact: true }).waitFor();
+        await accepted.waitForFunction(() => window.__pcs.every((pc) => pc.connectionState === "closed"));
+        console.log("PASS — redial, accept dialog, video/mic toggle, desktop/mobile, caller end");
+        await accepted.close();
+        const audioCall = await startAgain("audio");
+        await dialog.getByText("Cuộc gọi đến", { exact: true }).waitFor();
+        await pageA.goto(`${frontendURL}/call?callId=${audioCall._id}&direction=outgoing&type=audio`);
+        const audioPopup = contextB.waitForEvent("page");
+        await dialog.getByRole("button", { name: "Chấp nhận", exact: true }).click();
+        const audioReceiver = await audioPopup;
+        await audioReceiver.waitForLoadState("domcontentloaded");
+        await Promise.all([
+            pageA.waitForFunction(connectedExpr, null, { timeout: 45000 }),
+            audioReceiver.waitForFunction(connectedExpr, null, { timeout: 45000 }),
+        ]);
+        assert.equal(await audioReceiver.locator("video").count(), 0);
+        assert.ok(await audioReceiver.evaluate(() => window.__tracks.some((track) => track.kind === "audio")));
+        await pageA.getByRole("button", { name: "Kết thúc", exact: true }).click();
+        await audioReceiver.getByText("Cuộc gọi đã kết thúc", { exact: true }).waitFor();
+        await audioReceiver.close();
+        const cancelled = await startAgain();
+        await dialog.getByText("Cuộc gọi đến", { exact: true }).waitFor();
+        await pageA.goto(`${frontendURL}/call?callId=${cancelled._id}&direction=outgoing&type=video`);
+        await pageA.getByRole("button", { name: "Kết thúc", exact: true }).click();
+        await dialog.waitFor({ state: "hidden" });
+        console.log("PASS — audio call and cancellation while ringing");
+        console.log("\nE2E WebRTC PASS — full two-user call lifecycle");
     } finally {
         await contextA?.close().catch(() => {});
         await contextB?.close().catch(() => {});
         await browser?.close().catch(() => {});
-        vite?.kill();
+        await vite?.close();
         if (server) await new Promise((r) => server.close(r));
         await mongoose.disconnect().catch(() => {});
         await mongod.stop();
