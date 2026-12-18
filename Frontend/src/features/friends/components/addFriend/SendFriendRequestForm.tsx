@@ -1,48 +1,46 @@
-import type { UseFormRegister } from "react-hook-form";
-import type { IFormValues } from "@/features/friends/components/addFriend/AddFriendModal";
+import { useState, type FormEvent } from "react";
+import { UserPlus } from "lucide-react";
+import { FriendPerson } from "@/features/friends/components/FriendPerson";
+import type { Friend } from "@/shared/types/user";
+import { Button } from "@/shared/ui/button";
+import { DialogFooter } from "@/shared/ui/dialog";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
-import { DialogFooter } from "@/shared/ui/dialog";
-import { Button } from "@/shared/ui/button";
-import { UserPlus } from "lucide-react";
 
-interface SendRequestProps{
-    register: UseFormRegister<IFormValues>;
-    loading: boolean;
-    searchedUsername: string;
-    onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void;
+interface SendRequestProps {
+    person: Friend;
+    pending: boolean;
+    error: string;
+    onSubmit: (message: string) => Promise<void>;
     onBack: () => void;
 }
 
-export const SendFriendRequestForm = ({ register, loading, searchedUsername, onSubmit, onBack }: SendRequestProps) => {
+export const SendFriendRequestForm = ({ person, pending, error, onSubmit, onBack }: SendRequestProps) => {
+    const [message, setMessage] = useState("");
+
+    const submit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!pending) void onSubmit(message.trim());
+    };
+
     return (
-        <form onSubmit={onSubmit} className="space-y-4">
-            <div>
-                <span className="text-sm text-emerald-500">
-                    Đã tìm thấy <span className="font-semibold">@{searchedUsername}</span>
-                </span>
+        <form onSubmit={submit} className="space-y-4">
+            <div className="rounded-xl border border-border bg-muted/45 px-3 py-2.5">
+                <FriendPerson person={person} />
             </div>
-
             <div className="space-y-2">
-                <Label htmlFor="message" className="text-sm font-semibold">Giới thiệu</Label>
-                <Textarea id="message" rows={3}
+                <Label htmlFor="friend-request-message">Lời nhắn <span className="font-normal text-muted-foreground">(không bắt buộc)</span></Label>
+                <Textarea id="friend-request-message" value={message} rows={3} maxLength={300} disabled={pending}
                     placeholder="Chào bạn, mình muốn kết bạn với bạn!"
-                    className="glass border-border/50 focus:border-primary/50 transition-smooth resize-none"
-                    {...register("message")}
-                ></Textarea>
+                    onChange={(event) => setMessage(event.currentTarget.value)}
+                    aria-describedby="friend-request-length" />
+                <p id="friend-request-length" className="text-right text-xs tabular-nums text-muted-foreground">{message.length}/300</p>
             </div>
-
-            <DialogFooter className="border-none">
-                <Button type="button" variant="outline" className="flex-1 glass hover:text-destructive" onClick={onBack}>Quay lại</Button>
-                <Button type="submit" disabled={loading} className="flex-1 bg-gradient-chat text-white hover:opacity-90 transition-smooth">
-                    {loading ? (<span>Đang gửi...</span>) :(
-                        <>
-                            <UserPlus className="size-4 mr-2"/>Kết bạn
-                        </>
-                    )}
-                </Button>
+            {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+            <DialogFooter>
+                <Button type="button" variant="outline" disabled={pending} onClick={onBack}>Quay lại</Button>
+                <Button type="submit" disabled={pending}><UserPlus />{pending ? "Đang gửi…" : "Gửi lời mời"}</Button>
             </DialogFooter>
-
         </form>
-    )
-}
+    );
+};

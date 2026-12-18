@@ -456,19 +456,24 @@ export const useChatStore = create<ChatState>()(
             createConversation: async (type, name, memberIds) => {
                 try {
                     set({ loading: true });
-                    const isExisting = get().conversations.some((c) => {
-                        if(type === "private"){
-                            return c.type === "private" && c.participants?.some((m) => m.user._id.includes(memberIds?.[0] ?? ""));
-                        }
-                    });
-                    if(isExisting){
-                        logger.warn("Cuộc trò chuyện đã tồn tại, không tạo lại");
+                    const recipientId = memberIds?.[0];
+                    const existing = type === "private" && recipientId
+                        ? get().conversations.find((conversation) =>
+                            conversation.type === "private" &&
+                            conversation.participants.some(({ user }) => user._id === recipientId),
+                        )
+                        : undefined;
+
+                    if (existing) {
+                        get().setActiveConversation(existing._id);
+                        if (!get().messages[existing._id]) await get().fetchMessages(existing._id);
                         return;
                     }
                     const conversation = await chatService.createConversation(type, name, memberIds);
                     get().addConvo(conversation);
                     get().setActiveConversation(conversation._id);
                     useSocketStore.getState().socket?.emit("join-conversation", conversation._id);
+                    if (!get().messages[conversation._id]) await get().fetchMessages(conversation._id);
                 } catch (error) {
                     logger.error("Lỗi xảy ra khi tạo cuộc trò chuyện mới", error);
                 } finally {

@@ -1,3 +1,4 @@
+import { useChatStore } from "@/features/chat/store/useChatStore";
 import { logger } from "@/shared/lib/logger";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
@@ -41,7 +42,7 @@ export const FriendRequestDialog = ({ open, setOpen }: FriendRequestDialogProps)
     }, [open, getAllFriendRequest]);
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Lời mời kết bạn</DialogTitle>
                 </DialogHeader>
@@ -53,7 +54,10 @@ export const FriendRequestDialog = ({ open, setOpen }: FriendRequestDialogProps)
                     <TabsContent value="received">
                         <div>
                             {/* Hiển thị danh sách yêu cầu kết bạn đã nhận */}
-                            <ReceivedRequest />
+                            <ReceivedRequest onMessage={(userId) => {
+                                setOpen(false);
+                                void useChatStore.getState().createConversation("private", "", [userId]);
+                            }} />
                         </div>
                     </TabsContent>
                     <TabsContent value="sent">

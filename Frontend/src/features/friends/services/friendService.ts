@@ -21,10 +21,15 @@ interface AcceptRequestResponse {
 }
 
 interface FriendListResponse {
-    friends: Friend[];
+    friends?: Friend[];
+    friend?: Friend[];
 }
 
 export const friendService = {
+    async searchPeople(query: string): Promise<Friend[]> {
+        const { data } = await api.get<{ users: Friend[] }>("/users/search", { params: { q: query } });
+        return data.users;
+    },
     async searchByUsername(username: string): Promise<User | null> {
         const res = await api.get<SearchResponse>("/users/search", { params: { username } });
         return res.data.user;
@@ -56,7 +61,7 @@ export const friendService = {
 
     async getFriendList(): Promise<Friend[]> {
         const res = await api.get<FriendListResponse>("/friends");
-        return res.data.friends;
+        return res.data.friends ?? res.data.friend ?? [];
     },
 
     async removeFriend(friendId: string): Promise<void> {

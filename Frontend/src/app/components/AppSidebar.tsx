@@ -34,6 +34,7 @@ export function AppSidebar({ className, ...props }: ComponentProps<"aside">) {
     const [filter, setFilter] = useState<(typeof filters)[number]["value"]>("all");
     const [query, setQuery] = useState("");
     const [requestsOpen, setRequestsOpen] = useState(false);
+    const [friendSearchOpen, setFriendSearchOpen] = useState(false);
     const term = normalize(query);
 
     const visibleConversations = conversations.filter((conversation) => {
@@ -69,7 +70,7 @@ export function AppSidebar({ className, ...props }: ComponentProps<"aside">) {
                 <div className="flex items-center justify-between gap-2">
                     <h1 className="text-2xl font-semibold tracking-tight">Hội thoại</h1>
                     <div className="flex items-center gap-1">
-                        <AddFriendModal />
+                        <AddFriendModal open={friendSearchOpen} onOpenChange={setFriendSearchOpen} />
                         <NewGroupChatModal />
                         <CreateNewChat />
                     </div>
@@ -105,7 +106,7 @@ export function AppSidebar({ className, ...props }: ComponentProps<"aside">) {
                         {!term && filter === "all" && (
                             <>
                                 <p className="mt-1.5 text-sm text-muted-foreground">Tìm bạn để bắt đầu cuộc trò chuyện.</p>
-                                <AddFriendModal labeled />
+                                <Button type="button" className="mt-3" onClick={() => setFriendSearchOpen(true)}>Tìm bạn</Button>
                             </>
                         )}
                     </div>

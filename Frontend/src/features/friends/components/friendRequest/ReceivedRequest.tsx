@@ -1,62 +1,65 @@
-import { logger } from "@/shared/lib/logger";
-import { useFriendStore } from "@/features/friends/store/useFriendStore";
-import { FriendRequestItem } from "@/features/friends/components/friendRequest/FriendRequestItem";
-import { Button } from "@/shared/ui/button";
+import { useState } from "react";
 import { toast } from "sonner";
+import { FriendRequestItem } from "@/features/friends/components/friendRequest/FriendRequestItem";
+import { useFriendStore } from "@/features/friends/store/useFriendStore";
+import type { FriendRequest } from "@/shared/types/user";
+import { Button } from "@/shared/ui/button";
 
-export const ReceivedRequest = () => {
-    const {acceptRequest, rejectRequest, receivedList, loading} = useFriendStore();
+export const ReceivedRequest = ({ onMessage }: { onMessage: (userId: string) => void }) => {
+    const { acceptRequest, rejectRequest, receivedList, loading } = useFriendStore();
+    const [accepted, setAccepted] = useState<FriendRequest["from"]>();
+    const [error, setError] = useState("");
 
-    if(!receivedList || receivedList.length === 0) {
-        return (
-            <p className="text-sm text-muted-foreground">
-                Không có yêu cầu kết bạn nào.
-            </p>
-        )
-    }
-
-    const handleAccept = async (requestId: string) => {
+    const handleAccept = async (request: FriendRequest) => {
+        setError("");
         try {
-            const result = await acceptRequest(requestId);
-            if(result){
-                toast.success("Đã chấp nhận yêu cầu kết bạn!");
-            } else {
-                toast.warning("Yêu cầu kết bạn không tồn tại hoặc đã được xử lý.");
-                void useFriendStore.getState().getAllFriendRequest(); // làm mới lại danh sách yêu cầu kết bạn
+            const result = await acceptRequest(request._id);
+            if (result) {
+                setAccepted(request.from);
+                return;
             }
-        } catch (error) {
-            logger.error("Lỗi khi chấp nhận yêu cầu kết bạn:", error);
-            toast.error("Không thể chấp nhận yêu cầu kết bạn. Vui lòng thử lại.");
+            setError(result === false
+                ? "Lời mời không còn trong danh sách hoặc đã được xử lý."
+                : "Chưa thể chấp nhận lời mời. Vui lòng thử lại.");
+            if (result === false) void useFriendStore.getState().getAllFriendRequest();
+        } catch {
+            setError("Chưa thể chấp nhận lời mời. Vui lòng thử lại.");
         }
-    }
+    };
 
     const handleReject = async (requestId: string) => {
+        setError("");
         try {
             await rejectRequest(requestId);
-            toast.info("Đã từ chối yêu cầu kết bạn.");
-        } catch (error) {
-            logger.error("Lỗi khi từ chối yêu cầu kết bạn:", error);
-            toast.error("Không thể từ chối yêu cầu kết bạn. Vui lòng thử lại.");
+            toast.info("Đã từ chối lời mời kết bạn.");
+        } catch {
+            setError("Chưa thể từ chối lời mời. Vui lòng thử lại.");
         }
-    }
+    };
 
     return (
-        <div className="space-y-3 mt-4">
-            {
-                receivedList.map((req) => (
-                    <FriendRequestItem 
-                        key={req._id} 
-                        requestInfo={req}   
-                        actions={
-                            <div className="flex gap-2">
-                                <Button size="sm" variant="primary" onClick={() => void handleAccept(req._id)} disabled={loading}>Chấp nhận</Button>
-                                <Button size="sm" variant="destructiveOutline" onClick={() => void handleReject(req._id)} disabled={loading}>Từ chối</Button>
-                            </div>
-                        }
-                        type="received"
-                    />
-                ))
-            }
+        <div className="mt-3 space-y-3">
+            {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+            {accepted && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary p-3">
+                    <p role="status" className="text-sm text-secondary-foreground">Bạn và {accepted.displayName} đã kết bạn.</p>
+                    <Button type="button" size="sm" onClick={() => onMessage(accepted._id)}>Nhắn tin</Button>
+                </div>
+            )}
+            {!accepted && receivedList.length === 0 && (
+                <p className="text-sm text-muted-foreground">Bạn chưa có lời mời kết bạn.</p>
+            )}
+            {receivedList.map((request) => (
+                <FriendRequestItem key={request._id} requestInfo={request} type="received"
+                    actions={(
+                        <>
+                            <Button type="button" size="sm" variant="outline" disabled={loading}
+                                onClick={() => void handleReject(request._id)}>Từ chối</Button>
+                            <Button type="button" size="sm" disabled={loading}
+                                onClick={() => void handleAccept(request)}>Chấp nhận</Button>
+                        </>
+                    )} />
+            ))}
         </div>
-    )
-}
+    );
+};

@@ -41,7 +41,7 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
     );
 
     const filteredFriends = useMemo(() => {
-        const normalized = search.trim().toLowerCase();
+        const normalized = search.trim().toLowerCase().replace(/^@/, "");
         if (!normalized) {
             return availableFriends;
         }
@@ -107,7 +107,7 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
                         </Label>
                         <Input
                             id="invite"
-                            placeholder="Tìm theo tên hoặc username..."
+                            placeholder="Tìm theo tên hoặc tên đăng nhập"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                         />

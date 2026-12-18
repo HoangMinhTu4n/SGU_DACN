@@ -62,8 +62,10 @@ export const NewGroupChatModal = () => {
 
 
     if(friends){
+        const term = search.trim().toLowerCase().replace(/^@/, "");
         filteredFriends = friends.filter((friend) =>
-            (friend.displayName ?? "").toLowerCase().includes(search.toLowerCase()) && !invitedUsers.some((user) => user._id === friend._id)
+            ((friend.displayName ?? "").toLowerCase().includes(term) || friend.username.toLowerCase().includes(term)) &&
+            !invitedUsers.some((user) => user._id === friend._id),
         );
     }
     
@@ -106,12 +108,12 @@ export const NewGroupChatModal = () => {
                         </Label>
                         <Input
                             id="invite"
-                            placeholder="Tìm theo tên hiển thị..."
+                            placeholder="Tìm theo tên hoặc tên đăng nhập"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
                         {/* danh sách bạn bè gợi ý */}
-                        {search && filteredFriends.length > 0 && (
+                        {filteredFriends.length > 0 && (
                             <InviteSuggestionList
                                 filteredFriends={filteredFriends}
                                 onSelect={handleSelectFriend}
