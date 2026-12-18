@@ -120,6 +120,9 @@ export const useCallSignaling = (params: CallSignalingParams) => {
             }
 
             if (payload.type === "offer") {
+                // Offer có thể đến trước khi người nhận được cấp quyền thiết bị.
+                await attachLocalStream();
+                if (!isActive) return;
                 await pc.setRemoteDescription(
                     new RTCSessionDescription(payload.data as RTCSessionDescriptionInit),
                 );
