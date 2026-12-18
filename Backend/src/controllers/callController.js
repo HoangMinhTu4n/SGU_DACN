@@ -138,6 +138,9 @@ export const startCall = asyncHandler(async (req, res) => {
                 userId,
             });
         }
+        if (updatedCall.status === "ringing" && updatedCall.callBy.toString() === userId.toString()) {
+            await emitCallIncoming(conversationId, userId, payload);
+        }
 
         return res.status(200).json({ call: payload });
     }
@@ -249,7 +252,18 @@ export const leaveCall = asyncHandler(async (req, res) => {
     callParticipant.leftAt = new Date();
     await callParticipant.save();
 
-    const updatedCall = await closeCallIfNoActiveParticipants(callId);
+    const conversation = await Conversation.findById(getCallConversationId(call));
+    let updatedCall;
+    if (conversation?.type === "private") {
+        const now = new Date();
+        await endCallCleanup(callId, now);
+        call.status = "ended";
+        call.endTime = now;
+        await call.save();
+        updatedCall = call;
+    } else {
+        updatedCall = await closeCallIfNoActiveParticipants(callId);
+    }
     const payload = await buildCallPayload(updatedCall);
 
     io.to(getCallConversationId(call).toString()).emit("call:left", { callId, userId });
