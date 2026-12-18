@@ -22,19 +22,23 @@ E2E cố tình mở người nhận trước và làm chậm cấp thiết bị,
 
 Có thể đặt `CALL_REVIEW_SCREENSHOT_DIR` trỏ tới thư mục đầu ra có sẵn để lưu ảnh E2E.
 
-## Các việc còn lại của sprint
+## Tệp đính kèm, khôi phục chat và trạng thái sprint
 
-### Tệp đính kèm và khôi phục chat
+### Tệp đính kèm và khôi phục chat — đã hoàn thiện
 
-- Hiển thị tiến độ upload.
-- Hiển thị tên tệp trong lịch sử.
-- Thử upload thực tế qua Cloudinary.
-- Khôi phục hội thoại đang mở sau khi tải lại trang.
+- [x] Tiến độ upload dạng chữ và phần trăm; phân biệt đã tải lên máy chủ với đang xử lý tệp. Không dùng progress bar theo yêu cầu duyệt giao diện.
+- [x] Tên tệp và caption trong lịch sử; lưu metadata cho tin nhắn và schema archive, xử lý tên tiếng Việt.
+- [x] Thử upload thực tế qua hàm backend lên Cloudinary thành công; đã xóa tệp mẫu sau khi thử.
+- [x] Khôi phục hội thoại đang mở và tải lại tin nhắn sau reload; reset lựa chọn khi đăng xuất.
 
-### Accessibility và thiết bị thật
+Kiểm chứng bổ sung: 39 test backend; 30 test frontend; lint và build frontend. Đã chụp giao diện desktop/mobile với API mẫu và xác nhận mở lại hội thoại sau reload. Bản nháp và tệp chưa gửi chưa được lưu qua reload; đây không phải khôi phục nội dung đang soạn.
 
-- Rà điều hướng bàn phím, focus, nhãn nút và tương phản toàn ứng dụng.
-- Thử bàn phím ảo và bộ gõ tiếng Việt trên điện thoại.
-- Thử cuộc gọi qua TURN giữa hai mạng, trình duyệt điện thoại, quyền camera/micro vật lý, chuyển ứng dụng nền, mất mạng/khôi phục và chất lượng âm thanh thực tế.
+### Các việc còn lại của sprint
 
-Lượt E2E local sử dụng host ICE, chưa chứng minh định tuyến TURN. Kiểm tra mobile tự động là thay đổi viewport trình duyệt desktop.
+- [ ] Rà điều hướng bàn phím, thứ tự focus, trạng thái focus, nhãn nút và tương phản toàn ứng dụng.
+- [ ] Thử bàn phím ảo và bộ gõ tiếng Việt trên điện thoại thật.
+- [ ] Thử cuộc gọi trên trình duyệt điện thoại với quyền camera/micro vật lý, từ chối/cấp lại quyền, chuyển ứng dụng nền, mất mạng/khôi phục và chất lượng âm thanh thực tế.
+- [ ] Thử cuộc gọi qua TURN giữa hai mạng và xác nhận candidate pair thực sự dùng relay.
+- [ ] Kiểm thử nghiệm thu upload từ giao diện tới Cloudinary trên môi trường tích hợp: ảnh/video/tài liệu, caption, lỗi và thử lại, đọc lại lịch sử sau reload. Lượt smoke Cloudinary hiện kiểm tra trực tiếp hàm backend; ảnh UI dùng API mẫu.
+
+E2E hiện dùng camera/micro giả lập và host ICE; kiểm tra viewport mobile chưa thay thế kiểm thử điện thoại thật.
