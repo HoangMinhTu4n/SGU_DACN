@@ -68,7 +68,7 @@ export const getFriendsList = asyncHandler(async (req, res) => {
     const { hasFriends, friends } = await friendService.getFriendsList(userId);
 
     if (!hasFriends) {
-        return res.status(200).json({ friend: [] });
+        return res.status(200).json({ friend: [], friends });
     }
 
     return res.status(200).json({ message: "Lấy danh sách bạn bè thành công", friends });

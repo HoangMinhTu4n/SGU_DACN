@@ -6,6 +6,7 @@ import { escapeRegex } from "../utils/validate.js";
 import { AppError } from "../libs/errors.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { config } from "../config/index.js";
+import { getBlockedUsers } from "../services/friendService.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
@@ -28,8 +29,36 @@ export const authMe = asyncHandler(async (req, res) => {
     return res.status(200).json({ user });
 });
 
-export const searchUserByUsername = asyncHandler(async (req, res) => {
-    const { username } = req.query;
+export const searchUsers = asyncHandler(async (req, res) => {
+    const { q, username } = req.query;
+    if (q !== undefined) {
+        if (typeof q !== "string" || q.length > 80) {
+            throw AppError.badRequest("Nội dung tìm kiếm tối đa 80 ký tự");
+        }
+
+        const search = q.trim();
+        const usernameOnly = search.startsWith("@");
+        const term = usernameOnly ? search.slice(1).trim() : search;
+        if (term.length < 2) {
+            throw AppError.badRequest("Nhập ít nhất 2 ký tự để tìm bạn");
+        }
+
+        const { blocked, blockedBy } = await getBlockedUsers(req.user._id);
+        const pattern = escapeRegex(term);
+        const byUsername = { username: { $regex: `^${pattern.toLowerCase()}` } };
+        const query = usernameOnly
+            ? byUsername
+            : { $or: [byUsername, { displayName: { $regex: pattern, $options: "i" } }] };
+        const users = await User.find({
+            ...query,
+            _id: { $nin: [req.user._id, ...blocked, ...blockedBy] },
+            status: "active",
+        }).select("_id displayName username avatarUrl")
+            .sort({ username: 1 })
+            .limit(config.searchLimit);
+
+        return res.status(200).json({ users });
+    }
 
     if (!username || String(username).trim() === "") {
         throw AppError.badRequest("Tham số username không được để trống");
