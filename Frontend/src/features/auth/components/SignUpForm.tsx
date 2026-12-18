@@ -1,208 +1,109 @@
-import { cn } from "@/shared/lib/utils";
+import { isAxiosError } from "axios";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Link, useNavigate } from "react-router-dom";
+import { z } from "zod";
+import { PasswordInput } from "@/features/auth/components/PasswordInput";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
-import { z } from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Label } from "@/shared/ui/label";
-import { useAuthStore } from "@/features/auth/store/useAuthStore";
-import { Link, useNavigate } from "react-router-dom";
+import { cn } from "@/shared/lib/utils";
 
 const signUpSchema = z.object({
-  firstname: z.string().min(1, "Tên bắt buộc phải có"),
-  lastname: z.string().min(1, "Họ bắt buộc phải có"),
-  username: z.string().min(3, "Tên đăng nhập phải có ít nhất 3 ký tự"),
-  email: z.email("Email không hợp lệ"),
-  password: z.string().min(6, "Mật khẩu phải có ít nhất 6 ký tự"),
+    firstname: z.string().trim().min(1, "Nhập tên của bạn."),
+    lastname: z.string().trim().min(1, "Nhập họ của bạn."),
+    username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/, "Dùng 3–30 ký tự gồm chữ không dấu, số hoặc dấu gạch dưới."),
+    email: z.string().trim().toLowerCase().pipe(z.email("Email không hợp lệ.")),
+    password: z.string().min(6, "Mật khẩu cần ít nhất 6 ký tự."),
 });
 
-type SignUpFormValues = z.infer<typeof signUpSchema>;
+type SignUpValues = z.infer<typeof signUpSchema>;
+type SignUpResponseError = { code?: string; details?: { fields?: string[] } };
+const conflictMessages = { username: "Tên đăng nhập này đã được sử dụng.", email: "Email này đã được sử dụng." } as const;
 
 export function SignUpForm({ className, ...props }: React.ComponentProps<"div">) {
-  const { signUp } = useAuthStore();
-  const navigate = useNavigate();
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<SignUpFormValues>({
-    resolver: zodResolver(signUpSchema),
-  });
+    const signUp = useAuthStore((state) => state.signUp);
+    const navigate = useNavigate();
+    const { register, handleSubmit, setError, formState: { errors, isSubmitting } } =
+        useForm<SignUpValues>({ resolver: zodResolver(signUpSchema) });
 
-  const onSubmit = async (data: SignUpFormValues) => {
-    const { firstname, lastname, username, email, password } = data;
+    const onSubmit = async ({ username, password, email, firstname, lastname }: SignUpValues) => {
+        try {
+            await signUp(username, password, email, firstname, lastname);
+            void navigate("/signin", { replace: true, state: { username } });
+        } catch (error) {
+            if (isAxiosError<SignUpResponseError>(error) && error.response?.status === 409) {
+                const conflictingFields = error.response.data?.details?.fields;
+                const fields = (["username", "email"] as const).filter((field) => conflictingFields?.includes(field));
+                if (fields.length) {
+                    fields.forEach((field, index) =>
+                        setError(field, { type: "server", message: conflictMessages[field] }, { shouldFocus: index === 0 }),
+                    );
+                    return;
+                }
+                setError("root", { message: "Tên đăng nhập hoặc email đã được sử dụng. Kiểm tra lại hai trường này." });
+                return;
+            }
+            setError("root", { message: "Chưa tạo được tài khoản. Vui lòng thử lại." });
+        }
+    };
 
-    // gọi backend để signup
-    await signUp(username, password, email, firstname, lastname);
+    const renderField = (name: Exclude<keyof SignUpValues, "password">, label: string, autoComplete: string) => (
+        <div className="min-w-0 space-y-1.5">
+            <Label htmlFor={name}>{label}</Label>
+            <Input id={name} type={name === "email" ? "email" : "text"} className="h-10" autoComplete={autoComplete} readOnly={isSubmitting}
+                aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? name + "-error" : undefined}
+                {...register(name)} />
+            {errors[name] && <p id={name + "-error"} role="alert" className="text-sm text-destructive">{errors[name].message}</p>}
+        </div>
+    );
 
-    void navigate("/signin");
-  };
+    return (
+        <div className={cn("w-full", className)} {...props}>
+            <Card className="overflow-hidden border border-border bg-background p-0 shadow-none ring-0">
+                <CardContent className="grid p-0 md:grid-cols-2">
+                    <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+                        className="flex flex-col gap-4 px-4 py-6 sm:px-7 md:px-8">
+                        <div className="space-y-2">
+                            <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold">
+                                <img src="/logo.svg" alt="" className="size-7" />JoyChat
+                            </Link>
+                            <h1 className="text-2xl font-semibold tracking-tight">Tạo tài khoản</h1>
+                            <p className="text-sm text-muted-foreground">Tạo tài khoản để tìm bạn và bắt đầu trò chuyện.</p>
+                        </div>
 
-  return (
-    <div
-      className={cn("flex flex-col gap-6", className)}
-      {...props}
-    >
-      <Card className="overflow-hidden p-0 border-border">
-        <CardContent className="grid p-0 md:grid-cols-2">
-          <form
-            className="p-6 md:p-8"
-            onSubmit={(e) => void handleSubmit(onSubmit)(e)}
-          >
-            <div className="flex flex-col gap-6">
-              {/* header - logo */}
-              <div className="flex flex-col items-center text-center gap-2">
-                <Link
-                  to="/"
-                  className="mx-auto block w-fit text-center"
-                >
-                  <img
-                    src="/logo.svg"
-                    alt="logo"
-                  />
-                </Link>
-
-                <h1 className="text-2xl font-bold">Tạo tài khoản Joychat</h1>
-                <p className="text-muted-foreground text-balance">
-                  Chào mừng bạn! Hãy đăng ký để bắt đầu!
-                </p>
-              </div>
-
-              {/* họ & tên */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="lastname"
-                    className="block text-sm"
-                  >
-                    Họ
-                  </Label>
-                  <Input
-                    type="text"
-                    id="lastname"
-                    {...register("lastname")}
-                  />
-
-                  {errors.lastname && (
-                    <p className="text-destructive text-sm">
-                      {errors.lastname.message}
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="firstname"
-                    className="block text-sm"
-                  >
-                    Tên
-                  </Label>
-                  <Input
-                    type="text"
-                    id="firstname"
-                    {...register("firstname")}
-                  />
-                  {errors.firstname && (
-                    <p className="text-destructive text-sm">
-                      {errors.firstname.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* username */}
-              <div className="flex flex-col gap-3">
-                <Label
-                  htmlFor="username"
-                  className="block text-sm"
-                >
-                  Tên đăng nhập
-                </Label>
-                <Input
-                  type="text"
-                  id="username"
-                  placeholder="moji"
-                  {...register("username")}
-                />
-                {errors.username && (
-                  <p className="text-destructive text-sm">
-                    {errors.username.message}
-                  </p>
-                )}
-              </div>
-
-              {/* email */}
-              <div className="flex flex-col gap-3">
-                <Label
-                  htmlFor="email"
-                  className="block text-sm"
-                >
-                  Email
-                </Label>
-                <Input
-                  type="email"
-                  id="email"
-                  placeholder="m@gmail.com"
-                  {...register("email")}
-                />
-                {errors.email && (
-                  <p className="text-destructive text-sm">{errors.email.message}</p>
-                )}
-              </div>
-
-              {/* password */}
-              <div className="flex flex-col gap-3">
-                <Label
-                  htmlFor="password"
-                  className="block text-sm"
-                >
-                  Mật khẩu
-                </Label>
-                <Input
-                  type="password"
-                  id="password"
-                  {...register("password")}
-                />
-                {errors.password && (
-                  <p className="text-destructive text-sm">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              {/* nút đăng ký */}
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isSubmitting}
-              >
-                Tạo tài khoản
-              </Button>
-
-              <div className="text-center text-sm">
-                Đã có tài khoản?{" "}
-                <Link
-                  to="/signin"
-                  className="underline underline-offset-4"
-                >
-                  Đăng nhập
-                </Link>
-              </div>
-            </div>
-          </form>
-          <div className="bg-muted relative hidden md:block">
-            <img
-              src="/placeholderSignUp.png"
-              alt="Image"
-              className="absolute top-1/2 -translate-y-1/2 object-cover"
-            />
-          </div>
-        </CardContent>
-      </Card>
-      <div className=" text-xs text-balance px-6 text-center *:[a]:hover:text-primary text-muted-foreground *:[a]:underline *:[a]:underline-offetset-4">
-        Bằng cách tiếp tục, bạn đồng ý với <a href="#">Điều khoản dịch vụ</a> và{" "}
-        <a href="#">Chính sách bảo mật</a> của chúng tôi.
-      </div>
-    </div>
-  );
+                        <div className="grid grid-cols-2 gap-3">
+                            {renderField("lastname", "Họ", "family-name")}
+                            {renderField("firstname", "Tên", "given-name")}
+                        </div>
+                        {renderField("username", "Tên đăng nhập", "username")}
+                        {renderField("email", "Email", "email")}
+                        <div className="space-y-1.5">
+                            <Label htmlFor="password">Mật khẩu</Label>
+                            <PasswordInput id="password" autoComplete="new-password" readOnly={isSubmitting} aria-invalid={Boolean(errors.password)}
+                                aria-describedby="signup-password-hint" {...register("password")} />
+                            <p id="signup-password-hint" role={errors.password ? "alert" : undefined}
+                                className={cn("text-sm", errors.password ? "text-destructive" : "text-muted-foreground")}>
+                                {errors.password?.message ?? "Ít nhất 6 ký tự."}
+                            </p>
+                        </div>
+                        {errors.root?.message && (
+                            <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{errors.root.message}</p>
+                        )}
+                        <Button type="submit" size="lg" disabled={isSubmitting}>
+                            {isSubmitting ? "Đang tạo tài khoản..." : "Tạo tài khoản"}
+                        </Button>
+                        <p className="text-center text-sm text-muted-foreground">
+                            Đã có tài khoản? <Link to="/signin" className="font-medium text-primary underline-offset-4 hover:underline">Đăng nhập</Link>
+                        </p>
+                    </form>
+                    <div className="hidden items-center justify-center bg-secondary/60 p-6 md:flex">
+                        <img src="/placeholderSignUp.png" alt="" className="h-auto w-full object-contain" />
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
 }
