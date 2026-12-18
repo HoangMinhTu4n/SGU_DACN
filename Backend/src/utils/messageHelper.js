@@ -1,3 +1,4 @@
+import Participant from "../models/Participant.js";
 import Conversation from "../models/Conversation.js";
 import ConversationMember from "../models/ConversationMember.js";
 import { logger } from "../libs/logger.js";
@@ -66,7 +67,15 @@ export const persistMessageToConversation = async (conversation, message, sender
 
 // Mỗi user chỉ nhận unreadCount của chính mình, không nhận map của cả room.
 export const emitNewMessage = async (io, conversation, message, recipientUserIds = []) => {
+    const participants = await Participant.find({ conversation: conversation._id, deletedAt: null })
+        .populate({ path: "user", select: "displayName avatarUrl username" });
     const conversationPayload = {
+        type: conversation.type,
+        group: conversation.group,
+        createdAt: conversation.createdAt,
+        updatedAt: conversation.updatedAt,
+        seenby: [],
+        participants,
         _id: conversation._id,
         lastMessage: conversation.lastMessage,
         lastMessageAt: conversation.lastMessageAt,
