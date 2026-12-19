@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { UserPlus } from "lucide-react";
 import { useChatStore } from "@/features/chat/store/useChatStore";
@@ -13,11 +13,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 
 const FriendSearch = ({ onClose }: { onClose: () => void }) => {
     const { friends, sentList, receivedList, addFriend } = useFriendStore();
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState("");
     const [results, setResults] = useState<Friend[] | null>(null);
     const [selected, setSelected] = useState<Friend | null>(null);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState("");
+
+    useEffect(() => {
+        if (!selected) searchInputRef.current?.focus();
+    }, [selected]);
 
     const findPeople = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -31,6 +36,7 @@ const FriendSearch = ({ onClose }: { onClose: () => void }) => {
             setError("Chưa tìm được người dùng. Vui lòng thử lại.");
         } finally {
             setPending(false);
+            searchInputRef.current?.focus();
         }
     };
 
@@ -69,11 +75,12 @@ const FriendSearch = ({ onClose }: { onClose: () => void }) => {
     }
 
     return (
-        <div className="space-y-4">
-            <SearchForm query={query} pending={pending} onSubmit={(event) => void findPeople(event)}
+        <div className="min-w-0 space-y-4">
+            <SearchForm inputRef={searchInputRef} query={query} pending={pending} onSubmit={(event) => void findPeople(event)}
                 onChange={(value) => { setQuery(value); setResults(null); setError(""); }} />
             {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
             {results?.length === 0 && <p role="status" className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">Không tìm thấy người phù hợp.</p>}
+            {results && results.length > 0 && <p role="status" className="text-sm text-muted-foreground">Tìm thấy {results.length} người phù hợp.</p>}
             {results && results.length > 0 && (
                 <ul className="beautiful-scrollbar max-h-[42dvh] space-y-2 overflow-y-auto px-1">
                     {results.map((person) => {

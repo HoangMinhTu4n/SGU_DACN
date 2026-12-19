@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { UserPlus } from "lucide-react";
 import { FriendPerson } from "@/features/friends/components/FriendPerson";
 import type { Friend } from "@/shared/types/user";
@@ -16,7 +16,16 @@ interface SendRequestProps {
 }
 
 export const SendFriendRequestForm = ({ person, pending, error, onSubmit, onBack }: SendRequestProps) => {
+    const messageRef = useRef<HTMLTextAreaElement>(null);
     const [message, setMessage] = useState("");
+
+    useEffect(() => {
+        messageRef.current?.focus();
+    }, []);
+
+    useEffect(() => {
+        if (error && !pending) messageRef.current?.focus();
+    }, [error, pending]);
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -24,13 +33,13 @@ export const SendFriendRequestForm = ({ person, pending, error, onSubmit, onBack
     };
 
     return (
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="min-w-0 space-y-4">
             <div className="rounded-xl border border-border bg-muted/45 px-3 py-2.5">
                 <FriendPerson person={person} />
             </div>
             <div className="space-y-2">
                 <Label htmlFor="friend-request-message">Lời nhắn <span className="font-normal text-muted-foreground">(không bắt buộc)</span></Label>
-                <Textarea id="friend-request-message" value={message} rows={3} maxLength={300} disabled={pending}
+                <Textarea ref={messageRef} id="friend-request-message" value={message} rows={3} maxLength={300} readOnly={pending} aria-busy={pending}
                     placeholder="Chào bạn, mình muốn kết bạn với bạn!"
                     onChange={(event) => setMessage(event.currentTarget.value)}
                     aria-describedby="friend-request-length" />
