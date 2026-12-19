@@ -122,6 +122,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             // useChatStore.getState().fetchConversations();
         } catch (error) {
             logger.error("Lỗi xảy ra khi hủy kết bạn", error);
+            throw error;
         } finally {
             set({ loading: false });
         }
@@ -148,6 +149,7 @@ export const useFriendStore = create<FriendState>()((set) => ({
             }));
         } catch (error) {
             logger.error("Lỗi xảy ra khi chặn người dùng", error);
+            throw error;
         } finally {
             set({ loading: false });
         }
