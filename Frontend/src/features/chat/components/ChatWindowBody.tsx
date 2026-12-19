@@ -87,8 +87,10 @@ export const ChatWindowBody = () => {
 
     return (
         <div className="h-full overflow-hidden">
-            <div id="scrollableDiv" ref={containerRef} onScroll={handleScroll}
+            <div id="scrollableDiv" tabIndex={0} role="region" aria-label="Lịch sử tin nhắn" ref={containerRef} onScroll={handleScroll}
              className="h-full flex flex-col-reverse overflow-y-auto overflow-x-hidden beautiful-scrollbar px-3 py-4 sm:px-5">
+                {hasMore && <button type="button" onClick={() => void fetchMoreMessages()}
+                    className="my-2 shrink-0 rounded-lg p-2 text-sm text-primary underline">Tải tin nhắn cũ hơn</button>}
                 {/* With the reversed list, this margin uses spare space below a short history. */}
                 <div aria-hidden="true" className="mb-auto" />
                 <InfiniteScroll

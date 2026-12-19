@@ -51,7 +51,7 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
                 >
                   <img
                     src="/logo.svg"
-                    alt="logo"
+                    alt="JoyChat — trang chủ"
                   />
                 </Link>
 
@@ -74,10 +74,12 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
                   id="username"
                   placeholder="Tên đăng nhập"
                   autoComplete="username"
+                  aria-invalid={Boolean(errors.username)}
+                  aria-describedby={errors.username ? "signin-username-error" : undefined}
                   {...register("username")}
                 />
                 {errors.username && (
-                  <p className="text-destructive text-sm">
+                  <p id="signin-username-error" role="alert" className="text-destructive text-sm">
                     {errors.username.message}
                   </p>
                 )}
@@ -91,9 +93,9 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
                 >
                   Mật khẩu
                 </Label>
-                <PasswordInput id="password" autoComplete="current-password" {...register("password")} />
+                <PasswordInput aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "signin-password-error" : undefined} id="password" autoComplete="current-password" {...register("password")} />
                 {errors.password && (
-                  <p className="text-destructive text-sm">
+                  <p id="signin-password-error" role="alert" className="text-destructive text-sm">
                     {errors.password.message}
                   </p>
                 )}
@@ -122,7 +124,7 @@ export function SignInForm({ className, ...props }: React.ComponentProps<"div">)
           <div className="bg-muted relative hidden md:block">
             <img
               src="/placeholder.png"
-              alt="Image"
+              alt=""
               className="absolute top-1/2 -translate-y-1/2 object-cover"
             />
           </div>
