@@ -59,7 +59,7 @@ Lịch sử bàn giao chi tiết của từng lượt vẫn có trong Git và m�
 ## Nghiệm thu sau merge PR #72 — kết quả local
 
 - 10 cặp token màu chính ở light/dark đạt 6,02:1–14,63:1; không suy rộng thành tất cả trạng thái UI đạt tương phản.
-- NET-01 tái hiện trong nghiệm thu: gửi lại sau offline/online trả HTTP 201, DB có tin nhưng UI không hiện tới khi reload. Bản sửa local theo yêu cầu người dùng được ghi ở mục NET-01 bên dưới; chưa merge.
+- NET-01 tái hiện trong nghiệm thu: gửi lại sau offline/online trả HTTP 201, DB có tin nhưng UI không hiện tới khi reload. Đã sửa và merge qua PR #73 tại `931ebe1`; chi tiết ở mục NET-01 bên dưới.
 - A11Y-01: cây accessibility của lịch sử liệt kê tin mới trước tin cũ, khác thứ tự nhìn thấy; cần xác nhận bằng screen reader thật. Chưa sửa.
 - Báo cáo và bằng chứng local: `.call-review/acceptance/ACCEPTANCE.md`, `upload-report.json`, `network-report.json`, `chat-aria.yml`, ảnh trước/sau reload.
 - Các phép thử thiết bị thật, TURN hai mạng, screen reader thật và phục hồi media/background vẫn chưa xác nhận. Chỉ ghi nhận nghiệm thu; không thay đổi mã sản phẩm hoặc mở PR mới.
@@ -72,5 +72,25 @@ Lịch sử bàn giao chi tiết của từng lượt vẫn có trong Git và m�
 - [x] Tổng 40 test frontend, lint và build đạt.
 - [x] E2E backend thật/MongoDB tạm: offline giữ bản nháp; online trả 201, socket bị trì hoãn có chủ đích nhưng tin xuất hiện trước khi nối lại, không reload; kiểm tra một tin trong DB/UI, sau nối lại và reload vẫn không trùng.
 - [x] Người dùng đã duyệt ảnh NET-01 trước reload và cho phép tạo PR draft target `develop`.
+- [x] [PR #73](https://github.com/HoangMinhTu4n/SGU_DACN/pull/73): review không ghi nhận lỗi cần chặn merge; CI test, E2E, GitGuardian và Vercel đều thành công trên head `c232555`. Đã merge vào `develop` tại `931ebe1`.
 
 Nhánh local: `feat/fix-net-01-message-ack`. Chạy `cd Backend` rồi `npm run test:e2e:message-ack`; đặt `NET_01_SCREENSHOT_DIR` để lưu ảnh. Phạm vi chỉ sửa NET-01 cho tin nhắn văn bản; không đổi giao diện, API, xử lý tệp, logic reconnect hay A11Y-01. Ảnh được chụp trước reload, backend local thật và dữ liệu mẫu trong MongoDB tạm.
+
+## A11Y-01 — kết quả xác minh sau PR #73
+
+- [x] Đối chiếu lại mã trên `develop`: `reverseMessages` đảo danh sách trước khi render; cả container và danh sách dùng `column-reverse`. Phù hợp với bằng chứng local `chat-aria.yml`: tin số 2 đứng trước tin số 1 trong cây accessibility, trong khi giao diện nhìn cũ → mới.
+- [ ] Xác nhận thứ tự đọc bằng screen reader thật: đã thử Narrator có sẵn trên Windows; chỉ quan sát được cửa sổ rỗng rồi cửa sổ biến mất, tiến trình không còn chạy. Chưa thu được lượt đọc hợp lệ, không đánh dấu đạt hoặc kết luận hành vi giọng đọc từ cây accessibility.
+- [ ] Xác nhận thông báo tin mới bằng screen reader thật. Lịch sử hiện dùng `role="region"`, chưa có bằng chứng nghiệm thu thông báo tin mới. Các `role="status"`/`role="alert"` ở ô soạn và trạng thái tải chỉ là bằng chứng mã, không thay thế lượt nghe thực tế.
+- Tại lượt xác minh này chưa sửa mã. Sau đó người dùng đã cho phép sửa riêng thứ tự đọc; bản sửa local ở mục dưới. Báo cáo xác minh ban đầu: `.call-review/acceptance/A11Y-01.md`.
+
+## A11Y-01 — bản sửa thứ tự lịch sử, UI đã duyệt
+
+- [x] Test E2E tái hiện trước sửa: DOM trả tin 30 → 11 thay vì 11 → 30.
+- [x] Render lịch sử cũ → mới trong DOM và bố cục; điều chỉnh nhận diện tin trước/tin cuối để giữ nhóm người gửi, mốc giờ và biên nhận đúng tin.
+- [x] E2E trên store mẫu: thứ tự DOM/cây accessibility trùng thứ tự hiển thị; mở/mở lại ở đáy; tải trang cũ bằng nút/bàn phím và cuộn đầu; giữ vị trí khi tải cũ hoặc nhận tin lúc đang đọc; theo tin mới khi ở đáy; 1280/390 px không tràn ngang. Đã thêm vào workflow E2E.
+- [x] 40 test frontend, lint/build; E2E accessibility hiện có và NET-01 đều đạt.
+- [x] Chụp ảnh local `.call-review/a11y-01/history-1280.png` và `history-390.png`; cây accessibility `history-aria.yml`. Chạy lại bằng `cd Backend` rồi `npm run test:a11y:history`; đặt `A11Y_01_SCREENSHOT_DIR` nếu cần ảnh.
+- [x] Người dùng đã duyệt ảnh desktop/mobile và cho phép tạo PR draft target `develop` cho bản sửa này.
+- [ ] CI/review/merge PR A11Y-01. Bản sửa được đóng gói riêng trên nhánh `feat/a11y-01-history-order`; chưa đánh dấu hoàn tất nghiệm thu screen reader thật.
+
+Phạm vi chỉ là thứ tự lịch sử và hành vi cuộn đi kèm; không bổ sung thông báo tin mới hay sửa các phần nghiệm thu khác. Kiểm tra cây accessibility không thay thế lượt nghe bằng screen reader thật; phần này vẫn chưa xác minh do giới hạn Narrator đã ghi ở trên.

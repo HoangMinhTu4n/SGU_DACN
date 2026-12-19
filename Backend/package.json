@@ -19,6 +19,7 @@
     "test:a11y:delete": "node tests/e2e-delete-confirm.js",
     "test:a11y:actions": "node tests/e2e-confirm-actions.js",
     "test:e2e:message-ack": "node tests/e2e-message-ack.js",
+    "test:a11y:history": "node tests/e2e-history-order.js",
     "migrate:check": "node scripts/migrate.js",
     "migrate": "node scripts/migrate.js --apply",
     "archive:messages": "node scripts/archive-messages.js"
