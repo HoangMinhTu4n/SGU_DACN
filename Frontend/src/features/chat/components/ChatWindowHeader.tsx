@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowLeft, MoreHorizontal, Phone, UserMinus, UserPlus, Users, Video } from "lucide-react";
 import { useChatStore } from "@/features/chat/store/useChatStore";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
@@ -19,6 +19,7 @@ export const ChatWindowHeader = ({ chat, canCall }: { chat: Conversation; canCal
     const user = useAuthStore((state) => state.user);
     const setActiveConversation = useChatStore((state) => state.setActiveConversation);
     const leaveGroup = useChatStore((state) => state.leaveGroup);
+    const groupMenuRef = useRef<HTMLButtonElement>(null);
     const [addMemberOpen, setAddMemberOpen] = useState(false);
     const [leaveOpen, setLeaveOpen] = useState(false);
     const [detailsOpen, setDetailsOpen] = useState(false);
@@ -69,7 +70,7 @@ export const ChatWindowHeader = ({ chat, canCall }: { chat: Conversation; canCal
                 </Button>
                 {isGroup && (
                     <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-lg" />} aria-label="Tùy chọn nhóm">
+                        <DropdownMenuTrigger ref={groupMenuRef} render={<Button type="button" variant="ghost" size="icon-lg" />} aria-label="Tùy chọn nhóm">
                             <MoreHorizontal />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -98,7 +99,7 @@ export const ChatWindowHeader = ({ chat, canCall }: { chat: Conversation; canCal
                             </div>
                         </DialogContent>
                     </Dialog>
-                    <AddGroupMemberModal chat={chat} open={addMemberOpen} onOpenChange={setAddMemberOpen} />
+                    <AddGroupMemberModal returnFocus={groupMenuRef} chat={chat} open={addMemberOpen} onOpenChange={setAddMemberOpen} />
                     <ConfirmDialog open={leaveOpen} onOpenChange={setLeaveOpen} title="Rời nhóm"
                         description="Bạn sẽ không còn xem được tin nhắn của nhóm này nữa."
                         confirmLabel="Rời nhóm" destructive onConfirm={() => leaveGroup(chat._id)} />

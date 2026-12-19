@@ -1,7 +1,7 @@
 import { logger } from "@/shared/lib/logger";
 import { useFriendStore } from "@/features/friends/store/useFriendStore";
 import { UserPlus, Users } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { useChatStore } from "@/features/chat/store/useChatStore";
 
 export const NewGroupChatModal = () => {
+    const inviteRef = useRef<HTMLInputElement>(null);
     const [open, setOpen] = useState(false);
     const [groupName, setGroupName] = useState("");
     const [search, setSearch] = useState("");
@@ -32,10 +33,12 @@ export const NewGroupChatModal = () => {
     const handleSelectFriend = (friend: Friend) => {
         setInvitedUsers([...invitedUsers, friend]);
         setSearch("");
+        inviteRef.current?.focus();
     };
 
     const handleRemoveFriend = (user: Friend) => {
         setInvitedUsers(invitedUsers.filter((u) => u._id !== user._id));
+        inviteRef.current?.focus();
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -79,11 +82,11 @@ export const NewGroupChatModal = () => {
                 <Users />
             </DialogTrigger>
 
-            <DialogContent className="sm:max-w-106.25 border-none">
+            <DialogContent className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-w-106.25 border-none">
                 <DialogHeader>
                         <DialogTitle className="capitalize">Tạo nhóm mới</DialogTitle>
                 </DialogHeader>
-                <form className="space-y-4" 
+                <form className="min-w-0 space-y-4"
                     onSubmit={(e) => void handleSubmit(e)}
                 >
                     {/* tên nhóm */}
@@ -107,6 +110,7 @@ export const NewGroupChatModal = () => {
                             Mời thành viên
                         </Label>
                         <Input
+                            ref={inviteRef}
                             id="invite"
                             placeholder="Tìm theo tên hoặc tên đăng nhập"
                             value={search}
@@ -121,6 +125,7 @@ export const NewGroupChatModal = () => {
                         )}
                         
                         {/* danh sách người dùng đã chọn */}
+                        <p role="status" className="text-xs text-muted-foreground">Đã chọn {invitedUsers.length} thành viên</p>
                         <SelectedUsersList
                             invitedUsers={invitedUsers}
                             onRemove={handleRemoveFriend}
