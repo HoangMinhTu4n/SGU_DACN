@@ -28,6 +28,12 @@ export const ChatWindowHeader = ({ chat, canCall }: { chat: Conversation; canCal
     const title = isGroup ? chat.group?.name || "Nhóm chat" : contact?.displayName || "Hội thoại";
     const online = Boolean(contact && onlineUsers.includes(contact._id));
 
+    const handleLeaveGroup = async () => {
+        await leaveGroup(chat._id);
+        // Đặt focus sau khi header và hộp xác nhận của nhóm được gỡ khỏi DOM.
+        requestAnimationFrame(() => document.getElementById("conversation-list")?.focus());
+    };
+
     const call = (type: "audio" | "video") => {
         if (!canCall) return;
         const params = new URLSearchParams({ conversationId: chat._id, type, direction: "outgoing" });
@@ -102,7 +108,7 @@ export const ChatWindowHeader = ({ chat, canCall }: { chat: Conversation; canCal
                     <AddGroupMemberModal returnFocus={groupMenuRef} chat={chat} open={addMemberOpen} onOpenChange={setAddMemberOpen} />
                     <ConfirmDialog returnFocus={groupMenuRef} open={leaveOpen} onOpenChange={setLeaveOpen} title="Rời nhóm"
                         description="Bạn sẽ không còn xem được tin nhắn của nhóm này nữa."
-                        confirmLabel="Rời nhóm" destructive onConfirm={() => leaveGroup(chat._id)} />
+                        confirmLabel="Rời nhóm" destructive onConfirm={handleLeaveGroup} />
                 </>
             ) : <OtherUserProfile user={contact ?? null} open={detailsOpen} setOpen={setDetailsOpen} />}
         </header>

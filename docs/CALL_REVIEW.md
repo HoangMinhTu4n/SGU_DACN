@@ -1,150 +1,57 @@
-# Bàn giao phần cuộc gọi
+# Bàn giao sprint — đối chiếu lịch sử ngày 18–19/12/2026
 
-## Hành vi đã hoàn thiện
+## Kết luận hiện hành
 
-- Dùng lại phiên đang đổ chuông sẽ gửi lại thông báo gọi đến.
-- Một người rời cuộc gọi riêng sẽ kết thúc phiên cho cả hai phía; gọi lại tạo phiên mới.
-- Cuộc gọi kết thúc dọn media và ẩn nút thiết bị. Yêu cầu kết thúc thất bại giữ cửa sổ để thử lại.
-- Nhãn kết nối phản ánh trạng thái RTCPeerConnection.
-- Người gọi chủ động tạo offer khi sẵn sàng; phía nhận chờ thiết bị trước khi trả lời, tránh phụ thuộc thứ tự tải cửa sổ.
-- Video vừa viewport: hai cột desktop, hai hàng mobile. Nút và video có nhãn tiếng Việt; trạng thái có vùng thông báo trực tiếp.
-- Các lần yêu cầu media dùng chung tác vụ đang chờ. Track trả về sau khi dọn phiên được dừng ngay.
-- Sự kiện tin nhắn có đủ loại hội thoại và thành viên, tránh tin cuộc gọi tạo hội thoại thiếu dữ liệu khi mở lại chat. UnreadCount chỉ chứa người nhận.
+Đã đối chiếu Git first-parent của `develop`, nội dung commit, trạng thái và mô tả PR trên GitHub theo ngày Việt Nam (UTC+7).
 
-## Kiểm chứng tự động
+- Ngày 18/12: PR #47–#62, 16 PR đã merge vào `develop`.
+- Ngày 19/12: PR #63–#71, 9 PR đã merge; [PR #72](https://github.com/HoangMinhTu4n/SGU_DACN/pull/72) còn draft, chưa merge tại thời điểm đối chiếu.
+- Tổng cộng: 25 PR đã merge và 1 PR draft. Đây là số PR, không phải số chức năng còn thiếu.
+- Chức năng và bố cục chính đã được triển khai từ ngày 18. Các PR ngày 19 chủ yếu bổ sung focus/nhãn accessibility, sửa lỗi xử lý request và kiểm thử hồi quy trên chức năng có sẵn.
+- Trong phạm vi sprint được ghi nhận ở tài liệu này, đầu việc mã hiện còn chờ đưa vào `develop` là PR #72. Không mở lại các tính năng đã hoàn thành chỉ vì còn kiểm tra nghiệm thu.
 
-- Backend: `npm test -- --reporter=dot` — 38 test.
-- Frontend: `npm test -- --reporter=dot` — 28 test.
-- Frontend: `npm run build` và `npm run lint`.
-- Backend: `npm run test:e2e` — MongoDB tạm, Vite và hai phiên Edge dùng camera/micro giả lập.
+## Phần đã triển khai — không đưa lại vào backlog tính năng
 
-E2E cố tình mở người nhận trước và làm chậm cấp thiết bị, kiểm tra kết nối video/thoại, track nhận từ xa, video đã gắn vào DOM ở cả hai phía, người nhận rời, toàn bộ track local dừng, dùng lại phiên đổ chuông sau reload, từ chối, gọi lại, nhận qua hộp thoại, tắt/bật camera, tắt micro, người gọi kết thúc, hủy khi đổ chuông và nút không tràn ngang ở chiều rộng 390 px và 1280 px.
+| Phần | Bằng chứng | Trạng thái |
+| --- | --- | --- |
+| Danh sách hội thoại, tìm kiếm/bộ lọc, bố cục desktop/mobile, header và cuộn chat | [#48](https://github.com/HoangMinhTu4n/SGU_DACN/pull/48), `11c7dc6`, `22b1c0e`; `docs/UI_UX_CHECKLIST.md` | Đã merge, đã kiểm tra viewport và duyệt ảnh |
+| Bản nháp theo hội thoại, giữ nội dung khi gửi lỗi, nhiều dòng, chống gửi Enter lúc IME đang ghép chữ | [#49](https://github.com/HoangMinhTu4n/SGU_DACN/pull/49), `e7cc2a9` | Đã merge; PR đã ghi kiểm tra Enter/Shift+Enter và lỗi gửi |
+| Hồ sơ cá nhân/người khác, theme, layout màn hình nhỏ và xác nhận thao tác | [#50](https://github.com/HoangMinhTu4n/SGU_DACN/pull/50), `5e45b29` | Đã merge, kiểm tra cả viewport 320 px |
+| Chống trùng bạn bè/tin nhắn; đăng ký trùng tài khoản; tìm người và lời mời | #47, #51–#54 | Đã merge |
+| Vòng đời gọi/nhận/từ chối/gọi lại/kết thúc, dọn media, offer/answer và tin cuộc gọi đầy đủ | [#55](https://github.com/HoangMinhTu4n/SGU_DACN/pull/55)–[#59](https://github.com/HoangMinhTu4n/SGU_DACN/pull/59) | Đã merge, có E2E hai người |
+| Giao diện và trạng thái kết nối cuộc gọi responsive | [#58](https://github.com/HoangMinhTu4n/SGU_DACN/pull/58), `7767a9f` | Đã merge, đã duyệt desktop/mobile |
+| Tên tệp/caption trong lịch sử, metadata archive, trạng thái upload bằng chữ | [#60](https://github.com/HoangMinhTu4n/SGU_DACN/pull/60), [#61](https://github.com/HoangMinhTu4n/SGU_DACN/pull/61) | Đã merge; smoke upload qua backend tới Cloudinary thành công |
+| Khôi phục hội thoại đang mở và tải tin nhắn sau reload; reset khi đăng xuất | [#62](https://github.com/HoangMinhTu4n/SGU_DACN/pull/62), `221fe8f` | Đã merge; không bao gồm lưu bản nháp/tệp chưa gửi qua reload |
+| Tương phản đã sửa, skip link, bàn phím/nhãn và focus các dialog nhóm, kết bạn, tài khoản, hồ sơ, xác nhận | #63–#69 (#65 là tài liệu) | Đã merge, có ảnh duyệt và E2E tương ứng |
+| Dialog cuộc gọi đến: chờ/lỗi/thử lại, focus và không tác động nhầm phiên gọi mới | [#70](https://github.com/HoangMinhTu4n/SGU_DACN/pull/70) | Đã merge; ẩn outline tiêu đề, giữ viền focus nút |
+| Xác nhận xóa hội thoại: chờ/lỗi/thử lại, giữ dữ liệu khi thất bại và focus sau xóa | [#71](https://github.com/HoangMinhTu4n/SGU_DACN/pull/71) | Đã merge |
+| Rời nhóm/hủy kết bạn/chặn: truyền lỗi từ store lên xác nhận để thử lại, focus sau rời nhóm | [#72](https://github.com/HoangMinhTu4n/SGU_DACN/pull/72), `ef2fd30` | Mã đã làm và UI đã duyệt; PR còn draft |
 
-Có thể đặt `CALL_REVIEW_SCREENSHOT_DIR` trỏ tới thư mục đầu ra có sẵn để lưu ảnh E2E.
+Các hash `20beae0` và `2e2cfdd` trên nhánh review local là bản cherry-pick phục vụ xem bản kết hợp, không phải một lượt triển khai tính năng mới. Khi thống kê tiến độ dùng PR đã merge và lịch sử first-parent của `develop`, tránh đếm đôi commit từ nhánh local/merge commit.
 
-## Tệp đính kèm, khôi phục chat và trạng thái sprint
+## Việc thực sự còn lại
 
-### Tệp đính kèm và khôi phục chat — đã hoàn thiện
+### Đóng phần mã hiện tại
 
-- [x] Tiến độ upload dạng chữ và phần trăm; phân biệt đã tải lên máy chủ với đang xử lý tệp. Không dùng progress bar theo yêu cầu duyệt giao diện.
-- [x] Tên tệp và caption trong lịch sử; lưu metadata cho tin nhắn và schema archive, xử lý tên tiếng Việt.
-- [x] Thử upload thực tế qua hàm backend lên Cloudinary thành công; đã xóa tệp mẫu sau khi thử.
-- [x] Khôi phục hội thoại đang mở và tải lại tin nhắn sau reload; reset lựa chọn khi đăng xuất.
+- [ ] Kiểm tra CI/review và merge PR #72 nếu đạt. UI đã được người dùng duyệt.
 
-Kiểm chứng bổ sung: 39 test backend; 30 test frontend; lint và build frontend. Đã chụp giao diện desktop/mobile với API mẫu và xác nhận mở lại hội thoại sau reload. Bản nháp và tệp chưa gửi chưa được lưu qua reload; đây không phải khôi phục nội dung đang soạn.
+Chưa ghi nhận thêm một chức năng mới cụ thể phải viết lại trong sprint này. Sau khi đóng PR #72, tiến hành nghiệm thu; chỉ mở hạng mục sửa mã khi có lỗi tái hiện hoặc yêu cầu mới rõ ràng.
 
-### Các việc còn lại của sprint
+### Kiểm chứng còn thiếu — không phải triển khai lại chức năng
 
-Phạm vi sản phẩm là ứng dụng web responsive, không phát triển ứng dụng Android/iOS. Nghiệm thu sprint tập trung vào website và cuộc gọi WebRTC trong trình duyệt.
+- [ ] Accessibility nghiệm thu: screen reader (đọc lịch sử/thông báo) và đo tương phản các trạng thái chưa đo. Các luồng focus/bàn phím đã có PR và E2E ở bảng trên, không rà lại từ đầu nếu không có regression.
+- [ ] Một lượt hồi quy tích hợp responsive/ô soạn trên bản `develop` cuối. Bố cục responsive đã làm và duyệt ở #48/#50/#58; Enter khi IME ghép chữ và Shift+Enter đã làm/kiểm tra ở #49. Bộ gõ tiếng Việt thực tế là kiểm tra bổ sung, không phải tính năng mới.
+- [ ] Nghiệm thu cuộc gọi ngoài điều kiện giả lập: camera/micro thật, quyền cho phép/từ chối/cấp lại, chất lượng âm thanh; đổi tab/thu nhỏ và mất mạng/có mạng lại; TURN giữa hai mạng với candidate relay được xác nhận.
+- [ ] Nghiệm thu upload từ UI tới Cloudinary trên môi trường tích hợp: ảnh/video/tài liệu, caption, lỗi/thử lại và đọc lịch sử sau reload. Upload và metadata đã triển khai; bằng chứng hiện có gồm smoke backend thật và UI mẫu.
 
-- [ ] Rà accessibility toàn website: điều hướng bàn phím, thứ tự focus, trạng thái focus, nhãn nút và tương phản.
-- [ ] Rà giao diện web responsive ở các kích thước desktop, tablet và điện thoại: tràn ngang, cuộn, ô soạn và thao tác chính.
-- [ ] Kiểm thử nhập tiếng Việt trong ô soạn trên trình duyệt: ghép chữ, Enter để gửi và Shift+Enter để xuống dòng.
-- [ ] Thử cuộc gọi giữa hai phiên trình duyệt với camera/micro thật: cho phép, từ chối và cấp lại quyền; tắt/bật thiết bị; chất lượng âm thanh.
-- [ ] Kiểm thử website khi đổi tab hoặc thu nhỏ cửa sổ, mất mạng và có mạng trở lại; hiển thị đúng trạng thái và cho phép kết nối/gọi lại khi cần.
-- [ ] Thử cuộc gọi web qua TURN giữa hai mạng và xác nhận candidate pair thực sự dùng relay.
-- [ ] Kiểm thử nghiệm thu upload từ giao diện tới Cloudinary trên môi trường tích hợp: ảnh/video/tài liệu, caption, lỗi và thử lại, đọc lại lịch sử sau reload. Lượt smoke Cloudinary hiện kiểm tra trực tiếp hàm backend; ảnh UI dùng API mẫu.
+Các trường hợp thực tế trên chưa có bằng chứng hoàn tất trong lịch sử đã đối chiếu; không đánh dấu đạt, cũng không chuyển thành các dự án triển khai lại. Nếu nghiệm thu phát hiện lỗi thì ghi rõ bước tái hiện, kết quả mong đợi/thực tế và phạm vi sửa.
 
-Kiểm tra bổ sung nếu cần hỗ trợ trình duyệt điện thoại: bàn phím ảo, bộ gõ tiếng Việt và camera/micro trong trình duyệt. Đây là kiểm thử website trên điện thoại, không phải hạng mục mobile app hay điều kiện bắt buộc riêng của sprint hiện tại.
+## Kiểm chứng và giới hạn đã biết
 
-E2E hiện dùng camera/micro giả lập và host ICE; chưa xác nhận chất lượng thiết bị thật hoặc định tuyến TURN. Không đặt yêu cầu chạy nền như ứng dụng native; hành vi đổi tab, thu nhỏ cửa sổ và khôi phục kết nối được đánh giá trong giới hạn của trình duyệt.
+- Lượt kiểm chứng gần nhất: frontend 30 test, lint và build; E2E cho các dialog/bàn phím và request thất bại/thử lại.
+- E2E WebRTC dùng MongoDB tạm, Vite và hai phiên Edge: video/thoại, nhận/từ chối/gọi lại, bật tắt thiết bị, kết thúc và dọn track. Dùng camera/micro giả lập, host ICE; chưa xác nhận chất lượng thiết bị thật hay TURN khác mạng.
+- E2E UI của các lượt bổ sung dùng store/service mẫu hoặc store thật với service lỗi/trì hoãn giả lập. Không xem đó là bằng chứng nghiệm thu API thật từ giao diện.
+- Ảnh UI và `rule.md` lưu local, không push; chỉ tạo PR thay đổi UI sau khi người dùng đã duyệt ảnh.
+- Phạm vi sản phẩm là website responsive, không phát triển ứng dụng Android/iOS. Kiểm tra trình duyệt điện thoại thật là bổ sung khi cần hỗ trợ; không đặt yêu cầu chạy nền như ứng dụng native.
 
-### Accessibility — phần đã triển khai và kiểm chứng
-
-- [x] Bổ sung liên kết bỏ qua điều hướng đến vùng chat hoặc danh sách hội thoại; chuyển focus khi mở/quay lại chat ở viewport dưới 1024 px.
-- [x] Vùng lịch sử nhận focus để cuộn bằng bàn phím; thêm nút tải tin cũ để không phụ thuộc thao tác cuộn.
-- [x] Bổ sung nhãn nút avatar mở hồ sơ, nhãn video đính kèm; liên kết lỗi đăng nhập với ô nhập bằng `aria-invalid` và `aria-describedby`.
-- [x] Bổ sung outline focus mặc định cho điều khiển/link; sửa màu chữ tin đã gửi ở dark mode và token destructive cho chữ lỗi/nút ở hai theme.
-- Kiểm chứng: 30 test frontend, build và lint; `cd Backend && npm run test:a11y` chạy Edge headless với dữ liệu store mẫu, kiểm tra lỗi đăng nhập, Enter mở hội thoại, chuyển focus mobile, skip link, focus lịch sử, Enter tải tin cũ và tràn ngang của màn danh sách ở 390/768/1280 px.
-
-Chưa đánh dấu hoàn tất mục rà accessibility toàn website: cần rà tiếp các dialog/menu, thứ tự đọc lịch sử với screen reader và tương phản đầy đủ trên các màn/trạng thái. Kiểm tra viewport ở lượt này chỉ là smoke màn danh sách, chưa thay thế nghiệm thu responsive toàn website.
-
-### Duyệt UI và công việc còn lại sau lượt này
-
-- [x] Chụp UI chat desktop 1440 × 900 và điện thoại 390 × 844 ở light/dark mode; ảnh focus bàn phím và lỗi đăng nhập (dữ liệu hội thoại mẫu).
-- [x] Người dùng đã duyệt bộ ảnh UI và cho phép tạo PR vào `develop`.
-- [ ] Rà bàn phím, giữ/trả focus trong dialog và menu: hồ sơ, kết bạn, tạo nhóm, thêm thành viên, xác nhận và cuộc gọi.
-- [ ] Kiểm tra thứ tự đọc lịch sử và thông báo trạng thái bằng screen reader.
-- [ ] Đo tương phản trên toàn bộ màn hình, theme và trạng thái còn lại.
-- [ ] Nghiệm thu responsive toàn bộ màn hình ở desktop/tablet/điện thoại, gồm cuộn và ô soạn.
-
-Các mục nhập tiếng Việt, thiết bị thật, mất mạng/khôi phục, TURN hai mạng và upload Cloudinary tích hợp ở danh sách sprint phía trên vẫn chưa hoàn tất. Ảnh duyệt lưu local trong `.call-review/`; quy tắc agent lưu local tại `rule.md`, không đưa vào Git.
-
-### Lượt tiếp theo — bàn phím trong dialog nhóm
-
-- [x] Rà CI và diff; merge PR #63 → #64 → #65 vào `develop` theo thứ tự, mọi check/status có báo cáo đều thành công (gồm E2E WebRTC ở PR thay đổi mã).
-- [x] Tái hiện mất focus sau khi chọn người trong dialog tạo nhóm; trả focus về ô mời thành viên khi chọn/bỏ chọn trong hai dialog nhóm.
-- [x] Dialog thêm thành viên nhận focus ở ô mời và trả focus về nút tùy chọn nhóm khi đóng bằng Escape.
-- [x] Không gợi ý lại người đã chọn; thông báo số thành viên đã chọn bằng vùng status.
-- [x] Giới hạn chiều cao dialog, cho cuộn khi viewport thấp; tên dài không đẩy nút bỏ chọn ra ngoài.
-- [x] E2E Edge với store mẫu ở 1280 × 800, 768 × 800, 390 × 620 và kiểm tra chiều cao 390 × 480: Enter chọn/bỏ chọn, Tab/Shift+Tab trong dialog, Escape và focus trả về, không tràn ngang.
-- [x] 30 test frontend, lint, build và E2E accessibility trước đó đều qua.
-- [x] Người dùng đã duyệt ảnh UI dialog nhóm và cho phép tạo PR draft vào `develop` cho phạm vi thay đổi lần này.
-
-Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:groups`. Đặt `GROUP_DIALOG_SCREENSHOT_DIR` để lưu ảnh; ảnh dùng dữ liệu mẫu, không nghiệm thu thao tác tạo nhóm/thêm người qua API thật. Các mục dialog hồ sơ/kết bạn/xác nhận/cuộc gọi, screen reader và nghiệm thu responsive toàn website vẫn còn mở.
-
-### Lượt tiếp theo — bàn phím trong dialog kết bạn
-
-- [x] Rà CI và diff PR #66; các check/status đều thành công, không có nhận xét yêu cầu sửa; đã merge vào `develop` (merge commit `5293ca3`).
-- [x] Tái hiện mất focus sau tìm kiếm do ô nhập bị disable; dùng trạng thái chỉ đọc khi chờ và trả focus về ô tìm kiếm khi hoàn tất, kể cả khi kích hoạt nút Tìm bằng bàn phím.
-- [x] Chọn người bằng Enter chuyển focus tới ô lời nhắn; Quay lại hoặc gửi thành công đưa focus về ô tìm kiếm và giữ kết quả đã tìm.
-- [x] Gửi lỗi giữ lời nhắn và trả focus về ô lời nhắn để sửa/thử lại; bổ sung vùng status thông báo số kết quả tìm kiếm.
-- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: tìm kiếm có/không có kết quả, chọn/quay lại, gửi lỗi/thử lại/thành công, Tab/Shift+Tab, Escape trả focus về nút mở dialog, kiểm tra tràn ngang và giới hạn viewport.
-- [x] 30 test frontend, lint, build và E2E dialog kết bạn đã qua; chụp UI desktop/tablet/điện thoại, trạng thái lỗi và dark mode.
-- [x] Người dùng đã duyệt bộ ảnh dialog kết bạn lần này và cho phép tạo PR draft target `develop`.
-
-Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:friends`; đặt `FRIEND_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng store/service mẫu, gồm lỗi gửi giả lập, chưa thay thế nghiệm thu kết bạn qua API thật hoặc screen reader. Các mục dialog hồ sơ/xác nhận/cuộc gọi và nghiệm thu accessibility/responsive toàn website vẫn chưa hoàn tất.
-
-### Lượt tiếp theo — bàn phím trong dialog tài khoản
-
-- [x] Rà diff và CI PR #67; mọi check/status đều thành công, không có nhận xét yêu cầu sửa; merge vào `develop` (merge commit `166dc3c`).
-- [x] Khi mở dialog tài khoản từ menu, đặt focus ban đầu ở tab Hồ sơ; khi đóng bằng Escape hoặc nút Đóng, trả focus về nút menu tài khoản.
-- [x] Bổ sung tên cho nhóm tab và vùng nội dung; vùng nội dung nhận focus để cuộn bằng bàn phím, viền focus đặt trong khung.
-- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: mở từ menu, mũi tên + Enter chuyển tab, Space đổi theme, End cuộn vùng nội dung, Tab/Shift+Tab trong dialog, Escape/nút Đóng và mở lại; kiểm tra tràn ngang và giới hạn viewport.
-- [x] 30 test frontend, lint, build và E2E dialog tài khoản đã qua; chụp tab Hồ sơ/Giao diện, desktop/tablet/điện thoại, light/dark mode và vùng form sau cuộn.
-- [x] Người dùng đã duyệt bộ ảnh dialog tài khoản lần này và cho phép tạo PR draft target `develop`.
-
-Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:profile`; đặt `PROFILE_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng tài khoản mẫu, không gửi cập nhật hồ sơ/ảnh đại diện tới API thật và chưa xác nhận screen reader. Phần hồ sơ người khác, dialog xác nhận/cuộc gọi, tương phản và nghiệm thu accessibility/responsive toàn website vẫn còn mở.
-
-### Lượt tiếp theo — hồ sơ người khác và focus hộp xác nhận
-
-- [x] Rà diff và CI PR #68; mọi check/status đều thành công, không có nhận xét yêu cầu sửa; merge vào `develop` (merge commit `7b7964f`).
-- [x] Hồ sơ người khác nhận focus ở tiêu đề khi mở từ header hoặc avatar tin nhắn; đóng trả focus về nơi đã mở.
-- [x] Hộp xác nhận đặt focus ban đầu ở Hủy; hỗ trợ điểm trả focus tùy chọn và giới hạn chiều cao khi cần cuộn.
-- [x] Hủy/Escape từ xác nhận hủy kết bạn/chặn trả focus về đúng nút trong hồ sơ, chỉ đóng một tầng; khi nút mở đã bị xóa sau thành công giả lập thì focus về tiêu đề hồ sơ.
-- [x] Xác nhận rời nhóm trả focus về nút tùy chọn nhóm khi hủy bằng Escape.
-- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: Tab/Shift+Tab trong hồ sơ/xác nhận, Hủy/Escape, không gọi thao tác khi hủy, focus dự phòng và giới hạn viewport; xác nhận rời nhóm được kiểm tra ở chiều rộng 1280/390.
-- [x] 30 test frontend, lint, build và E2E hồ sơ/xác nhận đã qua; chụp desktop/tablet/điện thoại, light/dark mode và xác nhận rời nhóm.
-- [x] Bỏ đường kẻ phân cách giữa nội dung và hàng nút trong ConfirmDialog theo phản hồi UI.
-- [x] Thu hẹp ConfirmDialog so với card hồ sơ bên dưới: chừa 2rem mỗi bên trên điện thoại, tối đa 22rem từ breakpoint sm; thêm bóng để phân biệt tầng dialog.
-- [x] Người dùng đã duyệt lại bộ ảnh sau khi bỏ đường kẻ và thu hẹp hộp xác nhận; cho phép tạo PR draft target `develop`.
-
-Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:contacts`; đặt `CONTACT_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng store mẫu, chỉ mô phỏng thành công hủy kết bạn để kiểm tra focus; không gọi API hủy/chặn/rời nhóm thật. Chưa nghiệm thu lỗi request hoặc screen reader. Dialog cuộc gọi, kiểm tra toàn bộ hộp xác nhận khi request đang chờ/thất bại, tương phản và accessibility/responsive toàn website vẫn còn mở.
-
-### Lượt tiếp theo — trạng thái và bàn phím trong dialog cuộc gọi đến
-
-- [x] Rà diff và CI PR #69; chờ E2E/backend hoàn tất thành công rồi mới merge vào `develop` (merge commit `fa54922`).
-- [x] Sửa từ chối thất bại vẫn đóng dialog: giữ lời mời gọi đến, hiển thị lỗi và cho thử lại; bổ sung lỗi khi chấp nhận thất bại.
-- [x] Thông báo trạng thái đang nhận/từ chối bằng vùng status; khóa hai nút khi chờ và chặn gửi trùng tác vụ.
-- [x] Focus vào tiêu đề lúc mở/đang chờ; thêm mô tả loại cuộc gọi và người gọi; khi đóng trả focus về nơi trước đó. Dùng nhãn Cuộc gọi thoại thay cho Cuộc gọi audio.
-- [x] Reset trạng thái theo phiên gọi; phản hồi nhận/từ chối cũ không đóng lời mời mới hoặc mở cửa sổ cho phiên đã bị thay thế.
-- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: Tab/Shift+Tab, Escape không làm mất lời mời, chờ/lỗi/thử lại nhận và từ chối, focus sau đóng, không tràn ngang và phản hồi cũ khi có cuộc gọi mới.
-- [x] 30 test frontend, lint và build đã qua; chụp trạng thái đổ chuông/chờ/lỗi ở desktop/tablet/điện thoại và light/dark mode.
-- [x] E2E WebRTC tích hợp đã qua sau thay đổi: hai phiên trình duyệt, nhận/từ chối/gọi lại, video/thoại, tắt bật thiết bị và kết thúc; camera/micro giả lập, host ICE, không xác nhận TURN.
-- [x] Ẩn outline riêng ở tiêu đề dialog cuộc gọi đến theo phản hồi UI; giữ focus tiêu đề và viền focus các nút khi dùng Tab.
-- [x] Người dùng đã duyệt lại bộ ảnh sau khi ẩn outline tiêu đề, giữ viền focus nút khi Tab; cho phép tạo PR draft target `develop`.
-
-Chạy kiểm thử UI: `cd Backend` rồi `npm run test:a11y:incoming`; đặt `INCOMING_CALL_SCREENSHOT_DIR` để lưu ảnh. Kiểm thử UI dùng store/service mẫu và lỗi mạng giả lập, không gọi người thật. Luồng nhận thành công chỉ kiểm tra URL cửa sổ bằng mock; E2E WebRTC tích hợp là kiểm chứng riêng. Chưa nghiệm thu thiết bị thật, TURN, screen reader hoặc toàn bộ cửa sổ cuộc gọi. Các mục hộp xác nhận khi request đang chờ/thất bại và nghiệm thu toàn website vẫn còn mở.
-
-### Lượt tiếp theo — xác nhận xóa hội thoại khi chờ/lỗi
-
-- [x] Rà diff và CI PR #70; chờ E2E hoàn tất thành công rồi merge vào `develop` (merge commit `d93de9e`).
-- [x] ConfirmDialog tự quản lý trạng thái chờ, chặn gửi trùng và ngăn đóng bằng Hủy/X/Escape/bấm ngoài trong khi request đang chạy; hiển thị status Đang xử lý.
-- [x] Xóa hội thoại riêng/nhóm đưa lỗi lên dialog: giữ hội thoại và hộp xác nhận khi thất bại, hiển thị lỗi để thử lại; chỉ thông báo thành công sau khi xóa thành công.
-- [x] Hủy sau lỗi trả focus về nút tùy chọn hội thoại; xóa thành công trả focus về danh sách khi thẻ đã bị gỡ. Đóng/mở lại không giữ lỗi cũ.
-- [x] Giữ bố cục xác nhận đã duyệt: chiều ngang gọn, không đường kẻ giữa nội dung/nút, tiêu đề không outline nhưng nút vẫn có focus khi dùng bàn phím.
-- [x] E2E với store thật và service mẫu ở 1280 × 800, 768 × 800, 390 × 620 cho cả hội thoại riêng/nhóm: chờ, chặn đóng/gửi trùng, lỗi giữ dữ liệu, hủy/mở lại, thử lại thành công, focus và giới hạn viewport.
-- [x] 30 test frontend, lint, build, E2E xóa hội thoại và E2E hồi quy hồ sơ/xác nhận đã qua.
-- [x] Người dùng đã duyệt bộ ảnh trạng thái chờ/lỗi xóa hội thoại và cho phép tạo PR draft target `develop`.
-
-Chạy: `cd Backend` rồi `npm run test:a11y:delete`; đặt `DELETE_CONFIRM_SCREENSHOT_DIR` để lưu ảnh. Kiểm thử dùng service trì hoãn/lỗi giả lập; không xóa hội thoại thật trên môi trường tích hợp. Phần lỗi request của rời nhóm/hủy kết bạn/chặn vẫn cần xử lý và kiểm chứng riêng vì các store hiện tự bắt lỗi. Chưa đánh dấu hoàn tất accessibility/responsive toàn website, screen reader, thiết bị thật, TURN hoặc upload Cloudinary tích hợp.
+Lịch sử bàn giao chi tiết của từng lượt vẫn có trong Git và mô tả PR. Tài liệu hiện tại thay các danh sách “còn lại” bị lặp, không xóa bằng chứng lịch sử.

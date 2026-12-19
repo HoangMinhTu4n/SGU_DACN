@@ -503,6 +503,7 @@ export const useChatStore = create<ChatState>()(
                     get().removeConversation(conversationId);
                 } catch (error) {
                     logger.error("Lỗi xảy ra khi rời nhóm", error);
+                    throw error;
                 } finally {
                     set({ loading: false });
                 }
