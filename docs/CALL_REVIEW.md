@@ -120,3 +120,18 @@ Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:profile`; đặt `PRO
 - [x] Người dùng đã duyệt lại bộ ảnh sau khi bỏ đường kẻ và thu hẹp hộp xác nhận; cho phép tạo PR draft target `develop`.
 
 Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:contacts`; đặt `CONTACT_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng store mẫu, chỉ mô phỏng thành công hủy kết bạn để kiểm tra focus; không gọi API hủy/chặn/rời nhóm thật. Chưa nghiệm thu lỗi request hoặc screen reader. Dialog cuộc gọi, kiểm tra toàn bộ hộp xác nhận khi request đang chờ/thất bại, tương phản và accessibility/responsive toàn website vẫn còn mở.
+
+### Lượt tiếp theo — trạng thái và bàn phím trong dialog cuộc gọi đến
+
+- [x] Rà diff và CI PR #69; chờ E2E/backend hoàn tất thành công rồi mới merge vào `develop` (merge commit `fa54922`).
+- [x] Sửa từ chối thất bại vẫn đóng dialog: giữ lời mời gọi đến, hiển thị lỗi và cho thử lại; bổ sung lỗi khi chấp nhận thất bại.
+- [x] Thông báo trạng thái đang nhận/từ chối bằng vùng status; khóa hai nút khi chờ và chặn gửi trùng tác vụ.
+- [x] Focus vào tiêu đề lúc mở/đang chờ; thêm mô tả loại cuộc gọi và người gọi; khi đóng trả focus về nơi trước đó. Dùng nhãn Cuộc gọi thoại thay cho Cuộc gọi audio.
+- [x] Reset trạng thái theo phiên gọi; phản hồi nhận/từ chối cũ không đóng lời mời mới hoặc mở cửa sổ cho phiên đã bị thay thế.
+- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: Tab/Shift+Tab, Escape không làm mất lời mời, chờ/lỗi/thử lại nhận và từ chối, focus sau đóng, không tràn ngang và phản hồi cũ khi có cuộc gọi mới.
+- [x] 30 test frontend, lint và build đã qua; chụp trạng thái đổ chuông/chờ/lỗi ở desktop/tablet/điện thoại và light/dark mode.
+- [x] E2E WebRTC tích hợp đã qua sau thay đổi: hai phiên trình duyệt, nhận/từ chối/gọi lại, video/thoại, tắt bật thiết bị và kết thúc; camera/micro giả lập, host ICE, không xác nhận TURN.
+- [x] Ẩn outline riêng ở tiêu đề dialog cuộc gọi đến theo phản hồi UI; giữ focus tiêu đề và viền focus các nút khi dùng Tab.
+- [x] Người dùng đã duyệt lại bộ ảnh sau khi ẩn outline tiêu đề, giữ viền focus nút khi Tab; cho phép tạo PR draft target `develop`.
+
+Chạy kiểm thử UI: `cd Backend` rồi `npm run test:a11y:incoming`; đặt `INCOMING_CALL_SCREENSHOT_DIR` để lưu ảnh. Kiểm thử UI dùng store/service mẫu và lỗi mạng giả lập, không gọi người thật. Luồng nhận thành công chỉ kiểm tra URL cửa sổ bằng mock; E2E WebRTC tích hợp là kiểm chứng riêng. Chưa nghiệm thu thiết bị thật, TURN, screen reader hoặc toàn bộ cửa sổ cuộc gọi. Các mục hộp xác nhận khi request đang chờ/thất bại và nghiệm thu toàn website vẫn còn mở.
