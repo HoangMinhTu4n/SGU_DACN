@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -16,9 +16,11 @@ interface AddGroupMemberModalProps {
     chat: Conversation;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    returnFocus?: RefObject<HTMLElement | null>;
 }
 
-export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMemberModalProps) => {
+export const AddGroupMemberModal = ({ chat, open, onOpenChange, returnFocus }: AddGroupMemberModalProps) => {
+    const inviteRef = useRef<HTMLInputElement>(null);
     const { friends, getFriendList } = useFriendStore();
     const { addGroupMembers, loading } = useChatStore();
     const [search, setSearch] = useState("");
@@ -36,8 +38,8 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
     );
 
     const availableFriends = useMemo(
-        () => friends.filter((friend) => !existingMemberIds.has(friend._id)),
-        [friends, existingMemberIds]
+        () => friends.filter((friend) => !existingMemberIds.has(friend._id) && !invitedUsers.some((member) => member._id === friend._id)),
+        [friends, existingMemberIds, invitedUsers]
     );
 
     const filteredFriends = useMemo(() => {
@@ -59,10 +61,12 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
         }
         setInvitedUsers([...invitedUsers, friend]);
         setSearch("");
+        inviteRef.current?.focus();
     };
 
     const handleRemoveFriend = (user: Friend) => {
         setInvitedUsers(invitedUsers.filter((member) => member._id !== user._id));
+        inviteRef.current?.focus();
     };
 
     const handleSubmit = async (event: React.FormEvent) => {
@@ -96,16 +100,18 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
 
     return (
         <Dialog open={open} onOpenChange={handleClose}>
-            <DialogContent className="sm:max-w-106.25 border-none">
+            <DialogContent initialFocus={inviteRef} finalFocus={returnFocus}
+                className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-w-106.25 border-none">
                 <DialogHeader>
                     <DialogTitle className="capitalize">Thêm thành viên vào nhóm</DialogTitle>
                 </DialogHeader>
-                <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
+                <form className="min-w-0 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
                     <div className="space-y-2">
                         <Label htmlFor="invite" className="text-sm font-semibold">
                             Mời thành viên
                         </Label>
                         <Input
+                            ref={inviteRef}
                             id="invite"
                             placeholder="Tìm theo tên hoặc tên đăng nhập"
                             value={search}
@@ -117,11 +123,12 @@ export const AddGroupMemberModal = ({ chat, open, onOpenChange }: AddGroupMember
                                 onSelect={handleSelectFriend}
                             />
                         )}
+                        <p role="status" className="text-xs text-muted-foreground">Đã chọn {invitedUsers.length} thành viên</p>
                         <SelectedUsersList
                             invitedUsers={invitedUsers}
                             onRemove={handleRemoveFriend}
                         />
-                        {availableFriends.length === 0 && (
+                        {friends.every((friend) => existingMemberIds.has(friend._id)) && (
                             <div className="text-sm text-muted-foreground flex items-center gap-2">
                                 <Users className="size-4" />
                                 Tất cả bạn bè đã ở trong nhóm.
