@@ -1,4 +1,4 @@
-import { useRef, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import {
     Dialog,
     DialogContent,
@@ -35,30 +35,53 @@ export const ConfirmDialog = ({
     onConfirm,
 }: ConfirmDialogProps) => {
     const cancelRef = useRef<HTMLButtonElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const requestInFlight = useRef(false);
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState("");
+    const busy = loading || pending;
+
+    const handleOpenChange = (nextOpen: boolean) => {
+        if (!nextOpen && (requestInFlight.current || busy)) return;
+        if (!nextOpen) setError("");
+        onOpenChange(nextOpen);
+    };
 
     const handleConfirm = async () => {
+        if (requestInFlight.current || busy) return;
+        requestInFlight.current = true;
+        setPending(true);
+        setError("");
+        titleRef.current?.focus();
         try {
             await onConfirm();
-        } finally {
             onOpenChange(false);
+        } catch {
+            setError("Chưa thể hoàn tất thao tác. Vui lòng thử lại.");
+        } finally {
+            requestInFlight.current = false;
+            setPending(false);
         }
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent initialFocus={cancelRef} finalFocus={returnFocus} className="max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-4rem)] overflow-y-auto shadow-xl sm:max-w-[22rem]">
+        <Dialog open={open} onOpenChange={handleOpenChange}
+            onOpenChangeComplete={(isOpen) => { if (!isOpen) setError(""); }}>
+            <DialogContent showCloseButton={!busy} initialFocus={cancelRef} finalFocus={returnFocus} className="max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-4rem)] overflow-y-auto shadow-xl sm:max-w-[22rem]">
                 <DialogHeader>
-                    <DialogTitle className="pr-8">{title}</DialogTitle>
+                    <DialogTitle ref={titleRef} tabIndex={-1} className="pr-8 focus-visible:outline-none">{title}</DialogTitle>
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
-                <DialogFooter className="border-0">
-                    <Button ref={cancelRef} type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                {busy && <p role="status" className="text-sm text-muted-foreground">Đang xử lý...</p>}
+                {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+                <DialogFooter className="border-0" aria-busy={busy}>
+                    <Button ref={cancelRef} type="button" variant="outline" disabled={busy} onClick={() => handleOpenChange(false)}>
                         {cancelLabel}
                     </Button>
                     <Button
                         type="button"
                         variant={destructive ? "destructive" : "default"}
-                        disabled={loading}
+                        disabled={busy}
                         onClick={() => void handleConfirm()}
                     >
                         {confirmLabel}

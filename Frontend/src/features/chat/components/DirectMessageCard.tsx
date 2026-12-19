@@ -1,4 +1,3 @@
-import { logger } from "@/shared/lib/logger";
 import type { Conversation } from "@/shared/types/chat"
 import { ChatCard } from "@/features/chat/components/ChatCard";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
@@ -39,13 +38,10 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
     }
 
     const handleDeleteConversation = async () => {
-        try {
-            await deleteConversation(convo._id);
-            toast.success("Đã xóa cuộc trò chuyện");
-        } catch (error) {
-            logger.error("Xóa cuộc trò chuyện thất bại", error);
-            toast.error("Không thể xóa cuộc trò chuyện. Vui lòng thử lại.");
-        }
+        await deleteConversation(convo._id);
+        // Đợi thẻ hội thoại và dialog gỡ khỏi DOM trước khi đặt focus dự phòng.
+        requestAnimationFrame(() => document.getElementById("conversation-list")?.focus());
+        toast.success("Đã xóa cuộc trò chuyện");
     };
 
     
@@ -67,6 +63,7 @@ export const DirectMessageCard = ( { convo }: { convo: Conversation }) => {
         onDelete={() => setConfirmOpen(true)}
     />
         <ConfirmDialog
+            returnFocus={() => document.getElementById(`conversation-options-${convo._id}`) ?? document.getElementById("conversation-list")}
             open={confirmOpen}
             onOpenChange={setConfirmOpen}
             title="Xóa cuộc trò chuyện"

@@ -16,6 +16,7 @@
     "test:a11y:profile": "node tests/e2e-profile-dialog.js",
     "test:a11y:contacts": "node tests/e2e-contact-dialogs.js",
     "test:a11y:incoming": "node tests/e2e-incoming-call-dialog.js",
+    "test:a11y:delete": "node tests/e2e-delete-confirm.js",
     "migrate:check": "node scripts/migrate.js",
     "migrate": "node scripts/migrate.js --apply",
     "archive:messages": "node scripts/archive-messages.js"
