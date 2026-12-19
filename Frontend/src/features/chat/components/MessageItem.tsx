@@ -75,6 +75,8 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                     {startsGroup && (
                         <button
                             type="button"
+                            aria-label={`Xem hồ sơ ${participant?.user.displayName || "người gửi"}`}
+                            disabled={!participant || !onAvatarClick}
                             onClick={() => participant?.user && onAvatarClick?.(participant.user)}
                             className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
@@ -133,6 +135,7 @@ export const MessageItem = ({ message, index, messages, selectedConvo, lastMessa
                             <div className="overflow-hidden rounded-xl border border-border/80 bg-transparent">
                                 <video
                                     src={message.fileUrl}
+                                    aria-label={attachmentName}
                                     controls
                                     className="h-auto max-h-80 w-full max-w-[320px] md:max-w-105"
                                 />

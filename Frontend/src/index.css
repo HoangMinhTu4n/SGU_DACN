@@ -241,6 +241,11 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
+  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
   body {
     @apply text-slate-800 dark:text-slate-200 bg-background;
   }
