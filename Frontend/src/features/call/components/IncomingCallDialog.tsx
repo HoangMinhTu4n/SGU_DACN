@@ -57,7 +57,7 @@ const IncomingCallPrompt = ({ incomingCall, titleRef }: { incomingCall: Call; ti
     return (
         <>
             <DialogHeader>
-                <DialogTitle ref={titleRef} tabIndex={-1}>Cuộc gọi đến</DialogTitle>
+                <DialogTitle ref={titleRef} tabIndex={-1} className="focus-visible:outline-none">Cuộc gọi đến</DialogTitle>
                 <DialogDescription className="sr-only">{callType} từ {callerName}.</DialogDescription>
             </DialogHeader>
             <div className="flex min-w-0 items-center gap-3">

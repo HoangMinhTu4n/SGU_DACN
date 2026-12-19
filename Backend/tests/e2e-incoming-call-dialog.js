@@ -97,6 +97,15 @@ try {
         await focusTitle();
         assert.equal(await dialog.getByRole('button', { name: 'Từ chối', exact: true }).isEnabled(), true);
         await capture(`incoming-reject-error-${width}`);
+        assert.equal(await title.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+        for (const [name, suffix] of [['Từ chối', 'reject'], ['Chấp nhận', 'accept']]) {
+            await page.keyboard.press('Tab');
+            const button = dialog.getByRole('button', { name, exact: true });
+            assert.equal(await button.evaluate(el => el === document.activeElement && el.matches(':focus-visible')), true);
+            assert.notEqual(await button.evaluate(el => getComputedStyle(el).boxShadow), 'none');
+            await capture(`incoming-button-focus-${suffix}-${width}`);
+        }
+        await title.focus();
         if (width === 390) {
             await page.evaluate(async () => { (await import('/src/shared/store/useThemeStore.ts')).useThemeStore.getState().setTheme(true); });
             await capture('incoming-reject-error-dark-390');
