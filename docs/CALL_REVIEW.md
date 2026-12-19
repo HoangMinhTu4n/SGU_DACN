@@ -105,3 +105,18 @@ Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:friends`; đặt `FRI
 - [x] Người dùng đã duyệt bộ ảnh dialog tài khoản lần này và cho phép tạo PR draft target `develop`.
 
 Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:profile`; đặt `PROFILE_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng tài khoản mẫu, không gửi cập nhật hồ sơ/ảnh đại diện tới API thật và chưa xác nhận screen reader. Phần hồ sơ người khác, dialog xác nhận/cuộc gọi, tương phản và nghiệm thu accessibility/responsive toàn website vẫn còn mở.
+
+### Lượt tiếp theo — hồ sơ người khác và focus hộp xác nhận
+
+- [x] Rà diff và CI PR #68; mọi check/status đều thành công, không có nhận xét yêu cầu sửa; merge vào `develop` (merge commit `7b7964f`).
+- [x] Hồ sơ người khác nhận focus ở tiêu đề khi mở từ header hoặc avatar tin nhắn; đóng trả focus về nơi đã mở.
+- [x] Hộp xác nhận đặt focus ban đầu ở Hủy; hỗ trợ điểm trả focus tùy chọn và giới hạn chiều cao khi cần cuộn.
+- [x] Hủy/Escape từ xác nhận hủy kết bạn/chặn trả focus về đúng nút trong hồ sơ, chỉ đóng một tầng; khi nút mở đã bị xóa sau thành công giả lập thì focus về tiêu đề hồ sơ.
+- [x] Xác nhận rời nhóm trả focus về nút tùy chọn nhóm khi hủy bằng Escape.
+- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: Tab/Shift+Tab trong hồ sơ/xác nhận, Hủy/Escape, không gọi thao tác khi hủy, focus dự phòng và giới hạn viewport; xác nhận rời nhóm được kiểm tra ở chiều rộng 1280/390.
+- [x] 30 test frontend, lint, build và E2E hồ sơ/xác nhận đã qua; chụp desktop/tablet/điện thoại, light/dark mode và xác nhận rời nhóm.
+- [x] Bỏ đường kẻ phân cách giữa nội dung và hàng nút trong ConfirmDialog theo phản hồi UI.
+- [x] Thu hẹp ConfirmDialog so với card hồ sơ bên dưới: chừa 2rem mỗi bên trên điện thoại, tối đa 22rem từ breakpoint sm; thêm bóng để phân biệt tầng dialog.
+- [x] Người dùng đã duyệt lại bộ ảnh sau khi bỏ đường kẻ và thu hẹp hộp xác nhận; cho phép tạo PR draft target `develop`.
+
+Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:contacts`; đặt `CONTACT_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng store mẫu, chỉ mô phỏng thành công hủy kết bạn để kiểm tra focus; không gọi API hủy/chặn/rời nhóm thật. Chưa nghiệm thu lỗi request hoặc screen reader. Dialog cuộc gọi, kiểm tra toàn bộ hộp xác nhận khi request đang chờ/thất bại, tương phản và accessibility/responsive toàn website vẫn còn mở.
