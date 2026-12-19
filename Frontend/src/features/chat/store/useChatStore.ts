@@ -162,6 +162,7 @@ export const useChatStore = create<ChatState>()(
                     const {activeConversationId} = get();
                     const targetConversationId = conversationId ?? activeConversationId ?? undefined;
                     const message = await chatService.sendPrivateMessage(receiverId, content, type, targetConversationId);
+                    await get().addMessage(message);
                     set((state)=>(
                         {
                             conversations: state.conversations.map((c) => c._id === targetConversationId ? {...c, seenby: []} : c),
@@ -175,6 +176,7 @@ export const useChatStore = create<ChatState>()(
             sendGroupMessage: async (conversationId, content, type) => {
                 try {
                     const message = await chatService.sendGroupMessage(conversationId, content, type);
+                    await get().addMessage(message);
                     set((state)=>({
                         conversations: state.conversations.map((c) => c._id === conversationId ? {...c, seenby: []} : c),
                     }));
@@ -219,7 +221,8 @@ export const useChatStore = create<ChatState>()(
                     message.isOwn = message.senderId === user?._id;
 
                     const convoId = message.conversationId;
-                    if (!get().messages[convoId]?.items.length) {
+                    // Bucket rỗng đã tải vẫn hợp lệ: HTTP ack phải hiện ngay, không chờ tải lại.
+                    if (!get().messages[convoId]) {
                         await fetchMessages(convoId);
                     }
 

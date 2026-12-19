@@ -18,6 +18,7 @@
     "test:a11y:incoming": "node tests/e2e-incoming-call-dialog.js",
     "test:a11y:delete": "node tests/e2e-delete-confirm.js",
     "test:a11y:actions": "node tests/e2e-confirm-actions.js",
+    "test:e2e:message-ack": "node tests/e2e-message-ack.js",
     "migrate:check": "node scripts/migrate.js",
     "migrate": "node scripts/migrate.js --apply",
     "archive:messages": "node scripts/archive-messages.js"
