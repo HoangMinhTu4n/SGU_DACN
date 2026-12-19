@@ -1,5 +1,9 @@
 # Frontend Handoff — Contract backend & việc còn lại
 
+Trạng thái chốt phạm vi ngày 19/12/2026: người dùng chỉ có một laptop; các phép nghiệm thu thực tế không tự thực hiện được đã bỏ khỏi checklist và sprint, không đánh dấu đạt. Sprint không còn mục chờ trong phạm vi đã chấp thuận; chi tiết và giới hạn bằng chứng xem [CALL_REVIEW.md](CALL_REVIEW.md).
+
+> Tài liệu lịch sử tại ngày 06/12/2026. Trạng thái sprint và danh sách còn thiếu hiện hành nằm ở [CALL_REVIEW.md](CALL_REVIEW.md); không dùng các đề xuất hoặc trạng thái “chưa làm” bên dưới để mở lại công việc đã hoàn tất. NET-01/#73 và A11Y-01/#74 đã merge; accessibility đã được người dùng chốt hoàn thành bằng nghiệm thu bằng mắt. Các chỉ dẫn nhánh, đường dẫn và số test bên dưới phản ánh thời điểm bàn giao cũ.
+
 Cập nhật: 2026-12-06. Người đọc: phiên làm việc tiếp theo **chỉ làm Frontend**
 (`C:\MyProjects\SGU_DACN\Frontend`). Mọi path ở dưới là tương đối từ gốc repo,
 kèm số dòng tại thời điểm viết (`HEAD = f77405a`).

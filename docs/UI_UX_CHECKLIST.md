@@ -1,5 +1,9 @@
 # Checklist cải thiện UI/UX JoyChat
 
+Trạng thái chốt phạm vi ngày 19/12/2026: người dùng chỉ có một laptop; các phép nghiệm thu thực tế không tự thực hiện được đã bỏ khỏi checklist và sprint, không đánh dấu đạt. Sprint không còn mục chờ trong phạm vi đã chấp thuận; chi tiết và giới hạn bằng chứng xem [CALL_REVIEW.md](CALL_REVIEW.md).
+
+Trạng thái nghiệm thu sprint hiện hành xem [CALL_REVIEW.md](CALL_REVIEW.md). NET-01 đã merge ở PR #73 (`931ebe1`), thứ tự lịch sử A11Y-01 đã merge ở PR #74 (`29b3c6c`). Người dùng đã duyệt UI và chốt hoàn thành accessibility theo nghiệm thu bằng mắt, không yêu cầu tiếp tục Narrator. Không đưa các mục đã hoàn thành dưới đây trở lại backlog.
+
 ## Danh sách hội thoại
 
 - [x] Desktop có danh sách gọn, tìm kiếm, bộ lọc và lối vào lời mời.
