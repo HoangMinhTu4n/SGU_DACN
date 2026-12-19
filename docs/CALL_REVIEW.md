@@ -135,3 +135,16 @@ Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:contacts`; đặt `CO
 - [x] Người dùng đã duyệt lại bộ ảnh sau khi ẩn outline tiêu đề, giữ viền focus nút khi Tab; cho phép tạo PR draft target `develop`.
 
 Chạy kiểm thử UI: `cd Backend` rồi `npm run test:a11y:incoming`; đặt `INCOMING_CALL_SCREENSHOT_DIR` để lưu ảnh. Kiểm thử UI dùng store/service mẫu và lỗi mạng giả lập, không gọi người thật. Luồng nhận thành công chỉ kiểm tra URL cửa sổ bằng mock; E2E WebRTC tích hợp là kiểm chứng riêng. Chưa nghiệm thu thiết bị thật, TURN, screen reader hoặc toàn bộ cửa sổ cuộc gọi. Các mục hộp xác nhận khi request đang chờ/thất bại và nghiệm thu toàn website vẫn còn mở.
+
+### Lượt tiếp theo — xác nhận xóa hội thoại khi chờ/lỗi
+
+- [x] Rà diff và CI PR #70; chờ E2E hoàn tất thành công rồi merge vào `develop` (merge commit `d93de9e`).
+- [x] ConfirmDialog tự quản lý trạng thái chờ, chặn gửi trùng và ngăn đóng bằng Hủy/X/Escape/bấm ngoài trong khi request đang chạy; hiển thị status Đang xử lý.
+- [x] Xóa hội thoại riêng/nhóm đưa lỗi lên dialog: giữ hội thoại và hộp xác nhận khi thất bại, hiển thị lỗi để thử lại; chỉ thông báo thành công sau khi xóa thành công.
+- [x] Hủy sau lỗi trả focus về nút tùy chọn hội thoại; xóa thành công trả focus về danh sách khi thẻ đã bị gỡ. Đóng/mở lại không giữ lỗi cũ.
+- [x] Giữ bố cục xác nhận đã duyệt: chiều ngang gọn, không đường kẻ giữa nội dung/nút, tiêu đề không outline nhưng nút vẫn có focus khi dùng bàn phím.
+- [x] E2E với store thật và service mẫu ở 1280 × 800, 768 × 800, 390 × 620 cho cả hội thoại riêng/nhóm: chờ, chặn đóng/gửi trùng, lỗi giữ dữ liệu, hủy/mở lại, thử lại thành công, focus và giới hạn viewport.
+- [x] 30 test frontend, lint, build, E2E xóa hội thoại và E2E hồi quy hồ sơ/xác nhận đã qua.
+- [x] Người dùng đã duyệt bộ ảnh trạng thái chờ/lỗi xóa hội thoại và cho phép tạo PR draft target `develop`.
+
+Chạy: `cd Backend` rồi `npm run test:a11y:delete`; đặt `DELETE_CONFIRM_SCREENSHOT_DIR` để lưu ảnh. Kiểm thử dùng service trì hoãn/lỗi giả lập; không xóa hội thoại thật trên môi trường tích hợp. Phần lỗi request của rời nhóm/hủy kết bạn/chặn vẫn cần xử lý và kiểm chứng riêng vì các store hiện tự bắt lỗi. Chưa đánh dấu hoàn tất accessibility/responsive toàn website, screen reader, thiết bị thật, TURN hoặc upload Cloudinary tích hợp.

@@ -36,7 +36,7 @@ export const ChatCard = ({ convoId, name, timestamp, isActive, onSelect, unreadC
         </button>
         {onDelete && (
             <DropdownMenu>
-                <DropdownMenuTrigger aria-label={`Tùy chọn hội thoại ${name}`}
+                <DropdownMenuTrigger id={`conversation-options-${convoId}`} aria-label={`Tùy chọn hội thoại ${name}`}
                     className="absolute right-1.5 bottom-1 inline-flex size-8 items-center justify-center rounded-lg bg-muted/75 opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100">
                     <MoreHorizontal className="size-4" />
                 </DropdownMenuTrigger>
