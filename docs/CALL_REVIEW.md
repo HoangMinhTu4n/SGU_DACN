@@ -35,10 +35,37 @@ Kiểm chứng bổ sung: 39 test backend; 30 test frontend; lint và build fron
 
 ### Các việc còn lại của sprint
 
-- [ ] Rà điều hướng bàn phím, thứ tự focus, trạng thái focus, nhãn nút và tương phản toàn ứng dụng.
-- [ ] Thử bàn phím ảo và bộ gõ tiếng Việt trên điện thoại thật.
-- [ ] Thử cuộc gọi trên trình duyệt điện thoại với quyền camera/micro vật lý, từ chối/cấp lại quyền, chuyển ứng dụng nền, mất mạng/khôi phục và chất lượng âm thanh thực tế.
-- [ ] Thử cuộc gọi qua TURN giữa hai mạng và xác nhận candidate pair thực sự dùng relay.
+Phạm vi sản phẩm là ứng dụng web responsive, không phát triển ứng dụng Android/iOS. Nghiệm thu sprint tập trung vào website và cuộc gọi WebRTC trong trình duyệt.
+
+- [ ] Rà accessibility toàn website: điều hướng bàn phím, thứ tự focus, trạng thái focus, nhãn nút và tương phản.
+- [ ] Rà giao diện web responsive ở các kích thước desktop, tablet và điện thoại: tràn ngang, cuộn, ô soạn và thao tác chính.
+- [ ] Kiểm thử nhập tiếng Việt trong ô soạn trên trình duyệt: ghép chữ, Enter để gửi và Shift+Enter để xuống dòng.
+- [ ] Thử cuộc gọi giữa hai phiên trình duyệt với camera/micro thật: cho phép, từ chối và cấp lại quyền; tắt/bật thiết bị; chất lượng âm thanh.
+- [ ] Kiểm thử website khi đổi tab hoặc thu nhỏ cửa sổ, mất mạng và có mạng trở lại; hiển thị đúng trạng thái và cho phép kết nối/gọi lại khi cần.
+- [ ] Thử cuộc gọi web qua TURN giữa hai mạng và xác nhận candidate pair thực sự dùng relay.
 - [ ] Kiểm thử nghiệm thu upload từ giao diện tới Cloudinary trên môi trường tích hợp: ảnh/video/tài liệu, caption, lỗi và thử lại, đọc lại lịch sử sau reload. Lượt smoke Cloudinary hiện kiểm tra trực tiếp hàm backend; ảnh UI dùng API mẫu.
 
-E2E hiện dùng camera/micro giả lập và host ICE; kiểm tra viewport mobile chưa thay thế kiểm thử điện thoại thật.
+Kiểm tra bổ sung nếu cần hỗ trợ trình duyệt điện thoại: bàn phím ảo, bộ gõ tiếng Việt và camera/micro trong trình duyệt. Đây là kiểm thử website trên điện thoại, không phải hạng mục mobile app hay điều kiện bắt buộc riêng của sprint hiện tại.
+
+E2E hiện dùng camera/micro giả lập và host ICE; chưa xác nhận chất lượng thiết bị thật hoặc định tuyến TURN. Không đặt yêu cầu chạy nền như ứng dụng native; hành vi đổi tab, thu nhỏ cửa sổ và khôi phục kết nối được đánh giá trong giới hạn của trình duyệt.
+
+### Accessibility — phần đã triển khai và kiểm chứng
+
+- [x] Bổ sung liên kết bỏ qua điều hướng đến vùng chat hoặc danh sách hội thoại; chuyển focus khi mở/quay lại chat ở viewport dưới 1024 px.
+- [x] Vùng lịch sử nhận focus để cuộn bằng bàn phím; thêm nút tải tin cũ để không phụ thuộc thao tác cuộn.
+- [x] Bổ sung nhãn nút avatar mở hồ sơ, nhãn video đính kèm; liên kết lỗi đăng nhập với ô nhập bằng `aria-invalid` và `aria-describedby`.
+- [x] Bổ sung outline focus mặc định cho điều khiển/link; sửa màu chữ tin đã gửi ở dark mode và token destructive cho chữ lỗi/nút ở hai theme.
+- Kiểm chứng: 30 test frontend, build và lint; `cd Backend && npm run test:a11y` chạy Edge headless với dữ liệu store mẫu, kiểm tra lỗi đăng nhập, Enter mở hội thoại, chuyển focus mobile, skip link, focus lịch sử, Enter tải tin cũ và tràn ngang của màn danh sách ở 390/768/1280 px.
+
+Chưa đánh dấu hoàn tất mục rà accessibility toàn website: cần rà tiếp các dialog/menu, thứ tự đọc lịch sử với screen reader và tương phản đầy đủ trên các màn/trạng thái. Kiểm tra viewport ở lượt này chỉ là smoke màn danh sách, chưa thay thế nghiệm thu responsive toàn website.
+
+### Duyệt UI và công việc còn lại sau lượt này
+
+- [x] Chụp UI chat desktop 1440 × 900 và điện thoại 390 × 844 ở light/dark mode; ảnh focus bàn phím và lỗi đăng nhập (dữ liệu hội thoại mẫu).
+- [x] Người dùng đã duyệt bộ ảnh UI và cho phép tạo PR vào `develop`.
+- [ ] Rà bàn phím, giữ/trả focus trong dialog và menu: hồ sơ, kết bạn, tạo nhóm, thêm thành viên, xác nhận và cuộc gọi.
+- [ ] Kiểm tra thứ tự đọc lịch sử và thông báo trạng thái bằng screen reader.
+- [ ] Đo tương phản trên toàn bộ màn hình, theme và trạng thái còn lại.
+- [ ] Nghiệm thu responsive toàn bộ màn hình ở desktop/tablet/điện thoại, gồm cuộn và ô soạn.
+
+Các mục nhập tiếng Việt, thiết bị thật, mất mạng/khôi phục, TURN hai mạng và upload Cloudinary tích hợp ở danh sách sprint phía trên vẫn chưa hoàn tất. Ảnh duyệt lưu local trong `.call-review/`; quy tắc agent lưu local tại `rule.md`, không đưa vào Git.
