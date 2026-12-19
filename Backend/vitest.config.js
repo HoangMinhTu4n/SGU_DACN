@@ -13,5 +13,17 @@ export default defineConfig({
         fileParallelism: false,
         testTimeout: 30000,
         hookTimeout: 60000,
+        coverage: {
+            provider: "v8",
+            reporter: ["text", "html", "lcov"],
+            include: ["src/**/*.js"],
+            // Ngưỡng tối thiểu sát với số đo thực tế của bộ test hiện tại.
+            thresholds: {
+                lines: 55,
+                statements: 54,
+                functions: 60,
+                branches: 40,
+            },
+        },
     },
 });

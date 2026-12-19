@@ -7,6 +7,8 @@ npm ci --legacy-peer-deps   # @emoji-mart/react chưa khai báo peer React 19
 npm run dev                 # http://localhost:5173
 npm run build               # tsc -b && vite build
 npm run lint
+npm test                    # vitest run
+npm run test:watch
 ```
 
 ## Biến môi trường
@@ -17,10 +19,16 @@ Các biến `VITE_*` bị nhúng vào bundle, **không commit secret**. Credenti
 
 ## Cấu trúc
 
-- `src/pages` — route (được lazy load).
-- `src/components` — chia theo feature (`chat`, `auth`, `profile`, `friendRequest`, ...), `ui` là primitive shadcn.
-- `src/stores` — Zustand state + side effect; `src/services` — gọi API; `src/lib/axios` — interceptor refresh token.
-- `src/types` — kiểu dùng chung.
+Cấu trúc feature-first (dùng alias `@/*` = `src/*`):
+
+- `src/app` — `App.tsx`, router shell, sidebar, socket store chung.
+- `src/features/<auth|chat|call|friends|profile>` — mỗi feature có riêng `components/`, `pages/`, `store/`, `services/`, `hooks/`.
+- `src/shared` — `ui/` (primitive shadcn), `components/`, `lib/`, `hooks/`, `store/`, `types/` dùng chung.
+- `src/shared/lib/axios.ts` — interceptor refresh token.
+- `src/shared/lib/conversationPagination.ts` — sort/dedupe/guard cursor phân trang hội thoại.
+- `src/shared/lib/callSessionGuards.ts` — guard không gửi summary sau force-logout.
+
+Checklist refactor: `FRONTEND_REFACTOR_CHECKLIST.md`.
 
 ---
 

@@ -1,7 +1,8 @@
 import Conversation from "../models/Conversation.js";
 import Participant from "../models/Participant.js";
+import { pairKey } from "../utils/validate.js";
 
-export const privateConversationKey = (a, b) => [a.toString(), b.toString()].sort().join(":");
+export const privateConversationKey = (a, b) => pairKey(a, b);
 
 // Tạo/lấy conversation 1-1 bằng khóa deterministic. Upsert + unique index
 // giúp hai request đồng thời không tạo ra hai conversation trùng.
@@ -54,4 +55,25 @@ export const reactivatePrivateParticipants = async (conversationId, userId, othe
         { conversation: conversationId, user: { $in: [userId, otherUserId] } },
         { $set: { deletedAt: null } },
     );
+};
+
+const PUBLIC_USER_FIELDS = "displayName avatarUrl bio username";
+
+export const getActiveParticipants = async (conversationId) => {
+    return Participant.find({ conversation: conversationId, deletedAt: null })
+        .populate({ path: "user", select: PUBLIC_USER_FIELDS });
+};
+
+export const buildConversationData = async (conversation) => {
+    const participants = await getActiveParticipants(conversation._id);
+
+    await conversation.populate([
+        { path: "seenby", select: "displayName avatarUrl" },
+        { path: "lastMessage.senderId", select: "displayName avatarUrl" },
+    ]);
+
+    return {
+        ...conversation.toObject({ flattenMaps: true }),
+        participants,
+    };
 };

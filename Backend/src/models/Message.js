@@ -5,7 +5,6 @@ const messageSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: "Conversation",
         required: true,
-        index: true,
     },
     senderId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -15,12 +14,15 @@ const messageSchema = new mongoose.Schema({
     content: {
         type: String,
         trim: true,
+        maxlength: 4000,
     },
     type: {
         type: String,
         enum: ["text", "image", "file", "video", "audio"],
         default: "text",
     },
+    fileName: { type: String, default: null },
+    fileSize: { type: Number, default: null },
     fileUrl: {
         type: String,
         default: null,
@@ -48,7 +50,8 @@ const messageSchema = new mongoose.Schema({
     timestamps: true,
 });
 
-messageSchema.index({ conversationId: 1, createdAt: -1 });
+// Cursor pagination sort là {createdAt:-1, _id:-1} → cả ba field phải nằm trong index.
+messageSchema.index({ conversationId: 1, createdAt: -1, _id: -1 });
 
 const Message = mongoose.model("Message", messageSchema);
 export default Message;

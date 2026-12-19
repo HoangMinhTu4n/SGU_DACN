@@ -78,7 +78,7 @@ infra/
 - Điền env theo [`env/backend.production.example`](./env/backend.production.example).
   **Bắt buộc**: `NODE_ENV=production`, `CLIENT_URL` = domain Vercel production (khớp chính xác,
   không có slash cuối), `MONGODB_CONNECTION_STRING`, `ACCESS_TOKEN_SECRET`, `CLOUDINARY_*`.
-- `PORT` do Render tự cấp, không set tay. `REDIS_URL` để trống nếu chạy 1 instance.
+- `PORT` do Render tự cấp, không set tay. `REDIS_URL. để trống nếu chạy 1 instance.
 - Lấy Deploy Hook URL → đưa vào GitHub secret ở mục 3.1.
 
 ### 3.4. Vercel
@@ -116,6 +116,12 @@ Nếu sau này muốn preview chạy đầy đủ, sửa backend sang danh sách
 
 Khác: Render free chạy 1 instance. Nếu scale nhiều instance cần `REDIS_URL` + Socket.IO Redis adapter
 + sticky session (hiện chưa có trong scope).
+
+> **MongoDB Atlas M0 free:** không có backup/PITR + không có Atlas restore; dùng `mongodump` tay +
+> restore isolated; `MONGODB_TRANSACTIONS=false`; **không làm production `$rename`/`ConversationMember`
+> migration**; 512MB. **Path A.**
+> **CI:** `pin action SHA` + Dependabot + `permissions` + `environment` + `npm audit` + `migrate:check` trước `migrate`;
+> **không verify CI local.** `github` MCP không nhất định; dùng GitHub web / `gh`.
 
 ## 6. Xử lý sự cố nhanh
 

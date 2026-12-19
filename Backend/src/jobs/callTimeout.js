@@ -3,21 +3,15 @@ import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
 import { io } from "../socket/index.js";
 import { getRedis } from "../libs/redis.js";
+import { config } from "../config/index.js";
+import { emitCallEnded } from "../utils/socketEvents.js";
+import { logger } from "../libs/logger.js";
+import { endCallCleanup } from "../services/callService.js";
 
-const RINGING_TTL_MS = 90 * 1000;
-const INITIATED_TTL_MS = 5 * 60 * 1000;
-const TICK_MS = 30 * 1000;
-const LOCK_KEY = "joychat:call-timeout:lock";
+const { ringingTtlMs, initiatedTtlMs, tickMs, lockKey } = config.call;
 
 const closeStaleCall = async (call, now) => {
-    await CallParticipant.updateMany(
-        { callId: call._id, status: "joined" },
-        { $set: { status: "left", leftAt: now } },
-    );
-    await CallParticipant.updateMany(
-        { callId: call._id, status: { $in: ["invited", "ringing"] } },
-        { $set: { status: "missed", leftAt: now } },
-    );
+    await endCallCleanup(call._id, now);
 
     call.status = "ended";
     call.endTime = now;
@@ -26,14 +20,14 @@ const closeStaleCall = async (call, now) => {
     const participants = await CallParticipant.find({ callId: call._id })
         .populate({ path: "userId", select: "displayName avatarUrl" });
 
-    io.to(call.ConversationId.toString()).emit("call:ended", {
+    emitCallEnded(io, call, {
         ...call.toObject({ flattenMaps: true }),
         participants,
         reason: "timeout",
     });
 };
 
-// Khi chạy nhiều instance, chỉ một instance được quét trong mỗi tick.
+// SETNX + PX: chỉ một instance được quét trong mỗi tick.
 const acquireLock = async () => {
     const redis = getRedis();
     if (!redis) {
@@ -41,9 +35,19 @@ const acquireLock = async () => {
     }
 
     const token = crypto.randomUUID();
-    const acquired = await redis.set(LOCK_KEY, token, "NX", "PX", TICK_MS * 2);
+    const acquired = await redis.set(lockKey, token, "NX", "PX", tickMs * 2);
     return acquired ? token : null;
 };
+
+// GET rồi DEL có race: instance cũ có thể xóa lock của instance mới.
+// Dùng Lua compare-and-del để release nguyên tử.
+const RELEASE_LUA = `
+local current = redis.call('GET', KEYS[1])
+if current == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+`;
 
 const releaseLock = async (token) => {
     const redis = getRedis();
@@ -51,11 +55,10 @@ const releaseLock = async (token) => {
         return;
     }
 
-    const current = await redis.get(LOCK_KEY);
-    if (current === token) {
-        await redis.del(LOCK_KEY);
-    }
+    await redis.eval(RELEASE_LUA, 1, lockKey, token);
 };
+
+let activeInterval = null;
 
 export const startCallTimeoutJob = () => {
     const interval = setInterval(async () => {
@@ -70,8 +73,8 @@ export const startCallTimeoutJob = () => {
             const now = new Date();
             const staleCalls = await Call.find({
                 $or: [
-                    { status: "initiated", createdAt: { $lt: new Date(now.getTime() - INITIATED_TTL_MS) } },
-                    { status: "ringing", createdAt: { $lt: new Date(now.getTime() - RINGING_TTL_MS) } },
+                    { status: "initiated", createdAt: { $lt: new Date(now.getTime() - initiatedTtlMs) } },
+                    { status: "ringing", createdAt: { $lt: new Date(now.getTime() - ringingTtlMs) } },
                 ],
             });
 
@@ -79,12 +82,22 @@ export const startCallTimeoutJob = () => {
                 await closeStaleCall(call, now);
             }
         } catch (error) {
-            console.error("Lỗi call timeout job:", error);
+            logger.error("Lỗi call timeout job", { error });
         } finally {
             await releaseLock(lockToken);
         }
-    }, TICK_MS);
+    }, tickMs);
 
     interval.unref?.();
+    activeInterval = interval;
     return interval;
+};
+
+export const stopCallTimeoutJob = (interval = activeInterval) => {
+    if (interval) {
+        clearInterval(interval);
+    }
+    if (activeInterval === interval) {
+        activeInterval = null;
+    }
 };

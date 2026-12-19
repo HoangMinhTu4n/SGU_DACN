@@ -2,6 +2,8 @@ name: Preview frontend (Vercel develop)
 
 # develop chỉ preview frontend. Backend develop vẫn chạy test qua backend-test.yml,
 # không deploy Render. Preview có giới hạn CORS: xem infra/README.md.
+permissions:
+  contents: read
 on:
   push:
     branches: [develop]
@@ -23,6 +25,7 @@ jobs:
   deploy:
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4

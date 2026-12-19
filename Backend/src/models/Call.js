@@ -27,6 +27,7 @@ const callSchema = new mongoose.Schema({
     roomId: {
         type: String,
         required: true,
+        unique: true,
     },
     startTime: {
         type: Date,
@@ -41,8 +42,17 @@ const callSchema = new mongoose.Schema({
 // Index này giúp tối ưu hóa việc truy vấn cuộc gọi theo ConversationId và sắp xếp theo thời gian tạo giảm dần (mới nhất trước)
 callSchema.index({ ConversationId: 1, createdAt: -1 });
 
+// Alias `conversationId` (camelCase) cho `ConversationId` lịch sử, để code đọc
+// không phân biệt hoa/thường. Field lưu trong DB vẫn là `ConversationId`.
+callSchema.virtual("conversationId")
+    .get(function () { return this.ConversationId; })
+    .set(function (value) { this.ConversationId = value; });
+
 // Index này giúp tối ưu hóa việc truy vấn cuộc gọi theo người gọi (callBy)
 callSchema.index({ callBy: 1 });
+
+// Call timeout job và hasSharedActiveCall lọc theo status + createdAt.
+callSchema.index({ status: 1, createdAt: -1 });
 
 const Call = mongoose.model("Call", callSchema);
 export default Call;

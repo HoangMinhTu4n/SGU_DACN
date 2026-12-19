@@ -1,5 +1,5 @@
 import express from 'express';
-import { addGroupMembers, createConversation, deleteConversationForMe, getConversations, getMessages, leaveGroup, markAsSeen } from '../controllers/ConversationController.js';
+import { addGroupMembers, createConversation, deleteConversationForMe, getConversations, getMessages, leaveGroup, markAsSeen } from '../controllers/conversationController.js';
 import { checkFriendship, setAllowedFriendIds } from '../middlewares/friendMiddleware.js';
 
 const router = express.Router();

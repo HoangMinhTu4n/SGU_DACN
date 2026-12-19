@@ -8,18 +8,28 @@ import Participant from "../models/Participant.js";
 import Call from "../models/Call.js";
 import CallParticipant from "../models/CallParticipant.js";
 import { isObjectId } from "../utils/validate.js";
+import { config } from "../config/index.js";
+import { logger } from "../libs/logger.js";
+import { setupSocketRedisAdapter } from "../libs/socketAdapter.js";
+import { setIo } from "../libs/runtime.js";
 
 const app = express();
 const server = http.createServer(app);
 
 const io = new Server(server, {
     cors: {
-        origin: process.env.CLIENT_URL,
+        origin: config.clientOrigins,
         credentials: true,
     },
 });
 
+// DI: controller lấy io qua runtime thay vì import trực tiếp module socket.
+setIo(io);
+
 io.use(socketAuthMiddleware);
+
+// Scale ngang: đồng bộ room + broadcast qua Redis khi có REDIS_URL.
+setupSocketRedisAdapter(io);
 
 // userId -> Set<socketId>, hỗ trợ nhiều tab cùng 1 user.
 const onlineUsers = new Map();
@@ -45,8 +55,19 @@ const removeOnline = (userId, socketId) => {
     }
 };
 
-const broadcastOnlineUsers = () => {
-    io.emit("online-users", Array.from(onlineUsers.keys()));
+const broadcastOnlineUsers = async () => {
+    let ids;
+    try {
+        // fetchSockets cluster-wide khi có Redis adapter; fallback local map.
+        const sockets = await io.fetchSockets();
+        ids = [...new Set(sockets.map((socket) => socket.data?.userId).filter(Boolean))];
+        if (ids.length === 0) {
+            ids = Array.from(onlineUsers.keys());
+        }
+    } catch {
+        ids = Array.from(onlineUsers.keys());
+    }
+    io.emit("online-users", ids);
 };
 
 // Frontend emit `call:join-room` rồi emit ngay `call:signal` / `call:media`.
@@ -97,11 +118,55 @@ const loadReachableUsers = async (conversationIds) => {
     return new Set(participants.map((item) => item.user.toString()));
 };
 
+// Merge thay vì gán: async init không được xóa các grant đã cấp bởi event handler.
+const mergeReachableUsers = (socket, users) => {
+    users.forEach((id) => socket.data.reachableUsers.add(id));
+};
+
+// Khi rời room, tính lại từ các conversation room còn lại. Generation counter
+// tránh kết quả cũ ghi đè grant mới phát sinh trong lúc query còn pending.
+const recomputeReachableUsers = async (socket, authorizedRooms) => {
+    const generation = (socket.data.reachableGeneration || 0) + 1;
+    socket.data.reachableGeneration = generation;
+
+    const conversationIds = [...authorizedRooms].filter((id) => isObjectId(id));
+    const users = await loadReachableUsers(conversationIds);
+    if (socket.data.reachableGeneration !== generation) {
+        return;
+    }
+    socket.data.reachableUsers = users;
+};
+
+const isValidSignal = ({ roomId, toUserId, data, type } = {}) => {
+    if (typeof type !== "string" || type.length > 64 || !config.call.allowedSignalTypes.includes(type)) {
+        return false;
+    }
+    if (roomId !== undefined && (typeof roomId !== "string" || roomId.length > 200)) {
+        return false;
+    }
+    if (toUserId !== undefined && !isObjectId(toUserId)) {
+        return false;
+    }
+    if (data !== undefined) {
+        let length = 0;
+        try {
+            length = JSON.stringify(data)?.length ?? 0;
+        } catch {
+            return false;
+        }
+        if (length > config.call.maxSignalDataLength) {
+            return false;
+        }
+    }
+
+    return Boolean(roomId || toUserId);
+};
+
 // Fallback cho cuộc gọi đầu tiên của conversation mới: user chưa kịp join room.
 const hasSharedActiveCall = async (fromUserId, toUserId) => {
     const calls = await Call.find({
         status: { $in: ["ringing", "ongoing"] },
-        createdAt: { $gte: new Date(Date.now() - 2 * 60 * 60 * 1000) },
+        createdAt: { $gte: new Date(Date.now() - config.call.sharedCallWindowMs) },
     }).select("_id");
 
     if (calls.length === 0) {
@@ -125,9 +190,10 @@ const hasSharedActiveCall = async (fromUserId, toUserId) => {
 io.on("connection", (socket) => {
     const user = socket.user;
     const userId = user._id.toString();
-    console.log(`${user.displayName} online với ${socket.id}`);
+    logger.debug(`${user.displayName} online với ${socket.id}`);
 
     socket.join(userId);
+    socket.data.userId = userId;
     addOnline(user._id, socket.id);
     broadcastOnlineUsers();
 
@@ -136,6 +202,7 @@ io.on("connection", (socket) => {
     const authorizedRooms = new Set();
     socket.data.authorizedRooms = authorizedRooms;
     socket.data.reachableUsers = new Set();
+    socket.data.reachableGeneration = 0;
 
     socket.on("join-conversation", async (conversationId) => {
         if (!isObjectId(conversationId)) {
@@ -158,15 +225,25 @@ io.on("connection", (socket) => {
             authorizedRooms.add(id);
 
             const coUsers = await loadReachableUsers([conversationId]);
-            coUsers.forEach((coUserId) => socket.data.reachableUsers.add(coUserId));
+            mergeReachableUsers(socket, coUsers);
         } catch (error) {
-            console.error("Lỗi join-conversation:", error);
+            logger.error("Lỗi join-conversation:", error);
         }
     });
 
-    socket.on("leave-conversation", (conversationId) => {
-        if (conversationId) {
-            socket.leave(conversationId.toString());
+    socket.on("leave-conversation", async (conversationId) => {
+        if (!isObjectId(conversationId)) {
+            return;
+        }
+
+        const id = conversationId.toString();
+        socket.leave(id);
+        authorizedRooms.delete(id);
+
+        try {
+            await recomputeReachableUsers(socket, authorizedRooms);
+        } catch (error) {
+            logger.error("Lỗi leave-conversation:", error);
         }
     });
 
@@ -177,17 +254,47 @@ io.on("connection", (socket) => {
                 socket.join(roomId);
             }
         } catch (error) {
-            console.error("Lỗi call:join-room:", error);
+            logger.error("Lỗi call:join-room:", error);
         }
     });
 
-    socket.on("call:leave-room", (roomId) => {
-        if (roomId) {
-            socket.leave(roomId);
+    // Rời room call cũng phải thu hồi grant fallback từ hasSharedActiveCall,
+    // nếu không toUserId vẫn signal được sau khi call đã kết thúc.
+    socket.on("call:leave-room", async (roomId) => {
+        if (typeof roomId !== "string" || !roomId) {
+            return;
+        }
+        socket.leave(roomId);
+        authorizedRooms.delete(roomId);
+
+        try {
+            await recomputeReachableUsers(socket, authorizedRooms);
+        } catch (error) {
+            logger.error("Lỗi call:leave-room:", error);
+        }
+    });
+
+    // Backend phát khi call kết thúc (REST, logout hoặc timeout job) để mọi socket
+    // trong room xóa cache quyền, không cần đợi reconnect.
+    socket.on("call:room-closed", async ({ roomId } = {}) => {
+        if (typeof roomId !== "string" || !roomId) {
+            return;
+        }
+        socket.leave(roomId);
+        authorizedRooms.delete(roomId);
+
+        try {
+            await recomputeReachableUsers(socket, authorizedRooms);
+        } catch (error) {
+            logger.error("Lỗi call:room-closed:", error);
         }
     });
 
     socket.on("call:signal", async ({ roomId, toUserId, data, type } = {}) => {
+        if (!isValidSignal({ roomId, toUserId, data, type })) {
+            return;
+        }
+
         const payload = { fromUserId: userId, type, data, roomId };
 
         if (toUserId) {
@@ -206,7 +313,7 @@ io.on("connection", (socket) => {
                     io.to(targetId).emit("call:signal", payload);
                 }
             } catch (error) {
-                console.error("Lỗi call:signal:", error);
+                logger.error("Lỗi call:signal:", error);
             }
             return;
         }
@@ -217,7 +324,7 @@ io.on("connection", (socket) => {
                     io.to(roomId).emit("call:signal", payload);
                 }
             } catch (error) {
-                console.error("Lỗi call:signal room:", error);
+                logger.error("Lỗi call:signal room:", error);
             }
         }
     });
@@ -230,14 +337,14 @@ io.on("connection", (socket) => {
 
             io.to(roomId).emit("call:media", { roomId, userId, micOn, cameraOn });
         } catch (error) {
-            console.error("Lỗi call:media:", error);
+            logger.error("Lỗi call:media:", error);
         }
     });
 
     socket.on("disconnect", () => {
         removeOnline(user._id, socket.id);
         broadcastOnlineUsers();
-        console.log(`socket disconnected: ${socket.id}`);
+        logger.debug(`socket disconnected: ${socket.id}`);
     });
 
     // Load state bất đồng bộ sau khi listener đã sẵn sàng.
@@ -250,11 +357,32 @@ io.on("connection", (socket) => {
                 socket.join(key);
             });
 
-            socket.data.reachableUsers = await loadReachableUsers(conversationIds);
+            // Merge thay vì gán: client có thể đã emit signal/grant trước khi
+            // query này xong (đúng thứ tự frontend emit ngay sau connect).
+            mergeReachableUsers(socket, await loadReachableUsers(conversationIds));
         } catch (error) {
-            console.error("Lỗi khởi tạo socket state:", error);
+            logger.error("Lỗi khởi tạo socket state:", error);
         }
     })();
 });
+
+// Backend kết thúc call: thu hồi quyền ngay trên các socket LOCAL của room.
+// Socket ở instance khác (Redis adapter) không sửa được từ đây — chúng nhận
+// event `call:room-closed` và tự recompute khi client emit lại, hoặc reconnect.
+export const clearCallRoomAccess = async (roomId) => {
+    const sockets = await io.in(roomId).fetchSockets();
+    await Promise.all(sockets.map(async (remote) => {
+        const local = io.sockets.sockets.get(remote.id);
+        if (!local?.data?.authorizedRooms) return;
+
+        local.leave(roomId);
+        local.data.authorizedRooms.delete(roomId);
+        try {
+            await recomputeReachableUsers(local, local.data.authorizedRooms);
+        } catch (error) {
+            logger.error("Lỗi clearCallRoomAccess:", error);
+        }
+    }));
+};
 
 export { io, app, server };

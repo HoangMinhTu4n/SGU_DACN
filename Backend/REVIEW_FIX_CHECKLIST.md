@@ -1,7 +1,9 @@
 # Backend Review Fix Checklist
 
+> ⚠️ **File cũ (review 2026-11-30), chỉ giữ làm lịch sử.** Trạng thái hiện tại xem `BACKEND_REFACTOR_CHECKLIST.md`.
+
 Nguồn: review backend ngày 2026-11-30.  
-Nguyên tắc: **chỉ sửa code, không commit / không push.**  
+Nguyên tắc khi đó: chỉ sửa code, không commit/push — **đã thay đổi**, các đợt sau commit atomic theo PR #27–#38.  
 Contract frontend được giữ nguyên: `unreadCount` vẫn là `Record<userId, number>` nhưng mỗi payload chỉ chứa key của user nhận.
 
 ---
@@ -59,7 +61,7 @@ Contract frontend được giữ nguyên: `unreadCount` vẫn là `Record<userId
 - [x] U1. `npm audit fix`: prod **0 vulnerability** (trước: 2 critical / 5 high / 1 moderate). Còn 2 moderate chỉ ở dev `nodemon`.
 - [x] U2. `scripts/migrate.js`: backfill `Conversation.key`, `Message.fileId` (parse public_id từ secure_url), check trùng `User.phone`. Chạy dry-run mặc định, `--apply` để ghi. Đã chạy thử với mongod tạm.
 - [x] U3. Redis: `src/libs/redis.js` shared client theo `REDIS_URL`; rate limiter dùng Lua `INCR + PEXPIRE`, fallback memory nếu Redis lỗi; call-timeout job có distributed lock; shutdown đóng Redis.
-- [x] U4. Transaction: `withMongoTransaction()` bật bằng `MONGODB_TRANSACTIONS=true`, tự fallback compensating trên standalone. Dùng cho tạo group conversation và start call.
+- [x] U4. Transaction: `withMongoTransaction()` bật bằng `MONGODB_TRANSACTIONS=true`; trên standalone **throw lỗi cấu hình rõ ràng**, không chạy lại `work`. Compensation do caller xử lý. Dùng cho tạo group conversation và start call.
 - [x] U5. CI: `.github/workflows/backend-test.yml` chạy `npm test` + `npm audit --omit=dev`.
 - [x] U6. CSRF: `cookieOriginGuard` cho `/auth/refresh` + `/auth/sign-out`; thêm `helmet()`.
 - [x] U7. Block policy: block xóa friendship + pending request; chặn gửi lời mời / thêm vào nhóm với user đã chặn. `addGroupMembers` có flag `GROUP_ADMIN_ONLY`.
@@ -89,11 +91,11 @@ Contract frontend được giữ nguyên: `unreadCount` vẫn là `Record<userId
 
 - **Cố tình để yên theo yêu cầu:** smoke tay Cloudinary upload (credential đã có, ping OK).
 - **WebRTC không cần smoke tay nữa**, đã có automated E2E (xem E1).
-- Quyết định TURN: **giữ Metered TURN static credential** trong `Frontend/.env.development` / `.env.production` (không chuyển sang coturn/express endpoint). ⚠️ Hai file env frontend đang được track trong git → credential đã lộ trong history; nên rotate key và đưa vào `.gitignore` nếu repo public.
+- TURN: giá trị trong `Frontend/.env.development` đã được làm rỗng nhưng **file vẫn được track** và `useCallSession` còn dùng `VITE_TURN_*`; credential cũ vẫn nằm trong git history → cần rotate + phát credential ngắn hạn từ backend (xem B0.7 trong checklist mới).
 - Chưa chạy `npm run migrate:check` trên DB `joychat` thật (script chỉ đọc, an toàn).
 - `REDIS_URL` để trống → chạy single-instance; khi scale thì điền.
-- `MONGODB_TRANSACTIONS=true` — đúng với Atlas; nếu chuyển về Mongo standalone phải đổi thành `false`.
-- Chưa commit/push — toàn bộ thay đổi vẫn ở working tree.
+- `MONGODB_TRANSACTIONS=false` ở M0 (xem checklist mới); bật lại khi chạy replica set/Atlas có transaction.
+- Các đợt sau đã commit/push theo PR #27–#38; xem `BACKEND_REFACTOR_CHECKLIST.md` cho trạng thái hiện tại.
 
 ---
 

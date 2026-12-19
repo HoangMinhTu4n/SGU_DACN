@@ -1,10 +1,19 @@
 import express from 'express';
 import { sendFriendRequest, acceptFriendRequest, rejectFriendRequest, cancelFriendRequest, getFriendsList, getFriendRequests, removeFriend, blockUser, unblockUser, getBlockedUsers } from '../controllers/friendController.js';
 
+import { createRateLimiter } from '../utils/rateLimiter.js';
+import { config } from '../config/index.js';
+
 const router = express.Router();
 
+// Đặt sau protectedRoute (app.js) → req.user có sẵn, rate limit theo userId.
+const friendRequestLimiter = createRateLimiter({
+    ...config.rateLimits.friendRequest,
+    message: "Gửi lời mời quá nhanh, vui lòng thử lại sau",
+});
+
 // Gửi yêu cầu kết bạn
-router.post('/requests', sendFriendRequest);
+router.post('/requests', friendRequestLimiter, sendFriendRequest);
 
 // Chấp nhận yêu cầu kết bạn
 router.post('/requests/:requestId/accept', acceptFriendRequest);

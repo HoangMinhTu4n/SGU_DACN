@@ -1,5 +1,7 @@
 name: Deploy backend (Render production)
 
+permissions:
+  contents: read
 on:
   push:
     branches: [master]
@@ -20,7 +22,9 @@ jobs:
 
   deploy:
     needs: ci
+    environment: production
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +32,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: Đảm bảo master HEAD khớp commit đã CI
+        run: |
+          git fetch origin master
+          test "$(git rev-parse origin/master)" = "${{ github.sha }}" || { echo 'master đã advance; bỏ deploy để không deploy bản chưa test'; exit 1; }
 
       - name: Kích hoạt Render deploy qua Deploy Hook
         env:
