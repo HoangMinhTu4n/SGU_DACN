@@ -1,5 +1,9 @@
 # Frontend Review — Fix Checklist (đã hoàn tất)
 
+Trạng thái chốt phạm vi ngày 19/12/2026: người dùng chỉ có một laptop; các phép nghiệm thu thực tế không tự thực hiện được đã bỏ khỏi checklist và sprint, không đánh dấu đạt. Sprint không còn mục chờ trong phạm vi đã chấp thuận; chi tiết và giới hạn bằng chứng xem [CALL_REVIEW.md](../docs/CALL_REVIEW.md).
+
+Trạng thái bên dưới là lịch sử đợt review #1–#25. Tiến độ sprint hiện hành xem [CALL_REVIEW.md](../docs/CALL_REVIEW.md): NET-01/#73 và A11Y-01/#74 đã merge; accessibility đã đóng theo quyết định nghiệm thu bằng mắt của người dùng. Không mở lại các mục review đã hoàn tất từ checklist này.
+
 Worktree: `frontend-review-fixes`. Tất cả hạng mục review đã được xử lý qua các PR atomic (#1–#25) nhắm vào nhánh `develop`.
 
 Trạng thái: `[x]` = đã sửa. Kiểm tra cuối: `npm run build` ✅, `npm run lint` ✅ (0 error, 1 warning `watch()` của react-hook-form).
