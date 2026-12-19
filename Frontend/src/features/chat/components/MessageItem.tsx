@@ -20,12 +20,12 @@ interface MessageItemProps {
 export const MessageItem = ({ message, index, messages, selectedConvo, lastMessageStatus, onAvatarClick }: MessageItemProps) => {
     const recallMessage = useChatStore((state) => state.recallMessage);
     const isCallSummary = useChatStore((state) => Boolean(state.callMessageIds[message._id]));
-    const previousMessage = messages[index + 1];
+    const previousMessage = messages[index - 1];
     const sentAt = new Date(message.createdAt);
     const startsTimeSection = Boolean(previousMessage &&
         sentAt.getTime() - new Date(previousMessage.createdAt).getTime() > 5 * 60 * 1000);
     const startsGroup = startsTimeSection || message.senderId !== previousMessage?.senderId;
-    const isLatest = index === 0;
+    const isLatest = index === messages.length - 1;
     const showReceipt = isLatest && message.isOwn && message._id === selectedConvo.lastMessage?._id;
         
 
