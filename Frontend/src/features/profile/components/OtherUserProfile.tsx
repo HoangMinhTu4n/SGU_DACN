@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { User } from "@/shared/types/user";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Button } from "@/shared/ui/button";
@@ -14,6 +14,8 @@ interface OtherUserProfileDialogProps {
 }
 
 export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialogProps) => {
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
     const onlineUsers = useSocketStore((state) => state.onlineUsers);
     const [confirm, setConfirm] = useState<"remove" | "block" | null>(null);
     const {
@@ -49,9 +51,9 @@ export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialog
             if (!nextOpen) setConfirm(null);
             setOpen(nextOpen);
         }}>
-            <DialogContent className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-w-lg">
+            <DialogContent initialFocus={titleRef} className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle className="pr-8 text-lg font-semibold leading-6">Hồ sơ người dùng</DialogTitle>
+                    <DialogTitle ref={titleRef} tabIndex={-1} className="pr-8 text-lg font-semibold leading-6">Hồ sơ người dùng</DialogTitle>
                 </DialogHeader>
                 <ProfileHeader user={user} isOnline={onlineUsers.includes(user._id)} bio={user.bio ?? ""} />
                 {fields.length > 0 && (
@@ -75,13 +77,14 @@ export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialog
                         </Button>
                     )}
                     {isFriend && (
-                        <Button type="button" variant="outline" disabled={loading} onClick={() => setConfirm("remove")}>
+                        <Button type="button" variant="outline" disabled={loading} onClick={(event) => { actionTriggerRef.current = event.currentTarget; setConfirm("remove"); }}>
                             Hủy kết bạn
                         </Button>
                     )}
                     {(isFriend || isBlocked) && (
                         <Button type="button" variant="outline" disabled={loading || blockedByOther}
-                            onClick={() => {
+                            onClick={(event) => {
+                                actionTriggerRef.current = event.currentTarget;
                                 if (isBlocked) void unblockUser(user._id);
                                 else setConfirm("block");
                             }}>
@@ -89,7 +92,7 @@ export const OtherUserProfile = ({ open, setOpen, user }: OtherUserProfileDialog
                         </Button>
                     )}
                 </div>
-                <ConfirmDialog open={confirm !== null} onOpenChange={(nextOpen) => { if (!nextOpen) setConfirm(null); }}
+                <ConfirmDialog returnFocus={() => actionTriggerRef.current?.isConnected ? actionTriggerRef.current : titleRef.current} open={confirm !== null} onOpenChange={(nextOpen) => { if (!nextOpen) setConfirm(null); }}
                     title={isBlocking ? "Chặn người dùng" : "Hủy kết bạn"}
                     description={isBlocking ? "Người này sẽ không thể nhắn tin hoặc gọi cho bạn." : "Người này sẽ bị xóa khỏi danh sách bạn bè của bạn."}
                     confirmLabel={isBlocking ? "Chặn" : "Hủy kết bạn"} destructive onConfirm={confirmAction} />
