@@ -13,6 +13,7 @@
     "test:a11y": "node tests/e2e-accessibility.js",
     "test:a11y:groups": "node tests/e2e-group-dialogs.js",
     "test:a11y:friends": "node tests/e2e-friend-dialog.js",
+    "test:a11y:profile": "node tests/e2e-profile-dialog.js",
     "migrate:check": "node scripts/migrate.js",
     "migrate": "node scripts/migrate.js --apply",
     "archive:messages": "node scripts/archive-messages.js"

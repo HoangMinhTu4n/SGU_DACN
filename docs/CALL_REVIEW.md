@@ -94,3 +94,14 @@ Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:groups`. Đặt `GROU
 - [x] Người dùng đã duyệt bộ ảnh dialog kết bạn lần này và cho phép tạo PR draft target `develop`.
 
 Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:friends`; đặt `FRIEND_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng store/service mẫu, gồm lỗi gửi giả lập, chưa thay thế nghiệm thu kết bạn qua API thật hoặc screen reader. Các mục dialog hồ sơ/xác nhận/cuộc gọi và nghiệm thu accessibility/responsive toàn website vẫn chưa hoàn tất.
+
+### Lượt tiếp theo — bàn phím trong dialog tài khoản
+
+- [x] Rà diff và CI PR #67; mọi check/status đều thành công, không có nhận xét yêu cầu sửa; merge vào `develop` (merge commit `166dc3c`).
+- [x] Khi mở dialog tài khoản từ menu, đặt focus ban đầu ở tab Hồ sơ; khi đóng bằng Escape hoặc nút Đóng, trả focus về nút menu tài khoản.
+- [x] Bổ sung tên cho nhóm tab và vùng nội dung; vùng nội dung nhận focus để cuộn bằng bàn phím, viền focus đặt trong khung.
+- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: mở từ menu, mũi tên + Enter chuyển tab, Space đổi theme, End cuộn vùng nội dung, Tab/Shift+Tab trong dialog, Escape/nút Đóng và mở lại; kiểm tra tràn ngang và giới hạn viewport.
+- [x] 30 test frontend, lint, build và E2E dialog tài khoản đã qua; chụp tab Hồ sơ/Giao diện, desktop/tablet/điện thoại, light/dark mode và vùng form sau cuộn.
+- [x] Người dùng đã duyệt bộ ảnh dialog tài khoản lần này và cho phép tạo PR draft target `develop`.
+
+Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:profile`; đặt `PROFILE_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng tài khoản mẫu, không gửi cập nhật hồ sơ/ảnh đại diện tới API thật và chưa xác nhận screen reader. Phần hồ sơ người khác, dialog xác nhận/cuộc gọi, tương phản và nghiệm thu accessibility/responsive toàn website vẫn còn mở.

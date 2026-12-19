@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronsUpDown, UserIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -7,12 +7,13 @@ import { Logout } from "@/features/auth/components/Logout";
 import type { User } from "@/shared/types/user";
 
 export function NavUser({ user }: { user: User }) {
+    const accountMenuRef = useRef<HTMLButtonElement>(null);
     const [profileOpen, setProfileOpen] = useState(false);
 
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                <DropdownMenuTrigger ref={accountMenuRef} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                     <Avatar className="size-9">
                         <AvatarImage src={user.avatarUrl} alt="" />
                         <AvatarFallback>{user.displayName.charAt(0).toUpperCase()}</AvatarFallback>
@@ -32,7 +33,7 @@ export function NavUser({ user }: { user: User }) {
                     <Logout />
                 </DropdownMenuContent>
             </DropdownMenu>
-            <ProfileDialog open={profileOpen} setOpen={setProfileOpen} />
+            <ProfileDialog returnFocus={accountMenuRef} open={profileOpen} setOpen={setProfileOpen} />
         </>
     );
 }
