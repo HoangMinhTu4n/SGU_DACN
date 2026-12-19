@@ -1,3 +1,4 @@
+import { useRef, type ComponentProps } from "react";
 import {
     Dialog,
     DialogContent,
@@ -9,6 +10,7 @@ import {
 import { Button } from "@/shared/ui/button";
 
 interface ConfirmDialogProps {
+    returnFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: string;
@@ -23,6 +25,7 @@ interface ConfirmDialogProps {
 export const ConfirmDialog = ({
     open,
     onOpenChange,
+    returnFocus,
     title,
     description,
     confirmLabel = "Xác nhận",
@@ -31,6 +34,8 @@ export const ConfirmDialog = ({
     loading = false,
     onConfirm,
 }: ConfirmDialogProps) => {
+    const cancelRef = useRef<HTMLButtonElement>(null);
+
     const handleConfirm = async () => {
         try {
             await onConfirm();
@@ -41,13 +46,13 @@ export const ConfirmDialog = ({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent initialFocus={cancelRef} finalFocus={returnFocus} className="max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-4rem)] overflow-y-auto shadow-xl sm:max-w-[22rem]">
                 <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
+                    <DialogTitle className="pr-8">{title}</DialogTitle>
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
-                <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                <DialogFooter className="border-0">
+                    <Button ref={cancelRef} type="button" variant="outline" onClick={() => onOpenChange(false)}>
                         {cancelLabel}
                     </Button>
                     <Button

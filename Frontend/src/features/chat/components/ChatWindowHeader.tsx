@@ -100,7 +100,7 @@ export const ChatWindowHeader = ({ chat, canCall }: { chat: Conversation; canCal
                         </DialogContent>
                     </Dialog>
                     <AddGroupMemberModal returnFocus={groupMenuRef} chat={chat} open={addMemberOpen} onOpenChange={setAddMemberOpen} />
-                    <ConfirmDialog open={leaveOpen} onOpenChange={setLeaveOpen} title="Rời nhóm"
+                    <ConfirmDialog returnFocus={groupMenuRef} open={leaveOpen} onOpenChange={setLeaveOpen} title="Rời nhóm"
                         description="Bạn sẽ không còn xem được tin nhắn của nhóm này nữa."
                         confirmLabel="Rời nhóm" destructive onConfirm={() => leaveGroup(chat._id)} />
                 </>
