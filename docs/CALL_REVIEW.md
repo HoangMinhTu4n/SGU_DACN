@@ -148,3 +148,29 @@ Chạy kiểm thử UI: `cd Backend` rồi `npm run test:a11y:incoming`; đặt 
 - [x] Người dùng đã duyệt bộ ảnh trạng thái chờ/lỗi xóa hội thoại và cho phép tạo PR draft target `develop`.
 
 Chạy: `cd Backend` rồi `npm run test:a11y:delete`; đặt `DELETE_CONFIRM_SCREENSHOT_DIR` để lưu ảnh. Kiểm thử dùng service trì hoãn/lỗi giả lập; không xóa hội thoại thật trên môi trường tích hợp. Phần lỗi request của rời nhóm/hủy kết bạn/chặn vẫn cần xử lý và kiểm chứng riêng vì các store hiện tự bắt lỗi. Chưa đánh dấu hoàn tất accessibility/responsive toàn website, screen reader, thiết bị thật, TURN hoặc upload Cloudinary tích hợp.
+
+### Lượt tiếp theo — lỗi xác nhận rời nhóm/hủy kết bạn/chặn
+
+- [x] Rà diff và CI PR #71; toàn bộ check/status thành công (gồm E2E WebRTC); merge vào `develop` (merge commit `90924db`).
+- [x] Store rời nhóm, hủy kết bạn và chặn chuyển lỗi lên ConfirmDialog để giữ hộp thoại và cho thử lại; chỉ sửa dữ liệu local sau khi service thành công.
+- [x] Rời nhóm thành công trả focus về danh sách sau khi header/hộp xác nhận được gỡ khỏi DOM.
+- [x] E2E với store thật và service mẫu ở 1280 × 800, 768 × 800, 390 × 620 cho ba thao tác: chờ, khóa nút, chặn gửi trùng/đóng, lỗi giữ dữ liệu/dialog, hủy/mở lại, thử lại thành công và focus sau rời nhóm.
+- [x] 30 test frontend, lint, build và E2E mới/hồi quy hồ sơ-xác nhận đã qua; chụp trạng thái chờ/lỗi, desktop/tablet/điện thoại và dark mode.
+- [x] Người dùng đã duyệt bộ ảnh xác nhận rời nhóm/hủy kết bạn/chặn và cho phép tạo PR draft target `develop`.
+
+Chạy: `cd Backend` rồi `npm run test:a11y:actions`; đặt `CONFIRM_ACTION_SCREENSHOT_DIR` để lưu ảnh. Service được trì hoãn và cho lỗi giả lập; không rời nhóm/hủy kết bạn/chặn tài khoản thật trên môi trường tích hợp.
+
+### Checklist sprint còn lại — hiện hành sau lượt này
+
+Danh sách này tổng hợp phần còn mở; các mục chưa hoàn tất trong lịch sử phía trên không được hiểu là đã nghiệm thu toàn website.
+
+- [ ] Hoàn tất CI/review và merge thay đổi rời nhóm/hủy kết bạn/chặn ở nhánh `feat/confirm-actions-retry` vào `develop`; UI đã được người dùng duyệt, cho phép tạo PR draft.
+- [ ] Hoàn tất accessibility toàn website: screen reader (thứ tự đọc lịch sử, thông báo trạng thái), đo tương phản đầy đủ và rà các điều khiển/trạng thái còn lại của cửa sổ cuộc gọi.
+- [ ] Nghiệm thu responsive toàn bộ màn hình ở desktop/tablet/điện thoại: tràn ngang, cuộn, ô soạn và thao tác chính. Các smoke viewport hiện tại chưa thay thế lượt nghiệm thu này.
+- [ ] Kiểm thử bộ gõ tiếng Việt trong ô soạn trên trình duyệt: ghép chữ, Enter gửi, Shift+Enter xuống dòng.
+- [ ] Thử cuộc gọi bằng camera/micro thật: cho phép, từ chối/cấp lại quyền, tắt bật thiết bị và chất lượng âm thanh.
+- [ ] Kiểm thử đổi tab/thu nhỏ cửa sổ, mất mạng/có mạng lại: trạng thái hiển thị, khôi phục kết nối và gọi lại trong giới hạn trình duyệt.
+- [ ] Thử TURN giữa hai mạng và xác nhận candidate pair thực sự dùng relay. E2E hiện chỉ xác nhận host ICE.
+- [ ] Nghiệm thu upload từ UI tới Cloudinary ở môi trường tích hợp: ảnh/video/tài liệu, caption, lỗi/thử lại và đọc lịch sử sau reload; smoke backend/ảnh UI mẫu chưa thay thế việc này.
+
+Các lượt UI dùng service mẫu vẫn cần kiểm chứng với API thật khi nghiệm thu tích hợp. Phạm vi là website responsive; bàn phím ảo và thiết bị trên trình duyệt điện thoại thật là kiểm tra bổ sung nếu cần hỗ trợ, không phát triển mobile app.
