@@ -106,7 +106,7 @@
     --info-foreground: 0 0% 100%;
 
     /* Destructive */
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 72% 44%;
     --destructive-foreground: 0 0% 100%;
 
     /* Border and input */
@@ -192,7 +192,7 @@
 
     /* Chat bubbles in dark mode */
     --chat-bubble-sent: 248 34% 29%;
-    --chat-bubble-sent-foreground: 249 36% 23%;
+    --chat-bubble-sent-foreground: 250 100% 95%;
     --chat-bubble-received: 240 15% 18%;
     --chat-bubble-received-foreground: 250 100% 90%;
 
@@ -201,8 +201,8 @@
     --away: 45 100% 65%;
     --offline: 0 0% 50%;
 
-    --destructive: 0 80% 47%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 90% 72%;
+    --destructive-foreground: 240 15% 8%;
 
     --border: 281 15% 25%;
     --input: 240 15% 18%;
