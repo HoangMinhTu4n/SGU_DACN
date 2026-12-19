@@ -46,12 +46,12 @@ export const ConfirmDialog = ({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent initialFocus={cancelRef} finalFocus={returnFocus} className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
+            <DialogContent initialFocus={cancelRef} finalFocus={returnFocus} className="max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-4rem)] overflow-y-auto shadow-xl sm:max-w-[22rem]">
                 <DialogHeader>
                     <DialogTitle className="pr-8">{title}</DialogTitle>
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
-                <DialogFooter>
+                <DialogFooter className="border-0">
                     <Button ref={cancelRef} type="button" variant="outline" onClick={() => onOpenChange(false)}>
                         {cancelLabel}
                     </Button>
