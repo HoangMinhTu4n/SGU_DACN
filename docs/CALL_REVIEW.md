@@ -82,3 +82,15 @@ Các mục nhập tiếng Việt, thiết bị thật, mất mạng/khôi phục
 - [x] Người dùng đã duyệt ảnh UI dialog nhóm và cho phép tạo PR draft vào `develop` cho phạm vi thay đổi lần này.
 
 Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:groups`. Đặt `GROUP_DIALOG_SCREENSHOT_DIR` để lưu ảnh; ảnh dùng dữ liệu mẫu, không nghiệm thu thao tác tạo nhóm/thêm người qua API thật. Các mục dialog hồ sơ/kết bạn/xác nhận/cuộc gọi, screen reader và nghiệm thu responsive toàn website vẫn còn mở.
+
+### Lượt tiếp theo — bàn phím trong dialog kết bạn
+
+- [x] Rà CI và diff PR #66; các check/status đều thành công, không có nhận xét yêu cầu sửa; đã merge vào `develop` (merge commit `5293ca3`).
+- [x] Tái hiện mất focus sau tìm kiếm do ô nhập bị disable; dùng trạng thái chỉ đọc khi chờ và trả focus về ô tìm kiếm khi hoàn tất, kể cả khi kích hoạt nút Tìm bằng bàn phím.
+- [x] Chọn người bằng Enter chuyển focus tới ô lời nhắn; Quay lại hoặc gửi thành công đưa focus về ô tìm kiếm và giữ kết quả đã tìm.
+- [x] Gửi lỗi giữ lời nhắn và trả focus về ô lời nhắn để sửa/thử lại; bổ sung vùng status thông báo số kết quả tìm kiếm.
+- [x] E2E Edge ở 1280 × 800, 768 × 800, 390 × 620: tìm kiếm có/không có kết quả, chọn/quay lại, gửi lỗi/thử lại/thành công, Tab/Shift+Tab, Escape trả focus về nút mở dialog, kiểm tra tràn ngang và giới hạn viewport.
+- [x] 30 test frontend, lint, build và E2E dialog kết bạn đã qua; chụp UI desktop/tablet/điện thoại, trạng thái lỗi và dark mode.
+- [x] Người dùng đã duyệt bộ ảnh dialog kết bạn lần này và cho phép tạo PR draft target `develop`.
+
+Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:friends`; đặt `FRIEND_DIALOG_SCREENSHOT_DIR` để lưu ảnh. E2E dùng store/service mẫu, gồm lỗi gửi giả lập, chưa thay thế nghiệm thu kết bạn qua API thật hoặc screen reader. Các mục dialog hồ sơ/xác nhận/cuộc gọi và nghiệm thu accessibility/responsive toàn website vẫn chưa hoàn tất.
