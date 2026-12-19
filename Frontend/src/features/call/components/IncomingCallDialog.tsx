@@ -1,101 +1,102 @@
 import { logger } from "@/shared/lib/logger";
-import { useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Button } from "@/shared/ui/button";
 import { PhoneCall, PhoneIncoming } from "lucide-react";
 import { useCallStore } from "@/features/call/store/useCallStore";
 import { UserAvatar } from "@/features/chat/components/UserAvatar";
 import { callService } from "@/features/call/services/callService";
 import { openCallWindow } from "@/shared/lib/callWindow";
+import type { Call } from "@/shared/types/call";
 
-export const IncomingCallDialog = () => {
-    const { incomingCall, clearIncomingCall } = useCallStore();
-    const [loading, setLoading] = useState(false);
+type CallAction = "accept" | "reject";
 
-    const caller = useMemo(() => {
-        if (!incomingCall) {
-            return null;
-        }
-        const match = incomingCall.participants?.find(
-            (participant) => participant.userId?._id === incomingCall.callBy
-        );
-        return match?.userId ?? null;
-    }, [incomingCall]);
+const IncomingCallPrompt = ({ incomingCall, titleRef }: { incomingCall: Call; titleRef: RefObject<HTMLHeadingElement | null> }) => {
+    const requestInFlight = useRef(false);
+    const [pendingAction, setPendingAction] = useState<CallAction | null>(null);
+    const [error, setError] = useState("");
+    const caller = incomingCall?.participants?.find(
+        (participant) => participant.userId?._id === incomingCall.callBy,
+    )?.userId;
+    const callerName = caller?.displayName ?? "Người dùng";
+    const callType = incomingCall?.type === "video" ? "Cuộc gọi video" : "Cuộc gọi thoại";
+    const loading = pendingAction !== null;
 
-    const handleAccept = async () => {
-        if (!incomingCall?._id) {
-            return;
-        }
+    const handleAction = async (action: CallAction) => {
+        if (!incomingCall?._id || requestInFlight.current) return;
+        const call = incomingCall;
+        requestInFlight.current = true;
+        setPendingAction(action);
+        setError("");
+        titleRef.current?.focus();
 
         try {
-            setLoading(true);
+            if (action === "accept") await callService.joinCall(call._id);
+            else await callService.rejectCall(call._id);
 
-            // Join ngay ở cửa sổ hiện tại để đảm bảo sender nhận được "call:joined"
-            // trước khi popup call khởi tạo media/signaling.
-            await callService.joinCall(incomingCall._id);
-
-            const params = new URLSearchParams({
-                callId: incomingCall._id,
-                type: incomingCall.type,
-                direction: "incoming",
-            });
-
-            openCallWindow(`call?${params.toString()}`);
-            clearIncomingCall();
+            // Phản hồi của phiên cũ không được đóng hoặc mở cửa sổ cho phiên mới.
+            if (useCallStore.getState().incomingCall?._id !== call._id) return;
+            if (action === "accept") {
+                const params = new URLSearchParams({ callId: call._id, type: call.type, direction: "incoming" });
+                openCallWindow(`call?${params.toString()}`);
+            }
+            useCallStore.getState().clearIncomingCall();
         } catch (err) {
-            logger.error("Không thể tham gia cuộc gọi", err);
+            logger.error(action === "accept" ? "Không thể tham gia cuộc gọi" : "Không thể từ chối cuộc gọi", err);
+            if (useCallStore.getState().incomingCall?._id === call._id) {
+                setError(action === "accept"
+                    ? "Chưa thể nhận cuộc gọi. Vui lòng thử lại."
+                    : "Chưa thể từ chối cuộc gọi. Vui lòng thử lại.");
+            }
         } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleReject = async () => {
-        if (!incomingCall?._id) {
-            clearIncomingCall();
-            return;
-        }
-        try {
-            setLoading(true);
-            await callService.rejectCall(incomingCall._id);
-        } catch (err) {
-            logger.error("Không thể từ chối cuộc gọi", err);
-        } finally {
-            setLoading(false);
-            clearIncomingCall();
+            requestInFlight.current = false;
+            setPendingAction(null);
         }
     };
 
     return (
-    <Dialog open={Boolean(incomingCall)}>
-            <DialogContent showCloseButton={false}>
-                <DialogHeader>
-                    <DialogTitle>Cuộc gọi đến</DialogTitle>
-                </DialogHeader>
-                <div className="flex items-center gap-3">
-                    <UserAvatar
-                        type="sidebar"
-                        name={caller?.displayName ?? "JoyChat"}
-                        avatarUrl={caller?.avatarUrl ?? undefined}
-                    />
-                    <div>
-                        <p className="text-sm font-medium">
-                            {caller?.displayName ?? "Người dùng"}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                            {incomingCall?.type === "video" ? "Cuộc gọi video" : "Cuộc gọi audio"}
-                        </p>
-                    </div>
+        <>
+            <DialogHeader>
+                <DialogTitle ref={titleRef} tabIndex={-1}>Cuộc gọi đến</DialogTitle>
+                <DialogDescription className="sr-only">{callType} từ {callerName}.</DialogDescription>
+            </DialogHeader>
+            <div className="flex min-w-0 items-center gap-3">
+                <UserAvatar type="sidebar" name={callerName} avatarUrl={caller?.avatarUrl ?? undefined} className="shrink-0" />
+                <div className="min-w-0">
+                    <p className="wrap-anywhere text-sm font-medium">{callerName}</p>
+                    <p className="text-xs text-muted-foreground">{callType}</p>
                 </div>
-                <DialogFooter className="border border-none">
-                    <Button variant="outline" onClick={() => void handleReject()} disabled={loading}>
-                        <PhoneIncoming className="size-4" />
-                        Từ chối
-                    </Button>
-                    <Button onClick={() => void handleAccept()} disabled={loading}>
-                        <PhoneCall className="size-4" />
-                        Chấp nhận
-                    </Button>
-                </DialogFooter>
+            </div>
+            {loading && <p role="status" className="text-sm text-muted-foreground">
+                {pendingAction === "accept" ? "Đang chấp nhận cuộc gọi..." : "Đang từ chối cuộc gọi..."}
+            </p>}
+            {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+            <DialogFooter className="border-0">
+                <Button variant="outline" onClick={() => void handleAction("reject")} disabled={loading}>
+                    <PhoneIncoming className="size-4" />Từ chối
+                </Button>
+                <Button onClick={() => void handleAction("accept")} disabled={loading}>
+                    <PhoneCall className="size-4" />Chấp nhận
+                </Button>
+            </DialogFooter>
+        </>
+    );
+};
+
+export const IncomingCallDialog = () => {
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const incomingCall = useCallStore((state) => state.incomingCall);
+    const callId = incomingCall?._id ?? null;
+    const previousCallId = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (callId && previousCallId.current) titleRef.current?.focus();
+        previousCallId.current = callId;
+    }, [callId]);
+    return (
+        <Dialog open={Boolean(incomingCall)}>
+            <DialogContent showCloseButton={false} initialFocus={titleRef}
+                className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
+                {incomingCall && <IncomingCallPrompt key={incomingCall._id} incomingCall={incomingCall} titleRef={titleRef} />}
             </DialogContent>
         </Dialog>
     );
