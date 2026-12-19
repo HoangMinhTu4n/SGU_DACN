@@ -69,3 +69,16 @@ Chưa đánh dấu hoàn tất mục rà accessibility toàn website: cần rà 
 - [ ] Nghiệm thu responsive toàn bộ màn hình ở desktop/tablet/điện thoại, gồm cuộn và ô soạn.
 
 Các mục nhập tiếng Việt, thiết bị thật, mất mạng/khôi phục, TURN hai mạng và upload Cloudinary tích hợp ở danh sách sprint phía trên vẫn chưa hoàn tất. Ảnh duyệt lưu local trong `.call-review/`; quy tắc agent lưu local tại `rule.md`, không đưa vào Git.
+
+### Lượt tiếp theo — bàn phím trong dialog nhóm
+
+- [x] Rà CI và diff; merge PR #63 → #64 → #65 vào `develop` theo thứ tự, mọi check/status có báo cáo đều thành công (gồm E2E WebRTC ở PR thay đổi mã).
+- [x] Tái hiện mất focus sau khi chọn người trong dialog tạo nhóm; trả focus về ô mời thành viên khi chọn/bỏ chọn trong hai dialog nhóm.
+- [x] Dialog thêm thành viên nhận focus ở ô mời và trả focus về nút tùy chọn nhóm khi đóng bằng Escape.
+- [x] Không gợi ý lại người đã chọn; thông báo số thành viên đã chọn bằng vùng status.
+- [x] Giới hạn chiều cao dialog, cho cuộn khi viewport thấp; tên dài không đẩy nút bỏ chọn ra ngoài.
+- [x] E2E Edge với store mẫu ở 1280 × 800, 768 × 800, 390 × 620 và kiểm tra chiều cao 390 × 480: Enter chọn/bỏ chọn, Tab/Shift+Tab trong dialog, Escape và focus trả về, không tràn ngang.
+- [x] 30 test frontend, lint, build và E2E accessibility trước đó đều qua.
+- [x] Người dùng đã duyệt ảnh UI dialog nhóm và cho phép tạo PR draft vào `develop` cho phạm vi thay đổi lần này.
+
+Chạy kiểm thử: `cd Backend` rồi `npm run test:a11y:groups`. Đặt `GROUP_DIALOG_SCREENSHOT_DIR` để lưu ảnh; ảnh dùng dữ liệu mẫu, không nghiệm thu thao tác tạo nhóm/thêm người qua API thật. Các mục dialog hồ sơ/kết bạn/xác nhận/cuộc gọi, screen reader và nghiệm thu responsive toàn website vẫn còn mở.
